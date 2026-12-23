@@ -2,6 +2,6 @@
   "name": "road-to-thies",
   "version": "1.0.0",
   "private": true,
-  "scripts": {"build": "node build.mjs", "test": "node test.mjs && node build.mjs"},
+  "scripts": {"build": "node build.mjs", "test": "node test.mjs && node test-dictation.mjs && node build.mjs"},
   "engines": {"node": "22.x"}
 }

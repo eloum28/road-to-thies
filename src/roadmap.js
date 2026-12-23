@@ -47,9 +47,11 @@ function notebookView(){
     return '<button type="button" class="noteTopic" data-act="note-select:'+t.id+'" aria-current="'+(t.id===topic.id)+'"><span>'+escapeHTML(t.title)+'</span><small class="notePreview" '+(t.text.trim()?'':'hidden')+'>'+escapeHTML(t.text.trim().replace(/\s+/g,' ').slice(0,90))+'</small></button>';
  }).join('')+'</div></aside>'+
  '<div class="noteBody"><div class="noteBodyHead"><h2 id="noteHeading">'+escapeHTML(topic.title)+'</h2><span class="noteSave" id="noteSave" aria-live="polite">'+(saved?'Saved':'Not saved — export a backup')+'</span></div>'+
- '<textarea id="personalNote" aria-labelledby="noteHeading" spellcheck="true" maxlength="20000" placeholder="Type your notes here…">'+escapeHTML(topic.text)+'</textarea></div></section>';
+ dictationToolbar()+
+ '<textarea id="personalNote" aria-labelledby="noteHeading" spellcheck="true" maxlength="20000" placeholder="Write or dictate your notes…">'+escapeHTML(topic.text)+'</textarea></div></section>';
 }
 function notebookAction(key,id){
+ if(key==='note-dictate'){toggleDictation();return;}
  if(key==='note-select'){
    if(!notebook.topics.some(t=>t.id===id))return;
    notebook.selected=id;persist();render();

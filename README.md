@@ -4,6 +4,10 @@ A personal retirement notebook and transition calculator. Choose a topic, write 
 
 The public app starts with blank or zero personal balances, no personal project or debt records, and no personal notes. All entered data is stored locally in your current browser. No backend, account connection, tracking or cross-device synchronization.
 
+## Dictate notes
+
+In the notebook, choose English or French, click Dictate, and allow microphone access. Use Stop to finish. Recognized text is appended and automatically saved just like typed notes. Speech recognition depends on browser support and microphone permissions (try Chrome or Edge). The browser may send audio to its recognition service; the app stores text only. If the browser feature is unavailable, click the note and use your operating system’s voice typing (Windows: Win + H).
+
 ## Run locally
 
 Use Node.js 22 or later. No external packages are required.

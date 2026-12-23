@@ -31,6 +31,7 @@ function updateStorageLabel(){
  $('#storage').innerHTML=icon('lock',14)+(saved?'Stored on this device':loadIssue?'Browser storage unavailable or unreadable. Check your backup.':'Unsaved changes · Export a backup');
 }
 function render(){
+ endDictation(true);
  view=Object.hasOwn(tabs,location.hash.slice(1))?location.hash.slice(1):'roadmap';
  $('#nav').innerHTML=Object.keys(tabs).map(k=>'<a href="#'+k+'" '+(view===k?'aria-current="page"':'')+'>'+icon(k,17)+tabs[k]+'</a>').join('');
  $('#page').innerHTML=({roadmap:notebookView,overview,projects:projectsView,debt:debtsView,flow:flowView})[view]();
@@ -66,7 +67,7 @@ document.addEventListener('click',e=>{
  case 'delete':confirming=true;confirmDialog('Remove '+editing+'?','Remove “'+s[editing+'s'][index].name+'” from this plan?','Remove');break;
  case 'reset':editing='reset';confirmDialog('Restore starting plan?','Current financial edits will be replaced by the starting figures. Your notebook will be retained. Save a backup first if needed.','Restore starting plan');break;
  case 'export':download(JSON.stringify({format:'tm-senegal-1',plan:{...s,itineraryVersion:2},notebook},null,2),'application/json','Road-to-Senegal.json');break;
- case 'import':$('#importer').click();break;
+ case 'import':endDictation(true);$('#importer').click();break;
  case 'desktop':desktop();break;
  case 'csv':exportCSV();break;
  }
@@ -74,6 +75,9 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
  if(e.target.id==='personalNote')saveNotebookText(e.target.value);
 });
+document.addEventListener('change',e=>{if(e.target.id==='dictationLanguage')setDictationLanguage(e.target.value)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)endDictation(true)});
+window.addEventListener('pagehide',()=>endDictation(true));
 document.addEventListener('submit',e=>{
  if(e.target.id!=='newTopicForm')return;
  e.preventDefault();

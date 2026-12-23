@@ -3,4 +3,4 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 const read=f=>fs.readFileSync('src/'+f+'.js','utf8');
 const c={assert,structuredClone,console,document:{querySelector:()=>({textContent:'null'})},window:{},Intl};
-vm.runInNewContext(read('model')+'\n'+read('ui')+'\n'+read('views')+'\n'+read('edit')+'\n'+read('roadmap')+'\n'+read('events').split('function persist')[0]+'\n'+fs.readFileSync('checks.js','utf8'),c);
+vm.runInNewContext(read('model')+'\n'+read('ui')+'\n'+read('views')+'\n'+read('edit')+'\n'+read('roadmap')+'\n'+read('dictation')+'\n'+read('events').split('function persist')[0]+'\n'+fs.readFileSync('checks.js','utf8'),c);
