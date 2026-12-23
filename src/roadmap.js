@@ -1,0 +1,76 @@
+// Free-form notebook. No tasks, deadlines, completion states, or financial effects.
+const noteTopics=[
+ ['lease','Rent & apartment','projects'],['cards','Credit cards','debt'],['kia','Kia','pin'],
+ ['crv','Honda CR-V','pin'],['hajj','Hajj (Makkah)','calendar'],['house','Other projects','projects'],
+ ['moving','Moving to Senegal','flag'],['living','Daily expenses in Senegal','wallet']
+];
+const rdIdOK=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(v);
+const rdNewId=()=> 'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+const noteText=v=>typeof v==='string'?v.slice(0,20000):'';
+function noteFingerprint(str){let h=2166136261;for(let i=0;i<str.length;i++)h=Math.imul(h^str.charCodeAt(i),16777619);return (h>>>0).toString(16)}
+// Fingerprints of stock text from the previous edition; don't import canned task descriptions.
+const legacyNoteDefaults={"lease-review":"d934849c","lease-notice":"3519ad93","lease-fee":"30d24c4c","lease-final":"a69b1512","lease-clear":"d5131ba5","debt-review":"6bc7093b","debt-before":"f9e0beff","debt-auto":"32c80073","kia-choice":"b040d7dc","kia-quote":"9d0c74ac","kia-docs":"771f594a","crv-choice":"162d420f","crv-quote":"bdccc0d1","crv-docs":"771f594a","hajj-book":"cdf2d973","hajj-pay":"23e63111","hajj-trip":"9fae1236","house-scope":"fb481a54","house-fund":"295401a5","house-check":"b51a109f","house-handover":"4bd4b721","retire-hr":"96a8ce24","retire-401":"9a68405c","retire-cash":"2261cc14","retire-check":"255fe336","retire-exit":"eb2b2eb6","living-budget":"4ef118b","living-before":"e2a057ff","living-after":"8ecd4d54","living-ss":"481a5a84","moving-list":"25daffee","moving-quote":"6b2b0733","moving-book":"938c0e1b","moving-flights":"d2b2b37f","moving-clear":"7570e32d","moving-pack":"8df0d17f","moving-arrive":"11396949","care-doctors":"487ccb06","care-records":"a8263662","care-banking":"8d42bb6c","care-tax":"97a59b69","care-return":"373c5936","debt-after":"671f379d","kia-after":"ff4cebb1","crv-after":"ff4cebb1","care-after":"863fb6e9","retire-draw":"75a6e4d5"};
+function migrateNotebook(legacy,provided){
+ const topics=noteTopics.map(([id,title])=>({id,title,text:''}));
+ const valid=new Set(topics.map(t=>t.id));
+ if(provided&&Array.isArray(provided.topics)){
+   for(const item of provided.topics.slice(0,500)){
+     if(!item||!rdIdOK(item.id))continue;
+     const existing=topics.find(t=>t.id===item.id);
+     if(existing){existing.text=noteText(item.text);continue}
+     const title=typeof item.title==='string'?item.title.slice(0,120).trim():'';
+     if(title&&!valid.has(item.id)){topics.push({id:item.id,title,text:noteText(item.text)});valid.add(item.id)}
+   }
+ }else if(legacy&&typeof legacy==='object'){
+   const groupMap={lease:'lease',cards:'cards',kia:'kia',crv:'crv',hajj:'hajj',house:'house',moving:'moving',living:'living',retire:'house',care:'house'};
+   function append(id,text){const target=topics.find(t=>t.id===id);if(target&&text.trim())target.text=noteText([target.text,text].filter(Boolean).join('\n\n'))}
+   for(const old of Array.isArray(legacy.tasks)?legacy.tasks.slice(0,500):[]){
+     if(!old||typeof old.notes!=='string'||!old.notes.trim()||legacyNoteDefaults[old.id]===noteFingerprint(old.notes))continue;
+     append(groupMap[old.group]||'house',[(typeof old.title==='string'?old.title:'Previous note'),old.notes].join('\n'));
+   }
+   for(const [key,label] of [['beforeSource','Before first withdrawal'],['afterSource','After first withdrawal'],['laterSource','Longer-term funding']]){
+     const value=legacy.living?.[key];if(typeof value==='string'&&value.trim())append('living',label+': '+value);
+   }
+   const living=legacy.living;
+   if(living&&typeof living.need==='number')append('living','Previous monthly expense estimate: $'+living.need.toLocaleString('en-US'));
+ }
+ return {topics,selected:topics.some(t=>t.id===provided?.selected)?provided.selected:topics[0].id};
+}
+function noteCurrent(book){return book.topics.find(t=>t.id===book.selected)||book.topics[0]}
+function notebookView(){
+ const topic=noteCurrent(notebook);
+ return '<section class="notebookIntro"><div><h1>My retirement notebook</h1><p>Thiès · '+escapeHTML(date(s.move))+'</p></div></section>'+
+ '<section class="panel notebookShell" aria-label="Personal notes">'+
+ '<aside class="noteSidebar"><div class="noteSidebarHead"><h2>Topics</h2>'+button('note-add','Add topic','plus','noteAdd')+'</div>'+
+ '<form id="newTopicForm" hidden><label for="newTopic">New topic</label><input id="newTopic" name="topic" maxlength="120" placeholder="Topic name" required><div class="newTopicActions">'+button('note-cancel','Cancel','','link')+'<button class="primary" type="submit">Add</button></div></form>'+
+ '<div id="noteTopics" aria-label="Notebook topics">'+notebook.topics.map(t=>{
+    const glyph=noteTopics.find(item=>item[0]===t.id)?.[2]||'folder';
+    return '<button type="button" class="noteTopic" data-act="note-select:'+t.id+'" aria-current="'+(t.id===topic.id)+'">'+icon(glyph,18)+'<span>'+escapeHTML(t.title)+'</span></button>';
+ }).join('')+'</div></aside>'+
+ '<div class="noteBody"><div class="noteBodyHead"><h2 id="noteHeading">'+escapeHTML(topic.title)+'</h2><span class="noteSave" id="noteSave" aria-live="polite">'+(saved?'Saved automatically':'Not saved — export a backup')+'</span></div>'+
+ '<textarea id="personalNote" aria-labelledby="noteHeading" spellcheck="true" maxlength="20000" placeholder="Write anything you want to remember here.">'+escapeHTML(topic.text)+'</textarea></div></section>';
+}
+function notebookAction(key,id){
+ if(key==='note-select'){
+   if(!notebook.topics.some(t=>t.id===id))return;
+   notebook.selected=id;persist();render();
+   const active=$('.noteTopic[aria-current="true"]');active?.focus({preventScroll:true});
+   if(window.innerWidth<=650)$('#noteHeading')?.scrollIntoView({block:'nearest',behavior:'smooth'});
+ }else if(key==='note-add'){
+   $('#newTopicForm').hidden=false;$('#newTopic').focus();
+ }else if(key==='note-cancel'){
+   $('#newTopicForm').hidden=true;$('#newTopic').value='';$('.noteAdd').focus();
+ }
+}
+function addNotebookTopic(title){
+ title=title.trim().slice(0,120);if(!title)return false;
+ const existing=notebook.topics.find(t=>t.title.toLowerCase()===title.toLowerCase());
+ if(existing){notebook.selected=existing.id;return true}
+ if(notebook.topics.length>=500)return false;
+ const topic={id:rdNewId(),title,text:''};notebook.topics.push(topic);notebook.selected=topic.id;return true;
+}
+function saveNotebookText(text){
+ noteCurrent(notebook).text=noteText(text);persist();
+ const label=$('#noteSave');if(label)label.textContent=saved?'Saved automatically':'Not saved — export a backup';
+ updateStorageLabel();
+}

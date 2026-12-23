@@ -1,0 +1,99 @@
+const initial=JSON.parse($('#snapshot').textContent);
+const storeKey='TM.senegal.bridge.2.'+(initial?.id||'private');
+let s,notebook,tempNotebook,loadIssue=false,saved=true;
+try{const str=localStorage.getItem(storeKey),raw=str?JSON.parse(str):null;s=raw?restorePlan(raw):validate(initial?.plan||example);notebook=migrateNotebook(raw?.roadmap||initial?.roadmap,raw?.notebook||initial?.notebook)}
+catch(e){s=validate(initial?.plan||example);notebook=migrateNotebook(initial?.roadmap,initial?.notebook);saved=false;loadIssue=true}
+let m=model(s),timer;
+function persist(){
+ try{localStorage.setItem(storeKey,JSON.stringify({...s,itineraryVersion:2,notebook}));saved=true;loadIssue=false}catch{saved=false}
+}
+function toast(msg){clearTimeout(timer);$('#snack').textContent=msg;$('#snack').hidden=false;timer=setTimeout(()=>$('#snack').hidden=true,3500)}
+function download(data,mime,name){
+ const url=URL.createObjectURL(new Blob([data],{type:mime}));const a=document.createElement('a');a.href=url;a.download=name;
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+function desktop(){
+ const copy=document.documentElement.cloneNode(true);
+ copy.querySelectorAll('script:not(#snapshot):not(#planner),iframe,base,link:not([rel="icon"]),[data-hosted]').forEach(el=>el.remove());
+ for(const sel of ['#page','#nav','#filemenu','#modal','#snack','#storage','#files'])copy.querySelector(sel).replaceChildren();
+ copy.querySelector('#snack').hidden=true;copy.querySelector('#modal').removeAttribute('open');copy.querySelector('#filemenu').hidden=true;
+ copy.querySelector('#snapshot').textContent=JSON.stringify({id:Date.now(),plan:s,notebook}).replaceAll('<','\\u003c');
+ download('<!doctype html>\n'+copy.outerHTML,'text/html','Road-to-Senegal.html');
+}
+function exportCSV(){
+ const columns=['regular','oneTime','ss','benefits','living','debtPay','interest','debt','projects','draw','net','cash','alt','contrib','growth','k'];
+ const data=['Month,Phase,Net savings or income,One-time income,Social Security,Possible net benefits,MA living costs,Debt payment,Interest accrued,Debt balance,Project payments,Gross draw,Net draw,Cash without benefits,Cash with benefits,Contributions,Investment growth,401k balance,Undated project hold at end,Unpaid debt hold at end'];
+ for(const r of m.rows)data.push([ym(r.m),r.phase||'Starting balance',...columns.map(k=>(r[k]||0).toFixed(2)),r===m.last?m.unscheduled:0,r===m.last?r.debt:0].join(','));
+ download(data.join('\r\n'),'text/csv','Senegal-monthly-forecast.csv');
+}
+function fileMenu(open){$('#filemenu').hidden=!open;$('#files').setAttribute('aria-expanded',String(open))}
+function updateStorageLabel(){
+ $('#storage').innerHTML=icon('lock',14)+(saved?'Saved on this browser · USD':loadIssue?'Browser storage unavailable or unreadable. Check your backup.':'Unsaved changes · Export a backup');
+}
+function render(){
+ view=Object.hasOwn(tabs,location.hash.slice(1))?location.hash.slice(1):'roadmap';
+ $('#nav').innerHTML=Object.keys(tabs).map(k=>'<a href="#'+k+'" '+(view===k?'aria-current="page"':'')+'>'+icon(k,17)+tabs[k]+'</a>').join('');
+ $('#page').innerHTML=({roadmap:notebookView,overview,projects:projectsView,debt:debtsView,flow:flowView})[view]();
+ if($('.scene'))$('.scene').append($('#image').content.cloneNode(true));
+ if(view==='overview'&&!initial&&s.k===0&&s.cash===null&&s.projects.length===0&&s.debts.length===0){
+   $('.hero').insertAdjacentHTML('afterend','<div class="notice"><span>Personal figures are blank. Load your private JSON backup or enter your own values.</span>'+button('import','Load backup','upload','link')+'</div>');
+ }
+ updateStorageLabel();
+ drawChart();
+}
+$('#files').innerHTML=icon('folder')+'<span>Plan files</span>'+icon('down',15);
+$('#filemenu').innerHTML=button('desktop','Download desktop app','desktop','')+button('export','Save JSON backup','download','')+button('import','Load JSON backup','upload','')+button('csv','Export monthly CSV','table','')+'<hr>'+button('reset','Restore starting plan','reset','');
+document.addEventListener('click',e=>{
+ if(e.target.closest('#files')){fileMenu($('#filemenu').hidden);return}
+ fileMenu(false);
+ const btn=e.target.closest('[data-act]');if(!btn)return;
+ const [key,arg]=btn.dataset.act.split(':');
+ if(key.startsWith('note-')){notebookAction(key,arg);return}
+ if(Object.hasOwn(settings,key)||['project','debt'].includes(key)){edit(key,arg);return}
+ switch(key){
+ case 'go':modal.close();if(location.hash==='#'+arg){render();scrollTo(0,0)}else location.hash=arg;break;
+ case 'extend':
+  try{
+   const update=validate({...s,extend:!s.extend});s=update;m=model(s);persist();render();
+   document.querySelector('.flows').parentElement.scrollIntoView({block:'start'});
+   toast(s.extend?'Forecast extended through '+date(m.end):'Transition forecast through '+date(m.end));
+  }catch(err){toast(err.message)}
+  break;
+ case 'chart':chartType=arg;drawChart();break;
+ case 'method':method();break;
+ case 'review':review();break;
+ case 'tab':if($('#editor').reportValidity()){section=arg;bodyFields()}break;
+ case 'cancel':modal.close();break;
+ case 'delete':confirming=true;confirmDialog('Remove '+editing+'?','Remove “'+s[editing+'s'][index].name+'” from this plan?','Remove');break;
+ case 'reset':editing='reset';confirmDialog('Restore starting plan?','Current financial edits will be replaced by the starting figures. Your notebook will be retained. Save a backup first if needed.','Restore starting plan');break;
+ case 'export':download(JSON.stringify({format:'tm-senegal-1',plan:{...s,itineraryVersion:2},notebook},null,2),'application/json','Road-to-Senegal.json');break;
+ case 'import':$('#importer').click();break;
+ case 'desktop':desktop();break;
+ case 'csv':exportCSV();break;
+ }
+});
+document.addEventListener('input',e=>{
+ if(e.target.id==='personalNote')saveNotebookText(e.target.value);
+});
+document.addEventListener('submit',e=>{
+ if(e.target.id!=='newTopicForm')return;
+ e.preventDefault();
+ if(!addNotebookTopic($('#newTopic').value)){toast('Enter a topic name.');return}
+ persist();render();$('#personalNote').focus();
+});
+$('#importer').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{
+  if(file.size>2e6)throw Error('This file exceeds 2 MB.');
+  const v=JSON.parse(await file.text());if(v.format!=='tm-senegal-1')throw Error('Choose a Road to Senegal JSON backup.');
+  temp=restorePlan(v.plan);tempNotebook=v.notebook||v.roadmap?migrateNotebook(v.roadmap,v.notebook):undefined;editing='import';confirmDialog('Load backup?',(temp.move!==v.plan.move?'The old move dates will be updated to August 2027 for both of you. ':'')+date(temp.asof)+' · '+temp.projects.length+' projects and '+temp.debts.length+' accounts. Loading this backup will replace your financial plan.'+(tempNotebook?' Notebook notes will also be replaced.':' Notebook notes will be retained.'),'Load backup');
+ }catch(err){toast('Backup not loaded. '+err.message)}
+ e.target.value='';
+};
+modal.addEventListener('input',e=>changeField(e.target));
+modal.addEventListener('submit',e=>{e.preventDefault();saveEditor()});
+window.addEventListener('keydown',e=>{if(e.key==='Escape')fileMenu(false)});
+window.addEventListener('resize',drawChart);
+window.addEventListener('hashchange',()=>{modal.close();render();scrollTo(0,0)});
+render();
+document.fonts.ready.then(drawChart);
