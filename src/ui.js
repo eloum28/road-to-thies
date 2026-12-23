@@ -47,14 +47,14 @@ function badge(msg,type=''){return '<span class="badge '+type+'">'+msg+'</span>'
 function banner(msg,act,label){return '<div class="notice">'+icon('info',19)+'<span>'+msg+'</span>'+(act?button(act,label,'','link'):'')+'</div>'}
 function progress(v){return '<div class="progress"><i style="width:'+Math.min(100,Math.max(0,v))+'%"></i></div>'}
 function metric(label,value,sub,act,ico,tone,extra=''){
-  return '<button class="panel metric '+tone+'" data-act="'+act+'"><span class="metrichead"><i class="tile">'+icon(ico,20)+'</i>'+label+'<span class="pencil">'+icon(act.startsWith('go:')?'next':'edit',16)+'</span></span><strong class="amount">'+value+'</strong><span class="sub">'+sub+'</span>'+extra+'</button>';
+  return '<button class="metric" data-act="'+act+'"><span class="metrichead">'+label+'<span class="pencil">'+icon(act.startsWith('go:')?'next':'edit',15)+'</span></span><strong class="amount">'+value+'</strong><span class="sub">'+sub+'</span></button>';
 }
 function numWithCents(n){return money(Math.floor(n))+'<small>.'+String(Math.round(n*100)%100).padStart(2,'0')+'</small>'}
 function planMetrics(){
  const pc=percent(s.k,s.goal);
  const active=s.projects.filter(p=>p.cost==null||remaining(p)>0).length;
  const debtN=s.debts.filter(d=>d.balance).length;
- return '<div class="metrics">'+
+ return '<div class="metrics panel">'+
  metric('401(k) balance',numWithCents(s.k),'<b>'+pc+'%</b> of '+money(s.goal)+' goal','fund','bank','green',progress(pc))+
  metric('Transition cash',s.cash===null?'<span class="enter">Add balance</span>':precise(s.cash),s.cash===null?'Excludes emergency reserve':'Available now · '+date(s.asof),'cash','wallet','blue')+
  metric('Projects left',money(m.projectSum),active+' open'+(m.missing?' <span class="sep">·</span> '+m.missing+' unpriced':''),'go:projects','projects','gold')+
@@ -64,7 +64,7 @@ function check(label,text,act,ok,unknown=false){
  return '<button class="check" data-act="'+act+'"><i class="'+(ok?'yes':unknown?'maybe':'short')+'">'+icon(ok?'done':unknown?'edit':'warn',unknown?13:17)+'</i><span><b>'+label+'</b><small>'+text+'</small></span>'+icon('next',16)+'</button>';
 }
 function readiness(){
- return '<section class="panel readiness"><div class="heading"><h2>Exit readiness</h2>'+badge(m.ready?'On track':'Needs review',m.ready?'ok':'amber')+'</div>'+
+ return '<section class="panel readiness"><div class="heading"><h2>Financial checks</h2></div>'+
  check('401(k) target at exit',m.kGap?money(m.kGap)+' short of '+money(s.goal):s.contrib===null?'Confirm monthly contributions':money(m.kExit)+' projected','fund',m.kReady,!m.kGap)+
  check('Protected investments',m.drawGap?'Withdrawal exceeds balance':money(m.kMin)+(m.kMin<m.postDraw?' projected low':' after withdrawal')+' · '+kfmt(s.protect)+' floor','fund',m.protectionReady)+
  check('Emergency reserve',s.reserve===null?'Confirm '+money(s.reserveGoal)+' set aside':m.reserveGap?money(m.reserveGap)+' still needed':money(s.reserve)+' set aside','cash',!m.reserveGap&&s.reserve!==null,s.reserve===null)+
@@ -72,10 +72,10 @@ function readiness(){
  check('Projects and debt',m.missing||m.missingDebt?[m.missing?m.missing+' unpriced':'',m.missingDebt?m.missingDebt+' debt plans missing':''].filter(Boolean).join(' · '):'Costs and payments entered',m.missing?'go:projects':m.missingDebt?'go:debt':'go:projects',!m.missing&&!m.missingDebt,true)+'</section>';
 }
 function hero(){
- return '<section class="hero"><div class="scene"></div><div class="herocopy"><div class="kicker">'+flag+' Hybrid retirement</div><h1>Road to Senegal</h1><div class="route"><span>'+icon('calendar',17)+'Work exit <b>'+date(s.exit)+'</b></span><i></i><span>'+icon('pin',17)+(s.spouse===s.move?'Move together to Thiès':'Thiès')+' <b>'+(s.spouse===s.move?date(s.move):date(s.spouse)+' – '+date(s.move))+'</b></span></div>'+button('plan','Edit plan','slider','primary')+'</div></section>';
+ return '<section class="hero"><div><h1>Overview</h1><p class="route"><span>Work exit <b>'+date(s.exit)+'</b></span><i></i><span>'+(s.spouse===s.move?'Move together to Thiès':'Thiès')+' <b>'+(s.spouse===s.move?date(s.move):date(s.spouse)+' – '+date(s.move))+'</b></span></p></div>'+button('plan','Edit plan','slider','primary')+'</section>';
 }
 function milestone(name,label,detail,act,ic){
- return '<button data-act="'+act+'"><span class="milestoneIcon">'+icon(ic,19)+'</span><span>'+caption(name)+'<b>'+label+'</b><small>'+detail+'</small></span></button>';
+ return '<button data-act="'+act+'"><span>'+caption(name)+'<b>'+label+'</b><small>'+detail+'</small></span></button>';
 }
 function milestones(){
  return '<section class="panel milestones"><h2>Plan milestones</h2><div>'+

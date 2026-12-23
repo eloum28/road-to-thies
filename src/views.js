@@ -5,7 +5,7 @@ function chartBox(){
 function drawChart(){
  const graph=$('#graph');if(!graph||!graph.clientWidth)return;
  const isK=chartType==='k',rows=m.rows,w=graph.clientWidth,h=graph.clientHeight,n=rows.length-1;
- const colors=['#007b70','#6870cc','#d18422'];
+ const colors=['#2859b8','#7b8798','#a66324'];
  const series=isK?[['k','401(k) balance'],['goal','Target'],['protect','Protected floor']]:[['cash','No unemployment'],['alt','With unemployment']];
  const val=(i,key)=>rows[i][key]??s[key];
  $('#chartTitle').textContent=isK?'401(k) forecast':'Cash forecast';
@@ -21,11 +21,11 @@ function drawChart(){
  const tickText=v=>Math.abs(v)<.001?'$0':Math.abs(v)>=1e6?(v<0?'−':'')+'$'+(+Math.abs(v/1e6).toFixed(2))+'m':Math.abs(v)>=1e3?(v<0?'−':'')+'$'+(+Math.abs(v/1e3).toFixed(2))+'k':money(v);
  const left=Math.max(46,Math.max(tickText(bottom).length,tickText(top).length)*7+12),right=19,y0=24,y1=h-30;
  const X=i=>left+i/n*(w-left-right),Y=v=>y1-(v-bottom)/(top-bottom)*(y1-y0);
- let svg='<svg width="100%" height="100%" aria-hidden="true" viewBox="0 0 '+w+' '+h+'"><defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#0aab98" stop-opacity=".15"/><stop offset="1" stop-color="#0aab98" stop-opacity=".012"/></linearGradient></defs>';
+ let svg='<svg width="100%" height="100%" aria-hidden="true" viewBox="0 0 '+w+' '+h+'">';
  const line=(x,y,x2,y2,color,dash='')=>'<line x1="'+x+'" y1="'+y+'" x2="'+x2+'" y2="'+y2+'" stroke="'+color+'" stroke-dasharray="'+dash+'"/>';
  const label=(x,y,text,align='middle',fill='#62748a')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+align+'" fill="'+fill+'" font-size="12">'+text+'</text>';
  for(let i=0;i<=Math.round((top-bottom)/step);i++){
-   let v=bottom+i*step;svg+=line(left,Y(v),X(n),Y(v),Math.abs(v)<.01?'#bbcbd6':'#e4eaf0',Math.abs(v)<.01?'':'4 3')+label(left-10,Y(v)+4,tickText(v),'end');
+   let v=bottom+i*step;svg+=line(left,Y(v),X(n),Y(v),Math.abs(v)<.01?'#aab5c2':'#e6e9ed','')+label(left-10,Y(v)+4,tickText(v),'end');
  }
  const nLabels=Math.min(n,Math.max(2,Math.floor((w-left-right)/85)));
  for(let j=0;j<=nLabels;j++){
@@ -47,10 +47,9 @@ function drawChart(){
    occupied.push(tx);
  }
  const path=key=>rows.map((r,i)=>(i?'L':'M')+X(i)+' '+Y(val(i,key))).join(' ');
- svg+='<path d="'+path(series[0][0])+' L'+X(n)+' '+y1+' H'+left+'Z" fill="url(#fade)"/>';
  for(let j=series.length-1;j>=0;j--){
    const key=series[j][0];
-   svg+='<path d="'+path(key)+'" stroke="'+colors[j]+'" stroke-width="'+(j?2:2.8)+'" stroke-dasharray="'+(j?'6 5':'')+'" stroke-linecap="round" stroke-linejoin="round" fill="none"/>';
+   svg+='<path d="'+path(key)+'" stroke="'+colors[j]+'" stroke-width="'+(j?2:2.8)+'" stroke-dasharray="'+(j?'6 5':'')+'" stroke-linecap="square" stroke-linejoin="miter" fill="none"/>';
    if(!j||!isK)svg+='<circle cx="'+X(n)+'" cy="'+Y(val(n,key))+'" r="4.4" fill="'+colors[j]+'" stroke="white" stroke-width="1.5"/>';
  }
  graph.innerHTML=svg+'<g id="crosshair"></g></svg>';

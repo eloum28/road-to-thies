@@ -28,13 +28,12 @@ function exportCSV(){
 }
 function fileMenu(open){$('#filemenu').hidden=!open;$('#files').setAttribute('aria-expanded',String(open))}
 function updateStorageLabel(){
- $('#storage').innerHTML=icon('lock',14)+(saved?'Saved on this browser · USD':loadIssue?'Browser storage unavailable or unreadable. Check your backup.':'Unsaved changes · Export a backup');
+ $('#storage').innerHTML=icon('lock',14)+(saved?'Stored on this device':loadIssue?'Browser storage unavailable or unreadable. Check your backup.':'Unsaved changes · Export a backup');
 }
 function render(){
  view=Object.hasOwn(tabs,location.hash.slice(1))?location.hash.slice(1):'roadmap';
  $('#nav').innerHTML=Object.keys(tabs).map(k=>'<a href="#'+k+'" '+(view===k?'aria-current="page"':'')+'>'+icon(k,17)+tabs[k]+'</a>').join('');
  $('#page').innerHTML=({roadmap:notebookView,overview,projects:projectsView,debt:debtsView,flow:flowView})[view]();
- if($('.scene'))$('.scene').append($('#image').content.cloneNode(true));
  if(view==='overview'&&!initial&&s.k===0&&s.cash===null&&s.projects.length===0&&s.debts.length===0){
    $('.hero').insertAdjacentHTML('afterend','<div class="notice"><span>Personal figures are blank. Load your private JSON backup or enter your own values.</span>'+button('import','Load backup','upload','link')+'</div>');
  }
