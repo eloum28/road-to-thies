@@ -37,6 +37,7 @@ function render(){
  view=Object.hasOwn(tabs,location.hash.slice(1))?location.hash.slice(1):'roadmap';
  $('#nav').innerHTML=Object.keys(tabs).map(k=>'<a href="#'+k+'" '+(view===k?'aria-current="page"':'')+'>'+icon(k,17)+tabs[k]+'</a>').join('');
  $('#page').innerHTML=({roadmap:notebookView,overview,projects:projectsView,debt:debtsView})[view]();
+ if(view==='roadmap'){const host=$('#noteHost');host.replaceChildren();window.mountNotebookEditor(host,noteCurrent(notebook),saveNotebookText)}
  if(view==='overview'&&!initial&&s.k===0&&s.cash===null&&s.projects.length===0&&s.debts.length===0){
    $('.hero').insertAdjacentHTML('afterend','<div class="notice"><span>Personal figures are blank. Load your private JSON backup or enter your own values.</span>'+button('import','Load backup','upload','link')+'</div>');
  }
@@ -66,9 +67,7 @@ document.addEventListener('click',e=>{
  case 'csv':exportCSV();break;
  }
 });
-document.addEventListener('input',e=>{
- if(e.target.id==='personalNote')saveNotebookText(e.target.value);
-});
+
 document.addEventListener('change',e=>{if(e.target.id==='dictationLanguage')setDictationLanguage(e.target.value)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)endDictation(true)});
 window.addEventListener('pagehide',()=>endDictation(true));

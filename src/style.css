@@ -320,3 +320,17 @@ input[type=checkbox]{width:17px;height:17px;margin:0}
 .metric[data-balance="positive"]{background:#e8f6ed;color:#126438}
 .metric[data-balance="negative"]{background:#ffeded;color:#a51f29}
 .metric:is([data-balance="positive"],[data-balance="negative"]) :is(.metrichead,.sub){color:inherit}
+.moveTopic{font-size:1.25rem;color:var(--teal);width:34px;height:34px;border:1px solid var(--line);border-radius:4px}
+.moveTopic:disabled{opacity:.3}
+#noteFormat{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+#noteFormat select,#noteFormat button{font:inherit;font-size:.84rem;background:white;border:1px solid var(--line);border-radius:4px;min-height:34px;min-width:32px;padding:4px 6px;color:var(--ink)}
+#noteFormat button:hover,#noteFormat button[aria-pressed=true]{background:#edf3ff;border-color:var(--teal)}
+#noteFormat button span{width:18px;height:18px;border:1px solid #0002;border-radius:3px}
+#noteHost{display:flex;flex-direction:column;flex:1;border:0;min-height:0;height:auto;font:inherit}
+#personalNote{white-space:pre-wrap;overflow-wrap:anywhere;max-height:70vh;overflow:auto}
+#personalNote p{font:inherit;color:inherit;line-height:1.6}
+#personalNote.ql-blank:before{left:0;right:0;font-style:normal;color:var(--muted)}
+.note-font-arial{font-family:Arial,sans-serif}.note-font-georgia{font-family:Georgia,serif}.note-font-times{font-family:"Times New Roman",serif}.note-font-mono{font-family:monospace}
+.note-size-14{font-size:14px}.note-size-16{font-size:16px}.note-size-18{font-size:18px}.note-size-20{font-size:20px}.note-size-24{font-size:24px}.note-size-28{font-size:28px}.note-size-32{font-size:32px}
+.note-highlight-yellow{background:#ffed88}.note-highlight-green{background:#b7efc6}.note-highlight-pink{background:#ffc4d7}.note-highlight-blue{background:#b8e2ff}.note-highlight-orange{background:#ffd1a0}
+@media print{#noteFormat,.moveTopic,.dictationBar{display:none!important}#personalNote{max-height:none}}

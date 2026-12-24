@@ -10,17 +10,49 @@ const noteText=v=>typeof v==='string'?v.slice(0,20000):'';
 function noteFingerprint(str){let h=2166136261;for(let i=0;i<str.length;i++)h=Math.imul(h^str.charCodeAt(i),16777619);return (h>>>0).toString(16)}
 // Fingerprints of stock text from the previous edition; don't import canned task descriptions.
 const legacyNoteDefaults={"lease-review":"d934849c","lease-notice":"3519ad93","lease-fee":"30d24c4c","lease-final":"a69b1512","lease-clear":"d5131ba5","debt-review":"6bc7093b","debt-before":"f9e0beff","debt-auto":"32c80073","kia-choice":"b040d7dc","kia-quote":"9d0c74ac","kia-docs":"771f594a","crv-choice":"162d420f","crv-quote":"bdccc0d1","crv-docs":"771f594a","hajj-book":"cdf2d973","hajj-pay":"23e63111","hajj-trip":"9fae1236","house-scope":"fb481a54","house-fund":"295401a5","house-check":"b51a109f","house-handover":"4bd4b721","retire-hr":"96a8ce24","retire-401":"9a68405c","retire-cash":"2261cc14","retire-check":"255fe336","retire-exit":"eb2b2eb6","living-budget":"4ef118b","living-before":"e2a057ff","living-after":"8ecd4d54","living-ss":"481a5a84","moving-list":"25daffee","moving-quote":"6b2b0733","moving-book":"938c0e1b","moving-flights":"d2b2b37f","moving-clear":"7570e32d","moving-pack":"8df0d17f","moving-arrive":"11396949","care-doctors":"487ccb06","care-records":"a8263662","care-banking":"8d42bb6c","care-tax":"97a59b69","care-return":"373c5936","debt-after":"671f379d","kia-after":"ff4cebb1","crv-after":"ff4cebb1","care-after":"863fb6e9","retire-draw":"75a6e4d5"};
+function safeStyles(item){
+ const result=[];let last=0;
+ const allowed={font:['arial','georgia','times','mono'],size:['14','16','18','20','24','28','32'],highlight:['yellow','green','pink','blue','orange'],bold:[true],italic:[true]};
+ if(!Array.isArray(item.styles)||typeof item.text!=='string')return result;
+ for(const part of item.styles.slice(0,20000)){
+  if(!Array.isArray(part))continue;
+  const [start,end,attrs]=part;
+  if(!Number.isInteger(start)||!Number.isInteger(end)||start<last||end<=start||end>Math.min(item.text.length,20000)||!attrs)continue;
+  const valid={};
+  for(const [k,values] of Object.entries(allowed))if(values.includes(attrs[k]))valid[k]=attrs[k];
+  if(Object.keys(valid).length){result.push([start,end,valid]);last=end}
+ }
+ return result;
+}
+function moveTopic(book,id,step){
+ const index=book.topics.findIndex(t=>t.id===id),dest=index+step;
+ if(index<0||dest<0||dest>=book.topics.length||Math.abs(step)!==1)return false;
+ book.topics.splice(dest,0,book.topics.splice(index,1)[0]);return true;
+}
+function formatBar(){
+ return '<div id="noteFormat" role="group" aria-label="Note formatting">'+
+ '<select aria-label="Font" data-format="font"><option value="">Default font</option><option value="arial">Arial</option><option value="georgia">Georgia</option><option value="times">Times New Roman</option><option value="mono">Monospace</option></select>'+
+ '<select aria-label="Font size" data-format="size"><option value="">Size</option>'+[14,16,18,20,24,28,32].map(n=>'<option value="'+n+'">'+n+' px</option>').join('')+'</select>'+
+ '<button type="button" data-format="bold" title="Bold" aria-label="Bold"><b>B</b></button><button type="button" data-format="italic" title="Italic" aria-label="Italic"><i>I</i></button>'+
+ ['yellow','green','pink','blue','orange'].map(c=>'<button type="button" data-format="highlight" data-value="'+c+'" title="Highlight '+c+'" aria-label="Highlight '+c+'"><span class="note-highlight-'+c+'"></span></button>').join('')+
+ '<button type="button" data-format="clear" title="Clear formatting">Clear formatting</button></div>';
+}
 function migrateNotebook(legacy,provided){
  const topics=noteTopics.map(([id,title])=>({id,title,text:''}));
  const valid=new Set(topics.map(t=>t.id));
  if(provided&&Array.isArray(provided.topics)){
+   const order=new Map();
    for(const item of provided.topics.slice(0,500)){
      if(!item||!rdIdOK(item.id))continue;
+     if(order.has(item.id))continue;
+     order.set(item.id,order.size);
+     const styles=safeStyles(item);
      const existing=topics.find(t=>t.id===item.id);
      const title=typeof item.title==='string'?item.title.trim().slice(0,120):'';
-     if(existing){if(title)existing.title=title;existing.text=noteText(item.text);continue}
-     if(title&&!valid.has(item.id)){topics.push({id:item.id,title,text:noteText(item.text)});valid.add(item.id)}
+     if(existing){if(styles.length)existing.styles=styles;if(title)existing.title=title;existing.text=noteText(item.text);continue}
+     if(title&&!valid.has(item.id)){topics.push({id:item.id,title,text:noteText(item.text),...(styles.length?{styles}:{})});valid.add(item.id)}
    }
+   topics.sort((a,b)=>(order.get(a.id)??501)-(order.get(b.id)??501));
  }else if(legacy&&typeof legacy==='object'){
    const groupMap={lease:'lease',cards:'cards',kia:'kia',crv:'crv',hajj:'hajj',house:'house',moving:'moving',living:'living',retire:'house',care:'house'};
    function append(id,text){const target=topics.find(t=>t.id===id);if(target&&text.trim())target.text=noteText([target.text,text].filter(Boolean).join('\n\n'))}
@@ -38,7 +70,7 @@ function migrateNotebook(legacy,provided){
 }
 function noteCurrent(book){return book.topics.find(t=>t.id===book.selected)||book.topics[0]}
 function notebookView(){
- const topic=noteCurrent(notebook);
+ const topic=noteCurrent(notebook),position=notebook.topics.indexOf(topic);
  return '<section class="notebookIntro"><h1>Notebook</h1><p>Move to Thiès <b>'+escapeHTML(date(s.move))+'</b></p></section>'+
  '<section class="panel notebookShell" aria-label="Personal notes">'+
  '<aside class="noteSidebar"><div class="noteSidebarHead"><h2>Topics</h2>'+button('note-add','Add topic','plus','noteAdd')+'</div>'+
@@ -46,12 +78,25 @@ function notebookView(){
  '<div id="noteTopics" aria-label="Notebook topics">'+notebook.topics.map(t=>{
     return '<button type="button" class="noteTopic" data-act="note-select:'+t.id+'" aria-current="'+(t.id===topic.id)+'"><span>'+escapeHTML(t.title)+'</span><small class="notePreview" '+(t.text.trim()?'':'hidden')+'>'+escapeHTML(t.text.trim().replace(/\s+/g,' ').slice(0,90))+'</small></button>';
  }).join('')+'</div></aside>'+
- '<div class="noteBody"><div class="noteBodyHead"><h2 id="noteHeading">'+escapeHTML(topic.title)+'</h2><div class="noteTitleActions">'+button('note-rename','Rename','edit','noteRename','id="renameTopicButton" aria-controls="renameTopicForm" aria-expanded="false"')+'<span class="noteSave" id="noteSave" aria-live="polite">'+(saved?'Saved':'Not saved — export a backup')+'</span></div></div>'+
+ '<div class="noteBody"><div class="noteBodyHead"><h2 id="noteHeading">'+escapeHTML(topic.title)+'</h2><div class="noteTitleActions">'+button('note-up','↑','','moveTopic','aria-label="Move topic up" title="Move topic up" '+(position===0?'disabled':''))+button('note-down','↓','','moveTopic','aria-label="Move topic down" title="Move topic down" '+(position===notebook.topics.length-1?'disabled':''))+''+button('note-rename','Rename','edit','noteRename','id="renameTopicButton" aria-controls="renameTopicForm" aria-expanded="false"')+'<span class="noteSave" id="noteSave" aria-live="polite">'+(saved?'Saved':'Not saved — export a backup')+'</span></div></div>'+
  '<form id="renameTopicForm" hidden><label for="renameTopic">Topic name</label><div class="renameTopicFields"><input id="renameTopic" name="title" maxlength="120" required value="'+escapeHTML(topic.title)+'">'+button('note-rename-cancel','Cancel','','outline')+'<button class="primary" type="submit">Save name</button></div><p id="renameTopicError" role="alert" hidden></p></form>'+
- dictationToolbar()+
- '<textarea id="personalNote" aria-labelledby="noteHeading" spellcheck="true" maxlength="20000" placeholder="Write or dictate your notes…">'+escapeHTML(topic.text)+'</textarea></div></section>';
+ dictationToolbar()+formatBar()+
+ '<div id="noteHost">'+escapeHTML(topic.text)+'</div><small id="noteLimit" role="status" hidden>20,000 character limit reached.</small></div></section>';
 }
 function notebookAction(key,id){
+ if(key==='note-up'||key==='note-down'){
+  if(moveTopic(notebook,notebook.selected,key==='note-up'?-1:1)){
+   persist();
+   const active=$('.noteTopic[aria-current="true"]');
+   const list=$('#noteTopics');
+   const i=notebook.topics.indexOf(noteCurrent(notebook));
+   active.remove();list.insertBefore(active,list.children[i]||null);
+   $('[data-act="note-up"]').disabled=i===0;
+   $('[data-act="note-down"]').disabled=i===notebook.topics.length-1;
+   updateStorageLabel();
+  }
+  return;
+ }
  if(key==='note-dictate'){toggleDictation();return;}
  if(key==='note-rename'){
    const field=$('#renameTopic'),form=$('#renameTopicForm');form.hidden=false;
@@ -88,7 +133,8 @@ function renameNotebookTopic(book,id,title){
  topic.title=name;
  return '';
 }
-function saveNotebookText(text){
+function saveNotebookText(text,styles){
+ if(styles?.length)noteCurrent(notebook).styles=safeStyles({text,styles});else delete noteCurrent(notebook).styles;
  noteCurrent(notebook).text=noteText(text);persist();
  const label=$('#noteSave');if(label)label.textContent=saved?'Saved':'Not saved — export a backup';
  const preview=$('.noteTopic[aria-current="true"] .notePreview');

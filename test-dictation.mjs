@@ -14,7 +14,7 @@ function fixture(supported=true,allow=true){
   stop(){this.stopped=true}
   abort(){this.aborted=true;this.onend?.()}
  }
- const c=vm.createContext({window:{SpeechRecognition:supported?Speech:undefined,confirm:()=>{permissions++;return allow}},navigator:{language:'en-US'},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},$:s=>nodes[s],noteCurrent:()=>({id:book.selected}),notebook:book,noteText:v=>v.slice(0,20000),saveNotebookText:v=>saved.push(v),icon:k=>k,button:()=>''});
+ const c=vm.createContext({document:{hidden:false},setTimeout:fn=>{c.resume=fn;return 1},clearTimeout:()=>{c.resume=null},window:{SpeechRecognition:supported?Speech:undefined,confirm:()=>{permissions++;return allow}},navigator:{language:'en-US'},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},$:s=>nodes[s],noteCurrent:()=>({id:book.selected}),notebook:book,noteText:v=>v.slice(0,20000),saveNotebookText:v=>saved.push(v),icon:k=>k,button:()=>''});
  vm.runInContext(code,c);
  const run=s=>vm.runInContext(s,c);
  const results=(...pairs)=>pairs.map(([transcript,isFinal=true])=>Object.assign([{transcript}],{isFinal}));
@@ -59,3 +59,16 @@ assert.ok(b.text.focused);
 const c=fixture(true,false);c.run('toggleDictation()');assert.equal(c.rec,undefined);
 const d=fixture();d.text.value='x'.repeat(19999);d.run('toggleDictation()');d.speak([['Long speech']]);assert.equal(d.text.value.length,20000);assert.ok(d.rec.aborted);
 console.log('Dictation tests passed: language, consent, final results, manual edits, saving, stop, topic switch, permission errors, unsupported browser, length limit.');
+
+const pause=fixture();
+pause.run('toggleDictation()');
+pause.speak([['First sentence.']]);
+const first=pause.rec;
+first.onerror({error:'no-speech'});first.onend();
+pause.run('resume()');
+assert.notEqual(pause.rec,first);
+pause.speak([['Next sentence.']]);
+assert.equal(pause.text.value,'First sentence. Next sentence.');
+pause.rec.onend();pause.run('toggleDictation()');
+assert.equal(pause.run('resume'),null);
+assert.equal(pause.run('dictationSession'),null);

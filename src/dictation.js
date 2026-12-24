@@ -34,6 +34,7 @@ function voiceControls(message='',state='idle'){
 }
 function endDictation(abort=false){
  const session=dictationSession;if(!session)return;
+ if(session.restart){clearTimeout(session.restart);dictationSession=null;voiceControls(abort?"":"Dictation stopped.");return}
  if(abort){
   dictationSession=null;
   try{session.rec.abort()}catch{}
@@ -56,12 +57,18 @@ function toggleDictation(){
   dictationConsented=true;
   try{localStorage.setItem(voiceConsent,'yes')}catch{}
  }
- let rec;
- try{rec=new Speech()}catch{voiceControls('Could not start dictation. Try your device’s voice typing.');return;}
- const session={rec,topicId:noteCurrent(notebook).id,seen:new Set(),first:true,stopping:false};
+ const session={topicId:noteCurrent(notebook).id,first:true,stopping:false,rapid:0};
  dictationSession=session;
+ function listen(){
+ session.restart=null;
+ if(dictationSession!==session||session.stopping)return;
+ if(document.hidden||noteCurrent(notebook).id!==session.topicId){dictationSession=null;voiceControls();return}
+ const began=Date.now();
+ let rec;
+ try{rec=new Speech()}catch{dictationSession=null;voiceControls('Could not start dictation. Try your device’s voice typing.');return;}
+ session.rec=rec;session.seen=new Set();
  rec.lang=dictationLanguage;rec.continuous=true;rec.interimResults=true;
- const current=()=>dictationSession===session;
+ const current=()=>dictationSession===session&&session.rec===rec;
  rec.onstart=()=>{if(current()&&!session.stopping)voiceControls('Listening…','listening')};
  rec.onresult=e=>{
   if(!current()||noteCurrent(notebook).id!==session.topicId)return;
@@ -77,7 +84,7 @@ function toggleDictation(){
    session.first=false;
   }
   if(next!==field.value){
-   field.value=next;saveNotebookText(next);field.scrollTop=field.scrollHeight;
+   field.value=next;if(!field.isContentEditable)saveNotebookText(next);field.scrollTop=field.scrollHeight;
   }
   if(next.length>=20000){
    endDictation(true);voiceControls('This note is full. Add another topic to continue.');
@@ -85,6 +92,7 @@ function toggleDictation(){
  };
  rec.onerror=e=>{
   if(!current())return;
+  if(e.error==='no-speech'&&!session.stopping)return;
   endDictation(true);
   const messages={
    'not-allowed':'Microphone access denied. Allow it in your browser settings and try again.',
@@ -99,8 +107,17 @@ function toggleDictation(){
  };
  rec.onend=()=>{
   if(!current())return;
-  dictationSession=null;voiceControls('Dictation stopped.');
+  if(session.stopping||document.hidden||noteCurrent(notebook).id!==session.topicId){
+   dictationSession=null;voiceControls('Dictation stopped.');return;
+  }
+  session.rapid=Date.now()-began<1200?session.rapid+1:0;
+  if(session.rapid>=4){dictationSession=null;voiceControls('Microphone disconnected. Click Dictate to retry.');return}
+  session.rec=null;
+  voiceControls('Resuming…','starting');
+  session.restart=setTimeout(listen,300);
  };
  voiceControls('Starting microphone…','starting');
  try{rec.start()}catch{endDictation(true);voiceControls('Could not start the microphone. Check browser permissions.')}
+ }
+ listen();
 }

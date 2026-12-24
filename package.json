@@ -10,7 +10,8 @@
     "node": "22.x"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.121.0"
+    "@supabase/supabase-js": "2.121.0",
+    "quill": "2.0.3"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

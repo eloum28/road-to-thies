@@ -103,3 +103,14 @@ assert(!Object.hasOwn(tabs,'flow'));assert(!overview().includes('go:flow'));
  assert.equal(debtComparison({balance:100}).left,0);
  s=original;m=model(s);
 }
+{
+ const book=migrateNotebook();
+ assert(!moveTopic(book,'lease',-1));
+ assert(moveTopic(book,'cards',-1));
+ book.topics[0].text='Test';
+ book.topics[0].styles=[[0,4,{font:'georgia',highlight:'yellow',size:'20',bad:true}]];
+ const restoredBook=cleanSyncPayload({plan:s,notebook:book}).notebook;
+ assert.equal(restoredBook.topics[0].id,'cards');
+ assert.equal(restoredBook.topics[0].styles[0][2].font,'georgia');
+ assert.equal(restoredBook.topics[0].styles[0][2].bad,undefined);
+}
