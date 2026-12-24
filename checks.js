@@ -4,7 +4,7 @@ assert.equal(s.ss,0);
 assert.equal(s.cash,null);
 assert.equal(s.projects.length,0);
 assert.equal(s.debts.length,0);
-for(const fn of [overview,projectsView,debtsView,flowView,notebookView])assert(!/NaN|undefined/.test(fn()));
+for(const fn of [overview,projectsView,debtsView,notebookView])assert(!/NaN|undefined/.test(fn()));
 assert.equal(s.move,'2027-08');assert.equal(s.spouse,s.move);
 const mock={...s,k:120000,goal:100000,protect:70000,contrib:100,cash:25000,saving:500,reserve:5000,reserveGoal:2000,rent:1000,extra:500,draw:20000,ageMonth:'2028-05',tax:15,weekly:200,weeks:10,ss:800,projects:[{...projectShape,name:'Test project',cost:300,from:'2027-02',due:'2027-04'}],debts:[{...debtShape,name:'Test loan',balance:200,apr:0,payment:100}]};
 const x=model(validate(mock));
@@ -56,3 +56,5 @@ assert.equal(cleanSyncPayload({plan:{...s,itineraryVersion:2},notebook}).noteboo
 assert(notebookView().includes('Personal notes')&&notebookView().includes('Rename'));
 assert.equal(migrateNotebook(null,{topics:[{id:'lease',title:'',text:'Old note'}]}).topics[0].title,'Rent & apartment');
 console.log('Topic rename tests passed: built-ins, custom topics, preserved notes, duplicate rejection, backup and cloud round-trip.');
+
+assert(!Object.hasOwn(tabs,'flow'));assert(!overview().includes('go:flow'));

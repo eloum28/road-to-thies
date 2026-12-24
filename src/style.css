@@ -138,8 +138,6 @@ tr:hover td{background:#f4f7fa}
 .compare .total{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);color:var(--ink)}
 .total strong{font-size:1.2rem}
 .compare p{font-size:.86rem}
-.flows :is(th,td){padding:11px 10px}
-.flows :is(th,td):first-child{padding-left:20px}
 .negative{color:var(--danger)}.strong{font-weight:650}
 .horizon{gap:13px;flex-wrap:wrap}
 body:has(dialog[open]){overflow:hidden}

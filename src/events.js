@@ -36,7 +36,7 @@ function render(){
  endDictation(true);
  view=Object.hasOwn(tabs,location.hash.slice(1))?location.hash.slice(1):'roadmap';
  $('#nav').innerHTML=Object.keys(tabs).map(k=>'<a href="#'+k+'" '+(view===k?'aria-current="page"':'')+'>'+icon(k,17)+tabs[k]+'</a>').join('');
- $('#page').innerHTML=({roadmap:notebookView,overview,projects:projectsView,debt:debtsView,flow:flowView})[view]();
+ $('#page').innerHTML=({roadmap:notebookView,overview,projects:projectsView,debt:debtsView})[view]();
  if(view==='overview'&&!initial&&s.k===0&&s.cash===null&&s.projects.length===0&&s.debts.length===0){
    $('.hero').insertAdjacentHTML('afterend','<div class="notice"><span>Personal figures are blank. Load your private JSON backup or enter your own values.</span>'+button('import','Load backup','upload','link')+'</div>');
  }
@@ -54,13 +54,6 @@ document.addEventListener('click',e=>{
  if(Object.hasOwn(settings,key)||['project','debt'].includes(key)){edit(key,arg);return}
  switch(key){
  case 'go':modal.close();if(location.hash==='#'+arg){render();scrollTo(0,0)}else location.hash=arg;break;
- case 'extend':
-  try{
-   const update=validate({...s,extend:!s.extend});s=update;m=model(s);persist();render();
-   document.querySelector('.flows').parentElement.scrollIntoView({block:'start'});
-   toast(s.extend?'Forecast extended through '+date(m.end):'Transition forecast through '+date(m.end));
-  }catch(err){toast(err.message)}
-  break;
  case 'chart':chartType=arg;drawChart();break;
  case 'method':method();break;
  case 'review':review();break;

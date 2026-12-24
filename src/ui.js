@@ -8,7 +8,6 @@ const sym={
  overview:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
  projects:'<path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
  debt:'<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/>',
- flow:'<path d="M3 3v17a1 1 0 0 0 1 1h17M7 14l4-5 4 2 6-7"/>',
  folder:'<path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v2M4 20h15a2 2 0 0 0 2-1.7l1-7a1 1 0 0 0-1-1.3H3a1 1 0 0 0-1 1.3l1 7A2 2 0 0 0 4 20Z"/>',
  down:'<path d="m6 9 6 6 6-6"/>',next:'<path d="m9 6 6 6-6 6"/>',
  edit:'<path d="m4 16-1 5 5-1L21 7a1.5 1.5 0 0 0 0-2l-2-2a1.5 1.5 0 0 0-2 0ZM14 6l4 4"/>',
@@ -40,7 +39,7 @@ function icon(name,w=18){return '<svg aria-hidden="true" width="'+w+'" height="'
 function button(act,label,ico='',cls='outline',a=''){return '<button type="button" class="'+cls+'" data-act="'+act+'" '+a+'>'+(ico?icon(ico):'')+label+'</button>'}
 function iconButton(act,label,ico,cls='iconOnly'){return button(act,'',ico,cls,'aria-label="'+escapeHTML(label)+'" title="'+escapeHTML(label)+'"')}
 sym.roadmap=sym.folder;
-const tabs={roadmap:'Notebook',overview:'Overview',projects:'Projects',debt:'Debt',flow:'Cash flow'};
+const tabs={roadmap:'Notebook',overview:'Overview',projects:'Projects',debt:'Debt'};
 const settings={plan:'Timeline',fund:'401(k)',cash:'Cash & income',cost:'MA costs & income',benefits:'Benefits'};
 const flag='<svg class="flag" viewBox="0 0 30 20" width="24" height="16" aria-label="Senegal"><path fill="#079361" d="M0 0h10v20H0z"/><path fill="#ffce24" d="M10 0h10v20H10z"/><path fill="#e64544" d="M20 0h10v20H20z"/><path fill="#087550" d="m15 5.5 1 3.3h3.4l-2.7 2 1 3.3-2.7-2-2.7 2 1-3.3-2.7-2H14z"/></svg>';
 function caption(text){return '<span class="label">'+text+'</span>'}
@@ -71,7 +70,7 @@ function readiness(){
  check('401(k) target at exit',m.kGap?money(m.kGap)+' short of '+money(s.goal):s.contrib===null?'Confirm monthly contributions':money(m.kExit)+' projected','fund',m.kReady,!m.kGap)+
  check('Protected investments',m.drawGap?'Withdrawal exceeds balance':money(m.kMin)+(m.kMin<m.postDraw?' projected low':' after withdrawal')+' · '+kfmt(s.protect)+' floor','fund',m.protectionReady)+
  check('Emergency reserve',s.reserve===null?'Confirm '+money(s.reserveGoal)+' set aside':m.reserveGap?money(m.reserveGap)+' still needed':money(s.reserve)+' set aside','cash',!m.reserveGap&&s.reserve!==null,s.reserve===null)+
- check('Cash without benefits',m.missingCash.length?'Complete cash inputs':m.no.gap?money(m.no.gap)+' funding gap':m.incomplete?'Review unpriced items':'Listed costs covered through '+date(m.end),'go:flow',!m.incomplete&&!m.no.gap,!!m.missingCash.length)+
+ check('Cash without benefits',m.missingCash.length?'Complete cash inputs':m.no.gap?money(m.no.gap)+' funding gap':m.incomplete?'Review unpriced items':'Listed costs covered through '+date(m.end),'cash',!m.incomplete&&!m.no.gap,!!m.missingCash.length)+
  check('Projects and debt',m.missing||m.missingDebt?[m.missing?m.missing+' unpriced':'',m.missingDebt?m.missingDebt+' debt plans missing':''].filter(Boolean).join(' · '):'Costs and payments entered',m.missing?'go:projects':m.missingDebt?'go:debt':'go:projects',!m.missing&&!m.missingDebt,true)+'</section>';
 }
 function hero(){

@@ -69,7 +69,7 @@ function drawChart(){
  holder.onkeydown=e=>{if(e.key==='Escape')hide();if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();show(active+(e.key==='ArrowLeft'?-1:1))}};
  const hit=targetMonth(s);
  const note=isK?(hit?'Target in '+date(hit):'Target not reached within 10 years')+' if work continues · '+money(m.postDraw)+' after draw':m.incomplete?'Blanks count as $0. Only scheduled costs appear.':m.no.first?'First shortfall in '+date(m.no.first)+' without benefits.':'Cash stays nonnegative for scheduled costs.';
- $('#chartNote').innerHTML='<span>'+icon('info',16)+note+'</span>'+button(view==='flow'?(isK?'fund':'cash'):'go:flow',view==='flow'?'Edit inputs':'Monthly details','','link');
+ $('#chartNote').innerHTML='<span>'+icon('info',16)+note+'</span>'+button(isK?'fund':'cash','Edit inputs','','link');
 }
 function overview(){return hero()+planMetrics()+'<div class="dash">'+chartBox()+readiness()+'</div>'+milestones()}
 function sectionHead(title,description,act,label,ic='plus'){
@@ -103,24 +103,4 @@ function debtsView(){
  '<section class="panel ledger"><div class="heading"><h2>Accounts</h2>'+(m.missingDebt?badge(m.missingDebt+' incomplete','amber'):'')+'</div>'+
  (items.length?table(['Account','Balance','APR','Monthly payment','Pay in full by','Est. payoff',''],items,'debts'):'<p class="empty">No outstanding accounts.</p>')+
  '<div class="under">'+icon('info')+'<span>Enter the current balance, annual rate and monthly payment. Blank rates and payments count as zero. A payoff date pays any remaining balance that month. Installment estimates exclude separate penalties and fees.</span></div></section>';
-}
-function flowView(){
- const seq=m.rows.slice(1).map(r=>{
- const names=[r.m===m.exit?'Exit':'',r.m===m.spouse&&m.spouse!==m.move?'Wife moves':'',r.m===m.move?(m.move===m.spouse?'Move together':'Move'):'',r.m===month(s.drawMonth)&&r.draw?'401(k) draw':'',r.m===month(s.ssDate)?'SS begins':''].filter(Boolean);
- return '<tr><td><b>'+date(r.m)+'</b>'+'<small>'+(names.length?names.join(' · '):r.phase)+'</small>'+'</td>'+['income','benefits','living','debtPay','projects','net','cash','alt','k'].map((key,i)=>'<td class="'+(r[key]<0?'negative':i>=6?'strong':'')+'">'+(!r[key]&&i<6?'—':money(r[key]))+'</td>').join('')+'</tr>';
- });
- const detail=(title,a)=>'<div><h3>'+title+'</h3>'+kv('First negative month',a.first?date(a.first):'None')+kv('Months covered after exit',a.runway+' of '+(m.end-m.exit+1))+kv('Lowest cash balance',money(a.low))+kv('End cash after holds',money(a.free))+kv('Extra cash needed',money(a.gap),'total')+'</div>';
- const uns=m.unscheduled;
- return sectionHead('Cash flow',date(m.base)+' – '+date(m.end)+' · Monthly estimates in USD','plan','Edit plan','slider')+
- (m.incomplete||s.contrib===null||s.reserve===null?banner('Estimates are incomplete. Blank amounts count as $0. Review the missing inputs before relying on a result.','review','Review inputs'):'')+
- '<div class="dash flowDash">'+chartBox()+'<section class="panel assumptions"><div class="heading"><h2>Plan inputs</h2></div>'+
- check('Cash at work exit',money(m.exitCash)+' before first month’s expenses','cash',!m.missingCash.length,true)+
- check('Massachusetts living costs',m.move>m.exit?money(s.rent+(s.extra||0))+'/mo through '+date(m.move-1):'No months between exit and move','cost',!m.missingCash.includes('extra'),true)+
- check('Unemployment scenario',m.weeks+' weeks · '+money(m.benefits)+' net','benefits',false,true)+
- check('401(k) withdrawal',money(m.withdrawal.net)+' net in '+date(s.drawMonth),'fund',m.protectionReady)+
- check('End-of-plan holds',money(m.hold)+' for projects and debt','method',!uns,true)+'</section></div>'+
- '<section class="panel compare"><div class="heading"><h2>Will cash cover the planned costs?</h2>'+button('benefits','Benefit assumptions','slider','link')+'</div><div class="compareGrid">'+detail('Without unemployment',m.no)+detail('With unemployment',m.yes)+'</div><p>Extra cash covers the deepest monthly shortfall and leaves enough at the end for '+money(uns)+' in undated projects and '+money(m.last.debt)+' in unpaid debt. The reserve stays separate. Unpriced projects are excluded.</p></section>'+
- '<section class="panel ledger"><div class="heading"><h2>Month by month</h2><div class="horizon">'+button('extend',s.extend?'Transition only':'Extend through Social Security','calendar','link')+button('csv','Export CSV','download','outline')+'</div></div>'+
- table(['Month','Cash in','Benefits','MA costs','Debt paid','Projects','Net draw','No benefits','With benefits','401(k)'],seq,'flows')+
- '<div class="under">'+icon('info')+'<span>Starting cash '+precise(s.cash||0)+'. Cash in includes net savings while working, other income after exit, one-time cash and Social Security if the plan extends to '+date(s.ssDate)+'. Massachusetts living costs stop in the move month. Both balances include the net withdrawal. Benefits apply only in the second scenario. See the CSV for cents.</span></div></section>';
 }
