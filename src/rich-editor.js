@@ -2,20 +2,22 @@ import Quill from 'quill/core.js';
 import {ClassAttributor,Scope} from 'parchment';
 import Bold from 'quill/formats/bold.js';
 import Italic from 'quill/formats/italic.js';
-const formats={'formats/bold':Bold,'formats/italic':Italic};
+import Link from 'quill/formats/link.js';
+import {Media,attachTools} from './note-media.js';
+const formats={'formats/media':Media,'formats/link':Link,'formats/bold':Bold,'formats/italic':Italic};
 for(const [key,values] of Object.entries({font:['arial','georgia','times','mono'],size:['14','16','18','20','24','28','32'],highlight:['yellow','green','pink','blue','orange']})){
  formats['formats/'+key]=new ClassAttributor(key,'note-'+key,{scope:Scope.INLINE,whitelist:values});
 }
 Quill.register(formats,true);
-window.mountNotebookEditor=(host,topic,save)=>{
- const editor=new Quill(host,{formats:['font','size','highlight','bold','italic'],placeholder:'Write or dictate your notes…',modules:{history:{userOnly:true}}});
+window.mountNotebookEditor=(host,topic,save,planSize)=>{
+ const editor=new Quill(host,{formats:['media','link','font','size','highlight','bold','italic'],placeholder:'Write or dictate your notes…',modules:{history:{userOnly:true}}});
  const root=editor.root;
  root.id='personalNote';root.setAttribute('aria-labelledby','noteHeading');root.setAttribute('role','textbox');root.setAttribute('aria-multiline','true');
  root.spellcheck=true;
  const ops=[];let pos=0;
  for(const [start,end,attributes] of topic.styles||[]){
   if(start>pos)ops.push({insert:topic.text.slice(pos,start)});
-  ops.push({insert:topic.text.slice(start,end),attributes});pos=end;
+  ops.push(attributes.media?{insert:{media:attributes.media}}:{insert:topic.text.slice(start,end),attributes});pos=end;
  }
  ops.push({insert:topic.text.slice(pos)+'\n'});
  editor.setContents(ops,'silent');editor.history.clear();
@@ -33,31 +35,35 @@ window.mountNotebookEditor=(host,topic,save)=>{
   const length=Math.min(selection.length,editor.getLength()-1-start);
   editor.setSelection(start,length,'silent');
   const key=el.dataset.format;
-  if(key==='clear')editor.removeFormat(start,length||0,'user');
+  if(key==='clear'&&length)editor.formatText(start,length,{bold:false,italic:false,link:false,font:false,size:false,highlight:false},'user');
+  else if(key==='clear')editor.removeFormat(start,0,'user');
   else{
    const value=el.tagName==='SELECT'?el.value||false:el.dataset.value||!editor.getFormat(start,length)[key];
    editor.format(key,value,'user');
   }
   syncControls({index:start,length});
  }
- bar.addEventListener('click',e=>{const el=e.target.closest('button');if(el)apply(el)});
- bar.addEventListener('change',e=>apply(e.target));
+ bar.addEventListener('click',e=>{const el=e.target.closest('button');if(el?.dataset.format)apply(el)});
+ bar.addEventListener('change',e=>{if(e.target.dataset.format)apply(e.target)});
+ attachTools(editor,bar,()=>selection,planSize);
+ const plain=()=>editor.getContents().ops.map(op=>typeof op.insert==='string'?op.insert:'\uFFFC').join('').slice(0,-1);
  editor.on('text-change',()=>{
   if(!root.isConnected)return;
   if(editor.getLength()>20001){
    editor.deleteText(20000,editor.getLength()-20001,'silent');
    document.querySelector('#noteLimit').hidden=false;
   }
-  const text=editor.getText(0,editor.getLength()-1);
+  const text=plain();
   let offset=0;const styles=[];
   for(const op of editor.getContents().ops){
+   if(op.insert.media){styles.push([offset,offset+1,{media:op.insert.media}]);offset++;continue}
    const end=Math.min(text.length,offset+op.insert.length);
    if(op.attributes&&end>offset)styles.push([offset,end,op.attributes]);
    offset=end;
   }
   save(text,styles);
  });
- Object.defineProperty(root,'value',{get:()=>editor.getText(0,editor.getLength()-1),set:next=>{
+ Object.defineProperty(root,'value',{get:()=>plain(),set:next=>{
   const start=editor.getLength()-1;
   editor.insertText(start,next.slice(start),{},'user');
  }});

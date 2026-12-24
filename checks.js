@@ -114,3 +114,15 @@ assert(!Object.hasOwn(tabs,'flow'));assert(!overview().includes('go:flow'));
  assert.equal(restoredBook.topics[0].styles[0][2].font,'georgia');
  assert.equal(restoredBook.topics[0].styles[0][2].bad,undefined);
 }
+{
+ const media={name:'Photo',width:65,data:'data:image/webp;base64,YWJj'};
+ const file={name:'Notes.pdf',width:100,data:'data:application/octet-stream;base64,AA=='};
+ const raw=blankSyncPayload();
+ const t=raw.notebook.topics[0];
+ t.text='\uFFFCsite\uFFFC';
+ t.styles=[[0,1,{media}],[1,5,{link:'https://example.com',bold:true}],[5,6,{media:file}]];
+ const round=cleanSyncPayload(JSON.parse(JSON.stringify(raw))).notebook.topics[0];
+ assert.deepEqual(round.styles,t.styles);
+ assert.equal(safeStyles({text:t.text,styles:[[0,1,{media:{...media,data:'https://example.com'}}],[1,5,{link:'javascript:alert(0)'}]]}).length,0);
+ console.log('Attachment and link round-trip and unsafe input checks passed.');
+}
