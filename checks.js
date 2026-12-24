@@ -69,15 +69,18 @@ assert(!Object.hasOwn(tabs,'flow'));assert(!overview().includes('go:flow'));
  s=original;m=model(s);
 }
 {
- const trial={...mock,exit:'2027-07',ssDate:'2031-02',ss:1000};
- assert.equal(bridgeEstimate(trial).months,43);
- assert.equal(bridgeEstimate(trial).total,43000);
- const adjusted=restorePlan({...trial,bridgeGap:500.25});
- assert.equal(bridgeEstimate(adjusted).total,21510.75);
- assert.equal(bridgeEstimate({...trial,bridgeGap:0}).total,0);
- assert.equal(bridgeEstimate({...trial,ssDate:trial.exit}).total,0);
- assert.equal(bridgeEstimate({...trial,ss:0}).total,null);
- assert.throws(()=>validate({...trial,bridgeGap:-10}));
- assert(planMetrics().includes('Needed before Social Security'));
- draft=trial;assert(fields('bridge').includes('bridgePreview'));
+ const original=s;
+ const trial={...mock,k:10000,ss:1000,bridgeGap:111,projects:[{...projectShape,cost:3000,paid:500}],debts:[{...debtShape,balance:4100}]};
+ s=restorePlan(trial);m=model(s);
+ assert(planMetrics().includes('$3,400')&&bridgeMetric().includes('Set amount'));
+ s=restorePlan({...trial,bridgeTotal:500.25});m=model(s);
+ assert(planMetrics().includes('$2,899.75'));
+ assert.equal(cleanSyncPayload(getSyncPayload()).plan.bridgeTotal,500.25);
+ s.ss=2500;s.ssDate='2035-02';m=model(s);
+ assert(planMetrics().includes('$2,899.75'));
+ draft=s;assert.equal(fields('bridge').match(/<input/g).length,1);
+ assert.throws(()=>validate({...trial,bridgeTotal:-1}));
+ s=validate({...trial,bridgeTotal:3500});m=model(s);assert(planMetrics().includes('−$100'));
+ s=original;m=model(s);
+ console.log('Single amount, deductions, legacy data and sync passed.');
 }

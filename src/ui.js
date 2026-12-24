@@ -52,16 +52,8 @@ function metric(label,value,sub,act,ico,tone,extra=''){
   return '<button class="metric" data-act="'+act+'"><span class="metrichead">'+label+'<span class="pencil">'+icon(act.startsWith('go:')?'next':'edit',15)+'</span></span><strong class="amount">'+value+'</strong><span class="sub">'+sub+'</span></button>';
 }
 function numWithCents(n){return money(Math.floor(n))+'<small>.'+String(Math.round(n*100)%100).padStart(2,'0')+'</small>'}
-function bridgeEstimate(plan){
- const months=Math.max(0,month(plan.ssDate)-month(plan.exit));
- const monthly=plan.bridgeGap??(plan.ss||null);
- return {months,monthly,total:months===0?0:monthly===null?null:cents(months*monthly)};
-}
 function bridgeMetric(){
- const {months,monthly,total}=bridgeEstimate(s);
- const label=months===0?'Payments begin by work exit':months+' months until '+date(s.ssDate);
- const basis=monthly===null?'':('<br>'+precise(monthly)+'/mo'+(s.bridgeGap==null?' · SS estimate':' · Your estimate'));
- return metric('Needed before Social Security',total===null?'<span class="enter">Set amount</span>':precise(total),label+(months?basis:''),'bridge');
+ return metric('Needed before Social Security',s.bridgeTotal==null?'<span class="enter">Set amount</span>':precise(s.bridgeTotal),'One-time total','bridge');
 }
 function planMetrics(){
  const pc=percent(s.k,s.goal);
@@ -69,7 +61,7 @@ function planMetrics(){
  const debtN=s.debts.filter(d=>d.balance).length;
  return '<div class="metrics panel">'+
  metric('401(k) balance',numWithCents(s.k),'<b>'+pc+'%</b> of '+money(s.goal)+' goal','fund','bank','green',progress(pc))+
- '<div class="metric"><span class="metrichead">After debt &amp; projects</span><strong class="amount">'+precise(cents(s.k-m.debts-m.projectSum))+'</strong><span class="sub">401(k) remaining before taxes'+(m.missing?' · Unpriced projects excluded':'')+'</span></div>'+
+ '<div class="metric"><span class="metrichead">Remaining 401(k)</span><strong class="amount">'+precise(cents(s.k-m.debts-m.projectSum-(s.bridgeTotal??0)))+'</strong><span class="sub">After all three deductions · Before taxes'+(m.missing?' · Unpriced projects excluded':'')+'</span></div>'+
  metric('Projects left',money(m.projectSum),active+' open'+(m.missing?' <span class="sep">·</span> '+m.missing+' unpriced':''),'go:projects','projects','gold')+
  metric('Total debt',money(m.debts),debtN+' active account'+(debtN===1?'':'s')+(m.missingDebt?'':' · '+money(sum(s.debts,d=>d.payment))+'/mo'),'go:debt','debt','violet')+bridgeMetric()+'</div>';
 }

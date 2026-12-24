@@ -103,7 +103,7 @@ async function activateCloud(session){
   cache:cache=>writeCloudCache(user.id,cache),
   changed:()=>{if(cloudEngine===engine)cloudUpdate()},
   apply:payload=>{if(cloudEngine===engine){if(modal.open)modal.close();applySyncPayload(payload);}},
-  blankPlan:({bridgeGap,...plan})=>cloudEqual({...plan,extend:false},blankSyncPayload().plan),
+  blankPlan:({bridgeTotal,bridgeGap,...plan})=>cloudEqual({...plan,extend:false},blankSyncPayload().plan),
   blankNotes:book=>cloudEqual(book,blankSyncPayload().notebook),
   canApply:cloudCanApply
  });
