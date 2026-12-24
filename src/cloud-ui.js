@@ -57,7 +57,8 @@ function cloudTransport(id){
  };
 }
 function cloudCanApply(){
- return !modal.open&&!dictationSession&&!['personalNote','newTopic'].includes(document.activeElement?.id);
+ const rename=$('#renameTopicForm'),add=$('#newTopicForm');
+ return !modal.open&&!dictationSession&&(!rename||rename.hidden)&&(!add||add.hidden)&&!['personalNote','newTopic','renameTopic'].includes(document.activeElement?.id);
 }
 function cloudText(){
  if(!cloudClient)return '';

@@ -81,6 +81,12 @@ document.addEventListener('change',e=>{if(e.target.id==='dictationLanguage')setD
 document.addEventListener('visibilitychange',()=>{if(document.hidden)endDictation(true)});
 window.addEventListener('pagehide',()=>endDictation(true));
 document.addEventListener('submit',e=>{
+ if(e.target.id==='renameTopicForm'){
+  e.preventDefault();
+  const error=renameNotebookTopic(notebook,noteCurrent(notebook).id,$('#renameTopic').value);
+  if(error){const label=$('#renameTopicError');label.textContent=error;label.hidden=false;$('#renameTopic').focus();return}
+  persist();render();$('#renameTopicButton')?.focus({preventScroll:true});return;
+ }
  if(e.target.id!=='newTopicForm')return;
  e.preventDefault();
  if(!addNotebookTopic($('#newTopic').value)){toast('Enter a topic name.');return}
@@ -97,7 +103,7 @@ $('#importer').onchange=async e=>{
 };
 modal.addEventListener('input',e=>changeField(e.target));
 modal.addEventListener('submit',e=>{e.preventDefault();saveEditor()});
-window.addEventListener('keydown',e=>{if(e.key==='Escape')fileMenu(false)});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'){fileMenu(false);const form=$('#renameTopicForm');if(form&&!form.hidden)notebookAction('note-rename-cancel')}});
 window.addEventListener('resize',drawChart);
 window.addEventListener('hashchange',()=>{modal.close();render();scrollTo(0,0)});
 render();

@@ -1,6 +1,6 @@
 # Road to Thiès
 
-A personal retirement notebook and transition calculator. Choose a topic, write freely, and add your own topics. There are no task checklists or completion scores.
+A personal retirement notebook and transition calculator. Choose a topic, write freely, add your own topics, and use Rename beside the selected topic’s heading to change its name. There are no task checklists or completion scores.
 
 The public app starts with blank or zero personal balances, no personal project or debt records, and no personal notes. Without signing in, entered data stays in your current browser. Cloud sync is optional: sign in to save your plan and notebook to your private Supabase account record. No personal data is committed to GitHub.
 

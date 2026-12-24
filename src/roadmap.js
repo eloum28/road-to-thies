@@ -17,8 +17,8 @@ function migrateNotebook(legacy,provided){
    for(const item of provided.topics.slice(0,500)){
      if(!item||!rdIdOK(item.id))continue;
      const existing=topics.find(t=>t.id===item.id);
-     if(existing){existing.text=noteText(item.text);continue}
-     const title=typeof item.title==='string'?item.title.slice(0,120).trim():'';
+     const title=typeof item.title==='string'?item.title.trim().slice(0,120):'';
+     if(existing){if(title)existing.title=title;existing.text=noteText(item.text);continue}
      if(title&&!valid.has(item.id)){topics.push({id:item.id,title,text:noteText(item.text)});valid.add(item.id)}
    }
  }else if(legacy&&typeof legacy==='object'){
@@ -46,12 +46,22 @@ function notebookView(){
  '<div id="noteTopics" aria-label="Notebook topics">'+notebook.topics.map(t=>{
     return '<button type="button" class="noteTopic" data-act="note-select:'+t.id+'" aria-current="'+(t.id===topic.id)+'"><span>'+escapeHTML(t.title)+'</span><small class="notePreview" '+(t.text.trim()?'':'hidden')+'>'+escapeHTML(t.text.trim().replace(/\s+/g,' ').slice(0,90))+'</small></button>';
  }).join('')+'</div></aside>'+
- '<div class="noteBody"><div class="noteBodyHead"><h2 id="noteHeading">'+escapeHTML(topic.title)+'</h2><span class="noteSave" id="noteSave" aria-live="polite">'+(saved?'Saved':'Not saved — export a backup')+'</span></div>'+
+ '<div class="noteBody"><div class="noteBodyHead"><h2 id="noteHeading">'+escapeHTML(topic.title)+'</h2><div class="noteTitleActions">'+button('note-rename','Rename','edit','noteRename','id="renameTopicButton" aria-controls="renameTopicForm" aria-expanded="false"')+'<span class="noteSave" id="noteSave" aria-live="polite">'+(saved?'Saved':'Not saved — export a backup')+'</span></div></div>'+
+ '<form id="renameTopicForm" hidden><label for="renameTopic">Topic name</label><div class="renameTopicFields"><input id="renameTopic" name="title" maxlength="120" required value="'+escapeHTML(topic.title)+'">'+button('note-rename-cancel','Cancel','','outline')+'<button class="primary" type="submit">Save name</button></div><p id="renameTopicError" role="alert" hidden></p></form>'+
  dictationToolbar()+
  '<textarea id="personalNote" aria-labelledby="noteHeading" spellcheck="true" maxlength="20000" placeholder="Write or dictate your notes…">'+escapeHTML(topic.text)+'</textarea></div></section>';
 }
 function notebookAction(key,id){
  if(key==='note-dictate'){toggleDictation();return;}
+ if(key==='note-rename'){
+   const field=$('#renameTopic'),form=$('#renameTopicForm');form.hidden=false;
+   field.value=noteCurrent(notebook).title;$('#renameTopicError').hidden=true;
+   $('#renameTopicButton').setAttribute('aria-expanded','true');field.focus();field.select();return;
+ }
+ if(key==='note-rename-cancel'){
+   $('#renameTopicForm').hidden=true;$('#renameTopicButton').setAttribute('aria-expanded','false');
+   $('#renameTopicButton').focus();return;
+ }
  if(key==='note-select'){
    if(!notebook.topics.some(t=>t.id===id))return;
    notebook.selected=id;persist();render();
@@ -69,6 +79,14 @@ function addNotebookTopic(title){
  if(existing){notebook.selected=existing.id;return true}
  if(notebook.topics.length>=500)return false;
  const topic={id:rdNewId(),title,text:''};notebook.topics.push(topic);notebook.selected=topic.id;return true;
+}
+function renameNotebookTopic(book,id,title){
+ const topic=book.topics.find(t=>t.id===id);
+ const name=typeof title==='string'?title.trim().slice(0,120):'';
+ if(!topic||!name)return 'Enter a topic name.';
+ if(book.topics.some(t=>t.id!==id&&t.title.toLowerCase()===name.toLowerCase()))return 'A topic with that name already exists.';
+ topic.title=name;
+ return '';
 }
 function saveNotebookText(text){
  noteCurrent(notebook).text=noteText(text);persist();
