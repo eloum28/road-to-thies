@@ -5,6 +5,8 @@ try{const str=localStorage.getItem(storeKey),raw=str?JSON.parse(str):null;s=raw?
 catch(e){s=validate(initial?.plan||example);notebook=migrateNotebook(initial?.roadmap,initial?.notebook);saved=false;loadIssue=true}
 let m=model(s),timer;
 function persist(){
+ const synced=persistCloud(getSyncPayload());
+ if(synced!==null){saved=synced;loadIssue=!saved;return}
  try{localStorage.setItem(storeKey,JSON.stringify({...s,itineraryVersion:2,notebook}));saved=true;loadIssue=false}catch{saved=false}
 }
 function toast(msg){clearTimeout(timer);$('#snack').textContent=msg;$('#snack').hidden=false;timer=setTimeout(()=>$('#snack').hidden=true,3500)}
@@ -15,8 +17,8 @@ function download(data,mime,name){
 function desktop(){
  const copy=document.documentElement.cloneNode(true);
  copy.querySelectorAll('script:not(#snapshot):not(#planner),iframe,base,link:not([rel="icon"]),[data-hosted]').forEach(el=>el.remove());
- for(const sel of ['#page','#nav','#filemenu','#modal','#snack','#storage','#files'])copy.querySelector(sel).replaceChildren();
- copy.querySelector('#snack').hidden=true;copy.querySelector('#modal').removeAttribute('open');copy.querySelector('#filemenu').hidden=true;
+ for(const sel of ['#page','#nav','#filemenu','#modal','#cloudDialog','#cloudToggle','#snack','#storage','#files'])copy.querySelector(sel).replaceChildren();
+ copy.querySelector('#cloudToggle').hidden=true;copy.querySelector('#cloudDialog').removeAttribute('open');copy.querySelector('#snack').hidden=true;copy.querySelector('#modal').removeAttribute('open');copy.querySelector('#filemenu').hidden=true;
  copy.querySelector('#snapshot').textContent=JSON.stringify({id:Date.now(),plan:s,notebook}).replaceAll('<','\\u003c');
  download('<!doctype html>\n'+copy.outerHTML,'text/html','Road-to-Senegal.html');
 }
@@ -28,7 +30,7 @@ function exportCSV(){
 }
 function fileMenu(open){$('#filemenu').hidden=!open;$('#files').setAttribute('aria-expanded',String(open))}
 function updateStorageLabel(){
- $('#storage').innerHTML=icon('lock',14)+(saved?'Stored on this device':loadIssue?'Browser storage unavailable or unreadable. Check your backup.':'Unsaved changes · Export a backup');
+ $('#storage').innerHTML=icon('lock',14)+(cloudUser?escapeHTML(cloudText()):saved?'Stored on this device':loadIssue?'Browser storage unavailable or unreadable. Check your backup.':'Unsaved changes · Export a backup');
 }
 function render(){
  endDictation(true);
@@ -100,3 +102,4 @@ window.addEventListener('resize',drawChart);
 window.addEventListener('hashchange',()=>{modal.close();render();scrollTo(0,0)});
 render();
 document.fonts.ready.then(drawChart);
+initCloud();

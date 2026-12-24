@@ -1,0 +1,58 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const context=vm.createContext({JSON});
+vm.runInContext(fs.readFileSync('src/cloud-engine.js','utf8')+'\nthis.PlanSync=PlanSync',context);
+const {PlanSync}=context;
+const clone=x=>x?structuredClone(x):x;
+let row=null,online=true,blockWrite=null;
+const api={
+ async read(){if(!online)throw Error('offline');return clone(row)},
+ async write(payload,revision){
+  if(!online)throw Error('offline');
+  if(blockWrite)await blockWrite;
+  if((row?.revision||0)!==revision)return null;
+  row={payload:clone(payload),revision:revision+1};return clone(row);
+ }
+};
+const blank={plan:{k:0},notebook:{topics:[]}},initial={plan:{k:123},notebook:{topics:[{id:'rent',text:'First note'}]}};
+function fixture(){
+ let cache=null,applied=null;
+ const e=new PlanSync(api,{cache:v=>{cache=clone(v);return true},apply:v=>{applied=clone(v)},changed:()=>{},canApply:()=>true});
+ return {e,start:(guest=blank,c=null)=>e.start(c,()=>guest,p=>JSON.stringify(p)===JSON.stringify(blank)),get cache(){return cache},get applied(){return applied}};
+}
+const pc=fixture();await pc.start(initial);
+assert.equal(row.revision,1);assert.equal(row.payload.plan.k,123);assert.equal(pc.e.dirty,false);
+const phone=fixture();await phone.start();
+assert.equal(phone.applied.plan.k,123);assert.equal(phone.e.revision,1);
+pc.e.edit({...initial,plan:{k:456}});await pc.e.cycle();
+assert.equal(row.revision,2);await phone.e.cycle();assert.equal(phone.applied.plan.k,456);
+// Concurrent edits must not overwrite a later cloud version.
+pc.e.edit({...initial,plan:{k:555}});
+phone.e.edit({...initial,plan:{k:777}});
+await pc.e.cycle();await phone.e.cycle();
+assert.equal(row.payload.plan.k,555);assert.equal(phone.e.conflict.payload.plan.k,555);
+assert.equal(phone.cache.payload.plan.k,777);
+await phone.e.resolve(true);assert.equal(phone.applied.plan.k,555);assert.equal(phone.e.dirty,false);
+// Existing nonblank local plan prompts rather than overwriting a remote plan.
+const tablet=fixture();await tablet.start(initial);
+assert.equal(tablet.e.conflict.payload.plan.k,555);assert.equal(row.payload.plan.k,555);
+await tablet.e.resolve(false);assert.equal(row.payload.plan.k,123);
+// Offline edits survive reinitialization from the account cache.
+online=false;
+tablet.e.edit({...initial,plan:{k:999}});await tablet.e.cycle();
+assert.equal(tablet.e.dirty,true);assert.ok(tablet.e.error);
+const recovered=fixture();await recovered.start(blank,tablet.cache);
+assert.equal(recovered.applied.plan.k,999);assert.equal(recovered.e.dirty,true);
+online=true;await recovered.e.cycle();assert.equal(row.payload.plan.k,999);assert.equal(recovered.e.dirty,false);
+// Editing during a slow write keeps the additional change pending.
+let release;blockWrite=new Promise(r=>release=r);
+recovered.e.edit({...initial,plan:{k:1001}});const pending=recovered.e.cycle();
+recovered.e.edit({...initial,plan:{k:1002}});release();await pending;blockWrite=null;
+assert.equal(row.payload.plan.k,1001);assert.equal(recovered.e.dirty,true);
+await recovered.e.cycle();assert.equal(row.payload.plan.k,1002);
+// Never discard a local account cache when authentication changes mid-request.
+let unblock;blockWrite=new Promise(r=>unblock=r);
+recovered.e.edit({...initial,plan:{k:1003}});const inflight=recovered.e.cycle();recovered.e.stop();unblock();await inflight;
+assert.equal(recovered.cache.payload.plan.k,1003);assert.equal(recovered.cache.dirty,true);
+console.log('Cloud tests passed: first upload, second device, polling, conflict safety, local recovery, offline edits, concurrent writes and account transition.');

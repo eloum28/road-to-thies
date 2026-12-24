@@ -2,6 +2,17 @@
   "name": "road-to-thies",
   "version": "1.0.0",
   "private": true,
-  "scripts": {"build": "node build.mjs", "test": "node test.mjs && node test-dictation.mjs && node build.mjs"},
-  "engines": {"node": "22.x"}
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test.mjs && node test-dictation.mjs && node test-cloud.mjs && node build.mjs"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.121.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
 }

@@ -10,15 +10,17 @@
 <header class="workspaceRail"><div class="frame top">
  <a href="#roadmap" class="brand" aria-label="Road to Thiès notebook"><strong>Road to Thiès</strong><small>Retirement planner</small></a>
  <nav id="nav" aria-label="Plan sections"></nav>
- <div class="tools"><button class="outline" id="files" aria-expanded="false" aria-controls="filemenu"></button>
+ <div class="tools"><button id="cloudToggle" type="button" class="outline" hidden></button><button class="outline" id="files" aria-expanded="false" aria-controls="filemenu"></button>
  <div class="menu" id="filemenu" hidden></div></div>
 </div></header>
 <main id="page" class="frame"></main>
 <footer class="frame"><span id="storage"></span><button data-act="method">How the plan works</button></footer>
+<dialog id="cloudDialog" aria-label="Cloud synchronization"></dialog>
 <dialog id="modal" aria-labelledby="modal-title"></dialog>
 <div id="snack" role="status" hidden></div>
 <input id="importer" hidden type="file" accept="application/json,.json">
 <script id="snapshot" type="application/json">null</script>
+<script data-hosted src="cloud-client.js"></script>
 <script id="planner">
 /*logic*/
 </script>
