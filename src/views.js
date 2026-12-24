@@ -71,7 +71,7 @@ function drawChart(){
  const note=isK?(hit?'Target in '+date(hit):'Target not reached within 10 years')+' if work continues · '+money(m.postDraw)+' after draw':m.incomplete?'Blanks count as $0. Only scheduled costs appear.':m.no.first?'First shortfall in '+date(m.no.first)+' without benefits.':'Cash stays nonnegative for scheduled costs.';
  $('#chartNote').innerHTML='<span>'+icon('info',16)+note+'</span>'+button(isK?'fund':'cash','Edit inputs','','link');
 }
-function overview(){return hero()+planMetrics()+'<div class="dash">'+chartBox()+readiness()+'</div>'+milestones()}
+function overview(){return hero()+planMetrics()}
 function sectionHead(title,description,act,label,ic='plus'){
  return '<div class="sectionHead"><div><h1>'+title+'</h1><p>'+description+'</p></div>'+button(act,label,ic,'primary')+'</div>';
 }
