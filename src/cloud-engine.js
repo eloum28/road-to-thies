@@ -13,6 +13,15 @@ class PlanSync {
   this.payload=row.payload;this.revision=row.revision;this.dirty=false;this.conflict=null;this.error='';
   this.cache();this.hooks.apply(this.payload);this.notify();
  }
+ protectPlan(row){
+  if(!row||!this.hooks.blankPlan?.(this.payload.plan)||this.hooks.blankPlan(row.payload.plan))return false;
+  const keepNotes=!this.hooks.blankNotes(this.payload.notebook)&&!cloudEqual(this.payload.notebook,row.payload.notebook);
+  if(!keepNotes){this.accept(row);return true}
+  this.payload={...this.payload,plan:row.payload.plan};
+  this.revision=row.revision;this.dirty=true;
+  this.conflict=this.hooks.blankNotes(row.payload.notebook)?null:row;
+  this.cache();this.hooks.apply(this.payload);this.notify();return true;
+ }
  async start(cached,guest,empty){
   if(this.closed||this.busy)return;
   this.busy=true;this.error='';this.notify();
@@ -25,7 +34,8 @@ class PlanSync {
    if(!this.ready){
     // Preserve an existing guest plan separately. Choose explicitly if both versions contain data.
     const local=guest();this.ready=true;this.payload=local;this.revision=0;this.dirty=true;
-    if(row&&(!empty(local)&&!cloudEqual(local,row.payload))){
+    if(this.protectPlan(row)){}
+    else if(row&&(!empty(local)&&!cloudEqual(local,row.payload))){
      this.conflict=row;this.cache();this.hooks.apply(local);this.notify();
     }else if(row)this.accept(row);
     else{this.cache();this.hooks.apply(local);this.notify();}
@@ -48,6 +58,7 @@ class PlanSync {
    }
    return;
   }
+  if(this.protectPlan(row))return;
   if(cloudEqual(row.payload,this.payload)){
    this.revision=row.revision;this.dirty=false;this.conflict=null;this.cache();return;
   }
@@ -61,6 +72,10 @@ class PlanSync {
   try{
    if(this.dirty){
     const sent=this.payload,expected=this.revision;
+    if(this.hooks.blankPlan?.(sent.plan)){
+     const current=await this.api.read();if(this.closed||this.payload!==sent)return;
+     if(this.protectPlan(current))return;
+    }
     const row=await this.api.write(sent,expected);if(this.closed)return;
     if(row){
      this.revision=row.revision;
@@ -80,6 +95,7 @@ class PlanSync {
   if(!this.conflict||this.closed||this.busy)return;
   const row=this.conflict;this.conflict=null;this.error='';
   if(useCloud){this.accept(row);return}
+  if(this.protectPlan(row))return;
   this.revision=row.revision;this.dirty=true;this.cache();await this.cycle();
  }
 }

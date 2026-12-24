@@ -175,7 +175,7 @@ function saveEditor(){
     const a=v[editing+'s'];
     if(confirming)a.splice(index,1);
     else {draft.name=draft.name.trim();if(index<0)a.push({...draft,roadId:rdNewId()});else a[index]=draft}
-  }else if(editing==='reset')v=structuredClone(example);
+  }
   else if(editing==='import')v=temp;
   else {modal.close();return}
   const checked=validate(v);

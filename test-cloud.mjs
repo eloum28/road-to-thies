@@ -56,3 +56,22 @@ let unblock;blockWrite=new Promise(r=>unblock=r);
 recovered.e.edit({...initial,plan:{k:1003}});const inflight=recovered.e.cycle();recovered.e.stop();unblock();await inflight;
 assert.equal(recovered.cache.payload.plan.k,1003);assert.equal(recovered.cache.dirty,true);
 console.log('Cloud tests passed: first upload, second device, polling, conflict safety, local recovery, offline edits, concurrent writes and account transition.');
+function guarded(){
+ const device=fixture();
+ device.e.hooks.blankPlan=p=>p.k===0;
+ device.e.hooks.blankNotes=b=>!b.topics.length;
+ return device;
+}
+row={payload:{plan:{k:123},notebook:{topics:[]}},revision:6};
+const notesOnly={...initial,plan:{k:0}};
+const phone2=guarded();await phone2.start(notesOnly);
+assert.equal(row.payload.plan.k,123);
+assert.equal(row.payload.notebook.topics[0].text,'First note');
+const stale=guarded();await stale.start(blank,{payload:blank,revision:7,dirty:true});
+assert.equal(stale.applied.plan.k,123);
+const other=guarded();await other.start({plan:{k:0},notebook:{topics:[{id:'rent',text:'Different'}]}});
+assert.ok(other.e.conflict);await other.e.resolve(false);
+assert.equal(row.payload.plan.k,123);
+assert.equal(row.payload.notebook.topics[0].text,'Different');
+other.e.edit(blank);await other.e.cycle();assert.equal(other.applied.plan.k,123);
+console.log('Blank device, stale cache, conflicting notes and blank upload protection passed.');

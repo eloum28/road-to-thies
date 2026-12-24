@@ -44,7 +44,7 @@ function render(){
  drawChart();
 }
 $('#files').innerHTML=icon('folder')+'<span>Plan files</span>'+icon('down',15);
-$('#filemenu').innerHTML=button('desktop','Download desktop app','desktop','')+button('export','Save JSON backup','download','')+button('import','Load JSON backup','upload','')+button('csv','Export monthly CSV','table','')+'<hr>'+button('reset','Restore starting plan','reset','');
+$('#filemenu').innerHTML=button('desktop','Download desktop app','desktop','')+button('export','Save JSON backup','download','')+button('import','Load JSON backup','upload','')+button('csv','Export monthly CSV','table','');
 document.addEventListener('click',e=>{
  if(e.target.closest('#files')){fileMenu($('#filemenu').hidden);return}
  fileMenu(false);
@@ -67,7 +67,6 @@ document.addEventListener('click',e=>{
  case 'tab':if($('#editor').reportValidity()){section=arg;bodyFields()}break;
  case 'cancel':modal.close();break;
  case 'delete':confirming=true;confirmDialog('Remove '+editing+'?','Remove “'+s[editing+'s'][index].name+'” from this plan?','Remove');break;
- case 'reset':editing='reset';confirmDialog('Restore starting plan?','Current financial edits will be replaced by the starting figures. Your notebook will be retained. Save a backup first if needed.','Restore starting plan');break;
  case 'export':download(JSON.stringify({format:'tm-senegal-1',plan:{...s,itineraryVersion:2},notebook},null,2),'application/json','Road-to-Senegal.json');break;
  case 'import':endDictation(true);$('#importer').click();break;
  case 'desktop':desktop();break;
