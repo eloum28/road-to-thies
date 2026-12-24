@@ -16,7 +16,7 @@ export class Media extends EmbedBlot {
    const img=document.createElement('img');
    img.src=value.data;img.draggable=false;img.alt=value.name;
    img.style.width=value.width+'%';node.append(img);
-   node.title='Edit picture';
+   node.title='Drag to move. Select a corner to resize.';
   }else{node.textContent='📎 '+value.name;node.title='View attachment options'}
   return node;
  }
@@ -57,7 +57,7 @@ export function attachTools(q,bar,selection,planSize){
  const picker=bar.querySelector('#noteUpload');
  const status=document.createElement('small');
  status.setAttribute('role','status');bar.after(status);
- const hint='Paste or add a picture, then tap it to edit. Other files up to 2 MB.';
+ const hint='Paste or add a picture, then drag it to move or drag a corner to resize. Other files up to 2 MB.';
  status.textContent=hint;
  const warn=e=>status.textContent=e.message||'Could not add this item.';
  function replace(range,delta){
@@ -125,18 +125,145 @@ export function attachTools(q,bar,selection,planSize){
   }
   insert(range,Array.from(data.files),data.getData('text/html'),data.getData('text/plain')||data.getData('text/uri-list'));
  },true);
- function open(e){
-  const node=e.target.closest('.note-media');
+ function open(node){
   if(!node||!records.has(node))return;
-  e.preventDefault();
-  const media=records.get(node);
-  editMedia(node,media,value=>{
+  hide();
+  editMedia(node,records.get(node),value=>{
    if(!node.isConnected||!root.isConnected)throw Error('This note has changed. Reopen the picture.');
    replace({index:q.getIndex(Quill.find(node)),length:1},value?new Delta().insert({media:value}):new Delta());
   }).catch(warn);
  }
- root.addEventListener('click',open);
- root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.note-media'))open(e)},true);
+
+ // These controls live outside Quill's editable content and never enter a note.
+ const host=root.parentElement,frame=document.createElement('div'),marker=document.createElement('div');
+ frame.className='pictureFrame';marker.className='pictureDrop';
+ frame.innerHTML='<button type="button" class="editInline">Edit picture</button>'+
+  ['nw','ne','sw','se'].map(dir=>'<span data-corner="'+dir+'" title="Drag to resize"></span>').join('');
+ frame.hidden=marker.hidden=true;
+ host.append(frame,marker);
+ let active,gesture,scrollFrame;
+ const imageOf=node=>node?.querySelector('img');
+ const rect=el=>el.getBoundingClientRect();
+ function hide(){
+  cancelAnimationFrame(scrollFrame);
+  if(gesture?.corner&&active)imageOf(active).style.width=gesture.original+'%';
+  frame.hidden=marker.hidden=true;active=gesture=null;
+ }
+ function layout(){
+  if(!active)return;
+  if(!root.contains(active))return hide();
+  const b=rect(imageOf(active)),h=rect(host),r=rect(root);
+  frame.hidden=b.bottom<r.top||b.top>r.bottom;
+  Object.assign(frame.style,{left:b.left-h.left+'px',top:b.top-h.top+'px',width:b.width+'px',height:b.height+'px'});
+  const edit=frame.firstChild;
+  edit.style.left=Math.min(0,h.right-b.left-112)+'px';
+  edit.style.top=(b.top>=r.top+38?-37:Math.max(5,r.top-b.top+4))+'px';
+  for(const grip of frame.querySelectorAll('span')){
+   const y=grip.dataset.corner.startsWith('n')?b.top:b.bottom;
+   grip.hidden=y<r.top||y>r.bottom;
+  }
+ }
+ function select(node){
+  active=node;layout();
+ }
+ function at(index){
+  const [leaf]=q.getLeaf(index+1);
+  if(leaf&&records.has(leaf.domNode))select(leaf.domNode);
+ }
+ frame.firstChild.onmousedown=e=>e.preventDefault();
+ frame.firstChild.onclick=()=>open(active);
+ root.addEventListener('scroll',layout);
+ const observer=new ResizeObserver(layout);observer.observe(root);
+ root.addEventListener('load',layout,true);
+ q.on('text-change',hide);
+ host.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
+ host.addEventListener('focusout',()=>setTimeout(()=>{if(!gesture&&!host.contains(document.activeElement))hide()}));
+ function targetAt(x,y){
+  const r=rect(root);
+  const px=Math.max(r.left+2,Math.min(r.right-12,x)),py=Math.max(r.top+2,Math.min(r.bottom-2,y));
+  const point=document.caretPositionFromPoint?.(px,py);
+  const range=point?document.createRange():document.caretRangeFromPoint?.(px,py);
+  if(point){range.setStart(point.offsetNode,point.offset);range.collapse(true)}
+  if(!range||!root.contains(range.startContainer))return null;
+  const native=q.selection.normalizeNative(range);
+  if(!native)return null;
+  return Math.min(q.getLength()-1,q.selection.normalizedToRange(native).index);
+ }
+ function aim(){
+  if(!gesture)return;
+  const {x,y}=gesture,r=rect(root);
+  frame.hidden=true;
+  const dest=targetAt(x,y);
+  layout();
+  gesture.dest=dest;marker.hidden=dest===null;
+  if(dest!==null){
+   const b=q.getBounds(dest);
+   Object.assign(marker.style,{left:b.left+'px',top:b.top+'px',height:Math.max(20,b.height)+'px'});
+  }
+  const prev=root.scrollTop;
+  if(y<r.top+20)root.scrollTop-=12;
+  if(y>r.bottom-20)root.scrollTop+=12;
+  if(root.scrollTop!==prev)scrollFrame=requestAnimationFrame(aim);
+ }
+ host.addEventListener('pointerdown',e=>{
+  if(e.button!==0||!e.isPrimary||e.target===frame.firstChild)return;
+  const corner=e.target.dataset.corner;
+  const node=corner?active:e.target.closest('.note-media');
+  if(!imageOf(node))return hide();
+  e.preventDefault();
+  if(active!==node)hide();
+  root.focus({preventScroll:true});select(node);
+  const original=records.get(node).width;
+  gesture={id:e.pointerId,corner,original,width:original,height:rect(imageOf(node)).height,px:rect(imageOf(node)).width,startX:e.clientX,startY:e.clientY};
+  e.target.setPointerCapture(e.pointerId);
+ },true);
+ host.addEventListener('pointermove',e=>{
+  const g=gesture;
+  if(!g||g.id!==e.pointerId)return;
+  const dx=e.clientX-g.startX,dy=e.clientY-g.startY;
+  if(!g.moved&&Math.hypot(dx,dy)<4)return;
+  g.moved=true;
+  if(g.corner){
+   const diff=Math.abs(dx)>=Math.abs(dy)?dx*(g.corner.endsWith('e')?1:-1):dy*(g.corner.startsWith('s')?1:-1)*g.px/g.height;
+   g.width=Math.max(10,Math.min(100,Math.round(g.original*(1+diff/g.px))));
+   imageOf(active).style.width=g.width+'%';layout();
+  }else{
+   g.x=e.clientX;g.y=e.clientY;cancelAnimationFrame(scrollFrame);aim();
+  }
+ });
+ host.addEventListener('pointercancel',hide);
+ host.addEventListener('pointerup',e=>{
+  const g=gesture;
+  if(!g||g.id!==e.pointerId)return;
+  gesture=null;marker.hidden=true;cancelAnimationFrame(scrollFrame);
+  if(!g.moved||!active)return;
+  const index=q.getIndex(Quill.find(active)),media=records.get(active);
+  if(g.corner){
+   if(g.original===g.width)return;
+   imageOf(active).style.width=g.original+'%';
+   try{replace({index,length:1},new Delta().insert({media:{...media,width:g.width}}));at(index)}
+   catch(err){layout();warn(err)}
+   return;
+  }
+  const dest=g.dest;
+  if(dest==null||dest===index||dest===index+1)return;
+  const change=dest<index?
+   new Delta().retain(dest).insert({media}).retain(index-dest).delete(1):
+   new Delta().retain(index).delete(1).retain(dest-index-1).insert({media});
+  const to=dest<index?dest:dest-1;
+  q.history.cutoff();q.updateContents(change,'user');q.history.cutoff();
+  q.setSelection(to+1,0,'silent');at(to);
+ });
+ root.addEventListener('click',e=>{
+  const node=e.target.closest('.note-media');
+  if(!node)return;
+  e.preventDefault();
+  if(!imageOf(node))open(node);
+ });
+ root.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.matches('.note-media')){e.preventDefault();open(e.target)}
+ },true);
+
 }
 
 async function editMedia(node,media,commit){

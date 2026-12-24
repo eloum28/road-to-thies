@@ -338,7 +338,7 @@ input[type=checkbox]{width:17px;height:17px;margin:0}
 #noteFormat #noteAttach{color:var(--teal);font-weight:600;margin-left:auto}
 #noteFormat+small{color:var(--muted);margin:.5rem 0;display:block}
 #personalNote .note-media{cursor:pointer;color:var(--teal);white-space:normal}
-.note-media img{max-width:100%;border-radius:5px;vertical-align:middle;cursor:zoom-in}
+.note-media img{max-width:100%;border-radius:5px;vertical-align:middle;cursor:grab;touch-action:none;user-select:none}
 .note-media img:hover{outline:2px solid var(--teal)}
 .pictureEdit{width:min(780px,96vw);max-height:94dvh;overflow:auto;padding:16px;border:none;border-radius:10px;color:var(--ink);overflow-wrap:anywhere}
 .pictureEdit::backdrop{background:#14243299}
@@ -350,3 +350,16 @@ input[type=checkbox]{width:17px;height:17px;margin:0}
 .pictureEdit canvas{display:block;max-width:100%;max-height:50dvh;margin:12px auto;touch-action:none;cursor:crosshair}
 .pictureEdit [hidden]{display:none}
 .pictureEdit input{width:auto}
+#noteHost{position:relative}
+.pictureFrame,.pictureDrop{position:absolute;z-index:3;pointer-events:none}
+.pictureFrame{outline:2px solid #2359ad;border-radius:4px}
+.pictureFrame .editInline{position:absolute;pointer-events:auto;white-space:nowrap;background:#20539e;color:white;font:600 14px system-ui;border-radius:5px;padding:6px 10px;border:0}
+.pictureFrame [data-corner]{position:absolute;width:26px;height:26px;touch-action:none;pointer-events:auto;cursor:nwse-resize}
+.pictureFrame [data-corner]:after{content:"";display:block;margin:6px;width:10px;height:10px;border-radius:3px;background:#2359ad;border:2px solid white;box-shadow:0 0 0 1px #2359ad}
+.pictureFrame [data-corner^=n]{top:-13px}
+.pictureFrame [data-corner^=s]{bottom:-13px}
+.pictureFrame [data-corner$=e]{right:-13px}
+.pictureFrame [data-corner$=w]{left:-13px}
+.pictureFrame [data-corner=ne],.pictureFrame [data-corner=sw]{cursor:nesw-resize}
+.pictureDrop{width:3px;background:#1756b5;box-shadow:0 0 0 1px white}
+@media print{.pictureFrame,.pictureDrop{display:none}}
