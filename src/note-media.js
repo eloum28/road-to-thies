@@ -4,7 +4,7 @@ import Delta from 'quill-delta';
 
 const wraps=flow=>flow==='left'||flow==='right';
 function pictureFlow(media){
- return media.flow||((media.top||media.left)?'free':media.width>55?'center':'right');
+ return wraps(media.flow)?media.flow:media.flow==='position'?'position':'center';
 }
 const records=new WeakMap();
 export class Media extends EmbedBlot {
@@ -19,8 +19,8 @@ export class Media extends EmbedBlot {
   if(value.data.startsWith('data:image/')){
    const img=document.createElement('img');
    img.dataset.flow=pictureFlow(value);img.src=value.data;img.draggable=false;img.alt=value.name;
-   img.style.width=value.width+'%';img.style.marginLeft=Math.min(100-value.width,value.left||0)+'%';
-   img.style.marginTop=(value.top||0)+'px';
+   img.style.width=value.width+'%';
+   if(value.flow==='position')img.style.marginLeft=Math.min(100-value.width,value.left||0)+'%';
    node.append(img);
    node.title='Drag to move. Select a corner to resize.';
   }else{node.textContent='📎 '+value.name;node.title='View attachment options'}
@@ -90,11 +90,11 @@ export function attachTools(q,bar,selection,planSize){
   try{
    const d=new Delta();
    const line=q.getLine(range.index)[0];
-   const inText=line.length()>1||!!text.trim();
+
    function add(media){
     if(!media.data.startsWith('data:image/')){d.insert({media}).insert('\n');return}
-    // Keep the surrounding words in their original paragraph.
-    d.insert({media:inText?{...media,width:40,flow:'right'}:{...media,flow:'center'}});
+    d.insert({media:{...media,flow:'block'}});
+
    }
    if(files.length){
     status.textContent='Adding…';
@@ -127,6 +127,12 @@ export function attachTools(q,bar,selection,planSize){
    if(!d.length())throw Error('No supported content found. Use Picture or file to attach it.');
    if(!root.isConnected)return;
    if(before!==version)throw Error('The note changed. Please paste again.');
+   // Keep a pasted screenshot outside the sentence under the caret.
+   if(d.ops[0]?.insert?.media?.flow==='block'&&line){
+    const start=q.getIndex(line);
+    const index=range.index===start?start:start+line.length()-1;
+    range={index,length:0};
+   }
    replace(range,d);
   }catch(e){warn(e)}
  }
@@ -170,7 +176,7 @@ export function attachTools(q,bar,selection,planSize){
   ['left','Wrap left','Picture on the left, text on the right'],
   ['center','Center','Picture on its own line'],
   ['right','Wrap right','Picture on the right, text on the left'],
-  ['free','Free','Drag to position without wrapping']
+  ['position','Align','Drag sideways on its own line']
  ]){
   const button=document.createElement('button');
   button.type='button';button.dataset.flow=flow;button.textContent=label;button.title=title;
@@ -178,13 +184,26 @@ export function attachTools(q,bar,selection,planSize){
  }
  status.after(choices);
  choices.onmousedown=e=>e.preventDefault();
+ function moveTo(index,dest,moved){
+  const change=dest<index?
+   new Delta().retain(dest).insert({media:moved}).retain(index-dest).delete(1):
+   new Delta().retain(index).delete(1).retain(dest-index-1).insert({media:moved});
+  const to=dest<index?dest:dest-1;
+  q.history.cutoff();q.updateContents(change,'user');q.history.cutoff();
+  q.setSelection(to+1,0,'silent');at(to);
+ }
  choices.onclick=e=>{
   const flow=e.target.dataset.flow;
   if(!active||!flow)return;
   const media=records.get(active),index=q.getIndex(Quill.find(active));
   const width=wraps(flow)&&media.width>55?40:media.width;
   try{
-   replace({index,length:1},new Delta().insert({media:{name:media.name,data:media.data,width,flow}}));
+   const next={name:media.name,data:media.data,width,flow:flow==='center'?'block':flow};
+   const [line,offset]=q.getLine(index);
+   if(wraps(flow)&&offset>0)return moveTo(index,index-offset,next);
+   if(!wraps(flow)&&wraps(pictureFlow(media))&&line.length()>2)
+    return moveTo(index,index-offset+line.length()-1,next);
+   replace({index,length:1},new Delta().insert({media:next}));
    at(index);
   }catch(error){warn(error)}
  };
@@ -237,22 +256,31 @@ export function attachTools(q,bar,selection,planSize){
  q.on('text-change',hide);
  host.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
  host.addEventListener('focusout',()=>setTimeout(()=>{if(!gesture&&!host.contains(document.activeElement)&&!choices.contains(document.activeElement))hide()}));
- function targetAt(x,y){
-  const r=rect(root);
-  const px=Math.max(r.left+2,Math.min(r.right-12,x)),py=Math.max(r.top+2,Math.min(r.bottom-2,y));
-  const point=document.caretPositionFromPoint?.(px,py);
-  const range=point?document.createRange():document.caretRangeFromPoint?.(px,py);
-  if(point){range.setStart(point.offsetNode,point.offset);range.collapse(true)}
-  if(!range||!root.contains(range.startContainer))return null;
-  const native=q.selection.normalizeNative(range);
-  if(!native)return null;
-  return Math.min(q.getLength()-1,q.selection.normalizedToRange(native).index);
+ // Only allow drops at paragraph or picture boundaries, never inside a word.
+ function placement(y){
+  let best=null;
+  function consider(index,edge){
+   const distance=Math.abs(edge-y);
+   if(!best||distance<best.distance)best={index,edge,distance};
+  }
+  for(const line of q.getLines()){
+   const bounds=rect(line.domNode);
+   const start=q.getIndex(line);
+   consider(start,bounds.top);
+   consider(start+line.length()-1,bounds.bottom);
+   for(const img of line.domNode.querySelectorAll('.note-media img')){
+    const offset=q.getIndex(Quill.find(img.parentElement));
+    const box=rect(img);
+    consider(offset,box.top);consider(offset+1,box.bottom);
+   }
+  }
+  return best;
  }
  function aim(){
   if(!gesture)return;
   const {x,y}=gesture,r=rect(root);
   frame.hidden=true;
-  let dest=targetAt(x,y);
+  const target=placement(y);
   const g=gesture,index=q.getIndex(Quill.find(active));
   const b=rect(imageOf(active)),h=rect(host);
   const w=root.clientWidth;
@@ -261,29 +289,12 @@ export function attachTools(q,bar,selection,planSize){
   if(!ghost.src)ghost.src=imageOf(active).src;
   ghost.hidden=false;host.classList.add('movingPicture');
   Object.assign(ghost.style,{width:b.width+'px',left:x0-h.left+'px',top:y0-h.top+'px'});
-  // A browser caret in empty space often resolves to the original embed.
-  // Preserve the drag distance when there's no different text position.
-  const current=records.get(active);
-  const solo=q.getLength()<=3&&q.getText().trim()==='';
-  const same=solo||dest===index||dest===index+1||dest==null;
-  g.left=0;g.top=0;
-  if(same){
-   dest=index;
-   const lineStart=pictureFlow(current)==='free'?b.left-w*(current.left||0)/100:r.left;
-   g.left=Math.max(0,Math.min(100-current.width,Math.round(100*(x0-lineStart)/w)));
-   g.top=Math.max(0,Math.min(2000,Math.round((current.top||0)+y0-b.top)));
-  }else{
-   const caret=q.getBounds(dest);
-   const gap=x0-h.left-caret.left;
-   if(gap>12)g.left=Math.min(100-current.width,Math.round(100*gap/w));
-   if(dest===q.getLength()-1)g.top=Math.max(0,Math.min(2000,Math.round(y0-h.top-caret.top)));
-  }
+  const same=(y>=b.top&&y<=b.bottom)||Math.abs(y-g.startY)<8;
+  g.dest=same?index:target.index;
+  g.left=Math.max(0,Math.min(100-records.get(active).width,Math.round(100*(x0-r.left)/w)));
   layout();
-  gesture.dest=dest;marker.hidden=same;
-  if(!same){
-   const b=q.getBounds(dest);
-   Object.assign(marker.style,{left:b.left+'px',top:b.top+'px',height:Math.max(20,b.height)+'px'});
-  }
+  marker.hidden=same;
+  if(!same)Object.assign(marker.style,{left:r.left-h.left+'px',top:target.edge-h.top+'px',height:'3px',width:w+'px'});
   const prev=root.scrollTop;
   if(y<r.top+20)root.scrollTop-=12;
   if(y>r.bottom-20)root.scrollTop+=12;
@@ -334,18 +345,15 @@ export function attachTools(q,bar,selection,planSize){
   const dest=g.dest;
   if(dest==null)return;
   const wrapped=wraps(pictureFlow(media));
-  const flow=wrapped?(g.x<rect(root).left+root.clientWidth/2?'left':'right'):'free';
-  const moved=wrapped?{...media,flow,left:0,top:0}:{...media,flow,left:g.left,top:g.top};
+  const flow=wrapped?(g.x<rect(root).left+root.clientWidth/2?'left':'right'):'block';
+  const sideways=Math.abs(g.x-g.startX)>12;
+  const moved=wrapped?{...media,flow}:{name:media.name,data:media.data,width:media.width,
+   flow:sideways?'position':media.flow,left:sideways?g.left:media.left||0};
   if(dest===index||dest===index+1){
-   if(wrapped?flow===pictureFlow(media):(g.left===(media.left||0)&&g.top===(media.top||0)))return;
+   if(wrapped?flow===pictureFlow(media):!sideways)return;
    replace({index,length:1},new Delta().insert({media:moved}));at(index);return;
   }
-  const change=dest<index?
-   new Delta().retain(dest).insert({media:moved}).retain(index-dest).delete(1):
-   new Delta().retain(index).delete(1).retain(dest-index-1).insert({media:moved});
-  const to=dest<index?dest:dest-1;
-  q.history.cutoff();q.updateContents(change,'user');q.history.cutoff();
-  q.setSelection(to+1,0,'silent');at(to);
+  moveTo(index,dest,moved);
  });
  root.addEventListener('click',e=>{
   const node=e.target.closest('.note-media');

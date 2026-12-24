@@ -385,3 +385,5 @@ input[type=checkbox]{width:17px;height:17px;margin:0}
 @container (max-width:265px){
  #personalNote .note-media img:is([data-flow=left],[data-flow=right]){float:none;display:block;margin:8px auto!important;max-width:100%}
 }
+#personalNote .note-media img[data-flow=position]{display:block;clear:both;margin-block:10px}
+#personalNote .note-media:has(img:is([data-flow=center],[data-flow=position])){display:block;clear:both;line-height:0}

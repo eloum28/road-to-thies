@@ -20,7 +20,28 @@ window.mountNotebookEditor=(host,topic,save,planSize)=>{
   ops.push(attributes.media?{insert:{media:attributes.media}}:{insert:topic.text.slice(start,end),attributes});pos=end;
  }
  ops.push({insert:topic.text.slice(pos)+'\n'});
- editor.setContents(ops,'silent');editor.history.clear();
+ // Older versions placed images in the middle of sentences with fixed pixel gaps.
+ // Rejoin the original text without rewriting the saved note on open.
+ const clean=[],pending=[];
+ function flush(){for(const op of pending)clean.push(op);pending.length=0}
+ let hasText=false;
+ for(const op of ops){
+  if(op.insert.media){
+   const m=op.insert.media;
+   if(!m.flow||m.flow==='free'||m.flow==='center'){
+    const normalized={insert:{media:{name:m.name,width:m.width,data:m.data,flow:'block'}}};
+    if(hasText)pending.push(normalized);else clean.push(normalized);
+   }else clean.push(op);
+   continue;
+  }
+  const lines=op.insert.split('\n');
+  lines.forEach((part,i)=>{
+   if(i){flush();clean.push({...op,insert:'\n'});hasText=false}
+   if(part){clean.push({...op,insert:part});hasText=true}
+  });
+ }
+ flush();
+ editor.setContents(clean,'silent');editor.history.clear();
  const bar=document.querySelector('#noteFormat');
  let selection={index:topic.text.length,length:0};
  function syncControls(range){
