@@ -68,3 +68,16 @@ assert(!Object.hasOwn(tabs,'flow'));assert(!overview().includes('go:flow'));
  assert(planMetrics().includes('−$99.25'));
  s=original;m=model(s);
 }
+{
+ const trial={...mock,exit:'2027-07',ssDate:'2031-02',ss:1000};
+ assert.equal(bridgeEstimate(trial).months,43);
+ assert.equal(bridgeEstimate(trial).total,43000);
+ const adjusted=restorePlan({...trial,bridgeGap:500.25});
+ assert.equal(bridgeEstimate(adjusted).total,21510.75);
+ assert.equal(bridgeEstimate({...trial,bridgeGap:0}).total,0);
+ assert.equal(bridgeEstimate({...trial,ssDate:trial.exit}).total,0);
+ assert.equal(bridgeEstimate({...trial,ss:0}).total,null);
+ assert.throws(()=>validate({...trial,bridgeGap:-10}));
+ assert(planMetrics().includes('Needed before Social Security'));
+ draft=trial;assert(fields('bridge').includes('bridgePreview'));
+}

@@ -56,7 +56,7 @@ footer button{font-size:.8rem;font-weight:500}
 .route b,.notebookIntro b{color:var(--ink);font-weight:600}
 .notebookIntro p{margin:0;display:flex;align-items:center;gap:9px}
 .panel{background:#fff;border:1px solid var(--line);border-radius:2px;min-width:0;overflow:hidden}
-.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
+.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0}
 .metric{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:7px;padding:18px 20px;text-align:left;font-weight:400;min-width:0;border-right:1px solid var(--line);transition:background .12s}
 .metric:last-child{border-right:0}
 button.metric:hover{background:#f5f7fb;color:var(--ink)}
@@ -313,3 +313,6 @@ input[type=checkbox]{width:17px;height:17px;margin:0}
 #renameTopicError{color:var(--danger);font-size:.82rem;margin-top:6px}
 @media(max-width:650px){.renameTopicFields{gap:7px}#renameTopic{flex-basis:100%}.noteTitleActions{gap:10px}}
 @media print{.noteRename,#renameTopicForm{display:none!important}}
+
+@media(min-width:1251px){.metrics .amount{font-size:clamp(1.35rem,1.8vw,2.05rem)}.metrics .metrichead{min-height:2.8em;align-items:flex-start}}
+@media(max-width:1250px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metrics .metric:nth-child(even){border-right:0}.metrics .metric:not(:last-child){border-bottom:1px solid var(--line)}.metrics .metric:last-child{grid-column:1/-1}}

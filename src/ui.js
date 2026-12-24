@@ -40,7 +40,7 @@ function button(act,label,ico='',cls='outline',a=''){return '<button type="butto
 function iconButton(act,label,ico,cls='iconOnly'){return button(act,'',ico,cls,'aria-label="'+escapeHTML(label)+'" title="'+escapeHTML(label)+'"')}
 sym.roadmap=sym.folder;
 const tabs={roadmap:'Notebook',overview:'Overview',projects:'Projects',debt:'Debt'};
-const settings={plan:'Timeline',fund:'401(k)',cash:'Cash & income',cost:'MA costs & income',benefits:'Benefits'};
+const settings={plan:'Timeline',bridge:'Before Social Security',fund:'401(k)',cash:'Cash & income',cost:'MA costs & income',benefits:'Benefits'};
 const flag='<svg class="flag" viewBox="0 0 30 20" width="24" height="16" aria-label="Senegal"><path fill="#079361" d="M0 0h10v20H0z"/><path fill="#ffce24" d="M10 0h10v20H10z"/><path fill="#e64544" d="M20 0h10v20H20z"/><path fill="#087550" d="m15 5.5 1 3.3h3.4l-2.7 2 1 3.3-2.7-2-2.7 2 1-3.3-2.7-2H14z"/></svg>';
 function caption(text){return '<span class="label">'+text+'</span>'}
 function kv(a,b,cls=''){return '<div class="kv '+cls+'"><span>'+a+'</span><strong>'+b+'</strong></div>'}
@@ -52,6 +52,17 @@ function metric(label,value,sub,act,ico,tone,extra=''){
   return '<button class="metric" data-act="'+act+'"><span class="metrichead">'+label+'<span class="pencil">'+icon(act.startsWith('go:')?'next':'edit',15)+'</span></span><strong class="amount">'+value+'</strong><span class="sub">'+sub+'</span></button>';
 }
 function numWithCents(n){return money(Math.floor(n))+'<small>.'+String(Math.round(n*100)%100).padStart(2,'0')+'</small>'}
+function bridgeEstimate(plan){
+ const months=Math.max(0,month(plan.ssDate)-month(plan.exit));
+ const monthly=plan.bridgeGap??(plan.ss||null);
+ return {months,monthly,total:months===0?0:monthly===null?null:cents(months*monthly)};
+}
+function bridgeMetric(){
+ const {months,monthly,total}=bridgeEstimate(s);
+ const label=months===0?'Payments begin by work exit':months+' months until '+date(s.ssDate);
+ const basis=monthly===null?'':('<br>'+precise(monthly)+'/mo'+(s.bridgeGap==null?' · SS estimate':' · Your estimate'));
+ return metric('Needed before Social Security',total===null?'<span class="enter">Set amount</span>':precise(total),label+(months?basis:''),'bridge');
+}
 function planMetrics(){
  const pc=percent(s.k,s.goal);
  const active=s.projects.filter(p=>p.cost==null||remaining(p)>0).length;
@@ -60,7 +71,7 @@ function planMetrics(){
  metric('401(k) balance',numWithCents(s.k),'<b>'+pc+'%</b> of '+money(s.goal)+' goal','fund','bank','green',progress(pc))+
  '<div class="metric"><span class="metrichead">After debt &amp; projects</span><strong class="amount">'+precise(cents(s.k-m.debts-m.projectSum))+'</strong><span class="sub">401(k) remaining before taxes'+(m.missing?' · Unpriced projects excluded':'')+'</span></div>'+
  metric('Projects left',money(m.projectSum),active+' open'+(m.missing?' <span class="sep">·</span> '+m.missing+' unpriced':''),'go:projects','projects','gold')+
- metric('Total debt',money(m.debts),debtN+' active account'+(debtN===1?'':'s')+(m.missingDebt?'':' · '+money(sum(s.debts,d=>d.payment))+'/mo'),'go:debt','debt','violet')+'</div>';
+ metric('Total debt',money(m.debts),debtN+' active account'+(debtN===1?'':'s')+(m.missingDebt?'':' · '+money(sum(s.debts,d=>d.payment))+'/mo'),'go:debt','debt','violet')+bridgeMetric()+'</div>';
 }
 function check(label,text,act,ok,unknown=false){
  return '<button class="check" data-act="'+act+'"><i class="'+(ok?'yes':unknown?'maybe':'short')+'">'+icon(ok?'done':unknown?'edit':'warn',unknown?13:17)+'</i><span><b>'+label+'</b><small>'+text+'</small></span>'+icon('next',16)+'</button>';

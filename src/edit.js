@@ -3,7 +3,7 @@ let draft,editing='',index=-1,section='plan',confirming=false,temp;
 const limits={annual:[-90,100],tax:[0,100],uiTax:[0,100],weekly:[0,1154],weeks:[0,30],lag:[1,52],rate:[1,100000],apr:[0,300],goal:[1,1e9]};
 const whole=['weeks','lag'];
 const dates=['asof','exit','spouse','move','end','ssDate','monthlyDate','drawMonth','bonusMonth','rsuMonth','ageMonth','from','due','done'];
-const blank=['cash','saving','extra','reserve','contrib','payment','apr','cost'];
+const blank=['bridgeGap','cash','saving','extra','reserve','contrib','payment','apr','cost'];
 const textKeys=['name','note'];
 function checkObject(v,shape){
  if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Expected a plan or account.');
@@ -31,6 +31,7 @@ function checkObject(v,shape){
 }
 function validate(v){
  const p=checkObject(v,example);
+ if(v.bridgeGap!=null)p.bridgeGap=checkObject(v,{bridgeGap:null}).bridgeGap;
  // Preserve ledger record identifiers across edits and earlier backups.
  for(const key of ['projects','debts']){
    const used=new Set();
@@ -85,6 +86,10 @@ function fields(key){
   f('monthlyDraw','Monthly draws after first')+f('monthlyDate','Monthly draws start')+
   '<div class="wide" id="early">'+checkBox('exempt','Assume a valid exception to the extra 10% tax',draft.exempt)+'</div>'+
   note('The model adds an estimated 10% tax before your selected age-59½ month unless an exception applies. Confirm the exact eligible date before withdrawing. Leaving an employer in or after the year you turn 55 may qualify for that employer’s plan. Check plan access and taxes first. '+irs+' · '+planRules);
+ case 'bridge':return f('bridgeGap','Monthly amount to cover',{full:true,hint:'Enter the average shortfall after other income, excluding debt and projects. Leave blank to use your estimated monthly Social Security payment as a starting point.'})+
+  f('ssDate','First benefit payment')+f('ss','Estimated Social Security / month')+
+  '<p class="formNote wide" id="bridgePreview" aria-live="polite"></p>'+
+  note('This estimate starts in your first month off work. It does not change the forecast or deduct anything from the 401(k).');
  case 'cash':return f('cash','Spendable cash now',{hint:'Exclude the reserve and 401(k).'})+f('saving','Monthly cash savings',{slider:30000,hint:'After living costs, before projects and debt.'})+
   f('reserve','Emergency cash set aside')+f('reserveGoal','Reserve target')+
   f('bonus','One-time net bonus')+f('bonusMonth','Bonus month')+
@@ -111,6 +116,12 @@ function fields(key){
  }
 }
 function updateConditional(){
+ if(section==='bridge'){
+  const out=$('#bridgePreview');
+  if(!draft.ssDate){out.textContent='Choose the first payment month.';return}
+  const {months,monthly,total}=bridgeEstimate(draft);
+  out.textContent=!months?'No gap before the first payment.':total===null?'Enter a monthly amount to estimate the gap.':date(draft.exit)+' through '+date(month(draft.ssDate)-1)+' · '+months+' months × '+precise(monthly)+' = '+precise(total);
+ }
  if(section==='fund')$('#early').hidden=draft.drawMonth>=draft.ageMonth;
  if(section==='project'){
    const linked=['move','spouse'].includes(draft.due);
