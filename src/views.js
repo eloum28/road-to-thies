@@ -91,16 +91,22 @@ function projectsView(){
  (items.length?table(['Project','Status','Payment month','Cost','Paid','Remaining',''],items,'projects'):'<p class="empty">Add a project to include it in your plan.</p>')+
  '<div class="under">'+icon('info')+'<span>Open a project to record payments or spread the remaining cost over several months. '+(m.unscheduled?'<b>'+money(m.unscheduled)+'</b> is unscheduled. The plan sets this aside at the end of the forecast.':'')+'</span></div></section>';
 }
+function debtComparison(d){
+ const original=d.originalBalance??d.balance;
+ const paid=d.paidDown??0;
+ const difference=Math.max(0,cents(original-d.balance));
+ return {original,paid,difference,left:Math.max(0,cents(difference-paid))};
+}
 function debtsView(){
- const paid=sum(m.rows,r=>r.debtPay),interest=sum(m.rows,r=>r.interest);
+ const rows=s.debts.map(debtComparison);
+ const total=key=>sum(rows,r=>r[key]);
  const items=s.debts.map((d,i)=>{
-   const dur=payoff(d,s);
-   const status=!d.balance?badge('Paid','ok'):dur===Infinity?(d.payment?'No payoff in 50 yrs':'Unset'):date(m.base+dur);
-   return '<tr><td>'+button('debt:'+i,escapeHTML(d.name),'','rowname')+'</td><td><b>'+precise(d.balance)+'</b></td><td>'+(d.apr===null?'—':d.apr+'%')+'</td><td>'+precise(d.payment)+'</td><td>'+(d.due?date(d.due):'—')+'</td><td>'+status+'</td><td>'+iconButton('debt:'+i,'Edit '+d.name,'edit')+'</td></tr>';
+  const r=rows[i];
+  return '<tr><td>'+button('debt:'+i,escapeHTML(d.name),'','rowname')+'</td><td>'+precise(r.original)+'</td><td>'+precise(d.balance)+'</td><td>'+precise(r.difference)+'</td><td>'+precise(r.paid)+'</td><td><b>'+precise(r.left)+'</b></td><td>'+iconButton('debt:'+i,'Edit '+d.name,'edit')+'</td></tr>';
  });
- return sectionHead('Debt','Set the payment plan for each account.','debt:new','Add debt')+
- totals([['Current debt',money(m.debts),s.debts.length+' accounts'],['Monthly payments',money(sum(s.debts,d=>d.payment)),'Before any final payoff'],['Payments through '+date(m.end),money(paid),money(interest)+' interest accrued'],['Balance at plan end',money(m.last.debt),'Reserved from closing cash']])+
- '<section class="panel ledger"><div class="heading"><h2>Accounts</h2>'+(m.missingDebt?badge(m.missingDebt+' incomplete','amber'):'')+'</div>'+
- (items.length?table(['Account','Balance','APR','Monthly payment','Pay in full by','Est. payoff',''],items,'debts'):'<p class="empty">No outstanding accounts.</p>')+
- '<div class="under">'+icon('info')+'<span>Enter the current balance, annual rate and monthly payment. Blank rates and payments count as zero. A payoff date pays any remaining balance that month. Installment estimates exclude separate penalties and fees.</span></div></section>';
+ return sectionHead('Debt','Balance targets for the move to Thiès in '+date(s.move,'long')+'.','debt:new','Add debt')+
+ totals([['Original debt',precise(total('original')),rows.length+' accounts'],['Departure target',precise(m.debts),'Used in Overview'],['Total reduction',precise(total('difference')),'Original less target per account'],['Still to pay',precise(total('left')),precise(total('paid'))+' paid down']])+
+ '<section class="panel ledger"><div class="heading"><h2>Accounts</h2></div>'+
+ (items.length?table(['Account','Original','Target','Difference','Paid down','Still to pay',''],items,'debts'):'<p class="empty">No outstanding accounts.</p>')+
+ '<div class="under">'+icon('info')+'<span>Choose an account to update how much its balance has fallen. Interest, fees and new charges may increase the payments needed.</span></div></section>';
 }

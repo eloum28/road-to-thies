@@ -65,7 +65,7 @@ function planMetrics(){
  metric('401(k) balance',numWithCents(s.k),'<b>'+pc+'%</b> of '+money(s.goal)+' goal','fund','bank','green',progress(pc))+
  '<div class="metric" data-balance="'+balanceTone+'"><span class="metrichead">Remaining 401(k)</span><strong class="amount">'+precise(net401)+'</strong><span class="sub">After all three deductions · Before taxes'+(m.missing?' · Unpriced projects excluded':'')+'</span></div>'+
  metric('Projects left',money(m.projectSum),active+' open'+(m.missing?' <span class="sep">·</span> '+m.missing+' unpriced':''),'go:projects','projects','gold')+
- metric('Total debt',money(m.debts),debtN+' active account'+(debtN===1?'':'s')+(m.missingDebt?'':' · '+money(sum(s.debts,d=>d.payment))+'/mo'),'go:debt','debt','violet')+bridgeMetric()+'</div>';
+ metric('Debt at departure',precise(m.debts),debtN+' target balance'+(debtN===1?'':'s'),'go:debt','debt','violet')+bridgeMetric()+'</div>';
 }
 function check(label,text,act,ok,unknown=false){
  return '<button class="check" data-act="'+act+'"><i class="'+(ok?'yes':unknown?'maybe':'short')+'">'+icon(ok?'done':unknown?'edit':'warn',unknown?13:17)+'</i><span><b>'+label+'</b><small>'+text+'</small></span>'+icon('next',16)+'</button>';

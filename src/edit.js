@@ -3,7 +3,7 @@ let draft,editing='',index=-1,section='plan',confirming=false,temp;
 const limits={annual:[-90,100],tax:[0,100],uiTax:[0,100],weekly:[0,1154],weeks:[0,30],lag:[1,52],rate:[1,100000],apr:[0,300],goal:[1,1e9]};
 const whole=['weeks','lag'];
 const dates=['asof','exit','spouse','move','end','ssDate','monthlyDate','drawMonth','bonusMonth','rsuMonth','ageMonth','from','due','done'];
-const blank=['bridgeTotal','bridgeGap','cash','saving','extra','reserve','contrib','payment','apr','cost'];
+const blank=['originalBalance','paidDown','bridgeTotal','bridgeGap','cash','saving','extra','reserve','contrib','payment','apr','cost'];
 const textKeys=['name','note'];
 function checkObject(v,shape){
  if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Expected a plan or account.');
@@ -37,6 +37,14 @@ function validate(v){
  for(const key of ['projects','debts']){
    const used=new Set();
    p[key].forEach((record,i)=>{
+     if(key==='debts'){
+       const source=v[key][i];
+       if(source.originalBalance!=null){
+         const comparison=checkObject({...source,paidDown:source.paidDown??0},{originalBalance:null,paidDown:null});
+         if(comparison.paidDown>comparison.originalBalance)throw Error('The reduction cannot exceed the original balance.');
+         Object.assign(record,comparison);
+       }else if(source.paidDown)throw Error('Enter the original balance first.');
+     }
      let id=v[key][i].roadId;
      if(!rdIdOK(id)||used.has(id)){id=(key==='projects'?'p':'d')+'-'+i;while(used.has(id)||v[key].some((x,j)=>j!==i&&x.roadId===id))id+='x';}
      used.add(id);record.roadId=id;
@@ -108,9 +116,9 @@ function fields(key){
   f('from','First payment (optional)',{hint:'Start here to split the balance evenly.'})+f('due','Final payment',{hint:'Leave both months blank to set the cost aside.'})+
   f('done','Completion month (optional)',{full:true})+f('note','Notes (optional)',{full:true})+
   note('Record amounts already paid against your current cash balance. Update starting cash separately when you make a new payment.');
- case 'debt':return f('name','Account name',{full:true})+f('balance','Current balance')+f('apr','Annual interest rate',pct)+
+ case 'debt':return f('name','Account name',{full:true})+f('originalBalance','Original balance')+f('balance','Target balance at departure')+f('paidDown','Balance reduction so far',{full:true,hint:'Enter how much the original balance has fallen, excluding interest and fees. Leave blank if unchanged.'})+f('apr','Annual interest rate',pct)+
   f('payment','Monthly payment')+f('due','Pay in full by (optional)')+f('note','Notes (optional)',{full:true})+
-  note('Enter 0 for a confirmed zero rate or payment. Blank values are flagged for review. Any amount left on the payoff date is paid that month.');
+  note('Monthly payments and interest apply to the forecast only. The Overview uses the departure target.');
  }
 }
 function updateConditional(){
@@ -181,6 +189,7 @@ function saveEditor(){
   }
   else if(editing==='import')v=temp;
   else {modal.close();return}
+  if(editing==='debt'&&!confirming&&index>=0&&s.debts[index].originalBalance!=null&&draft.originalBalance==null)throw Error('Enter the original balance.');
   const checked=validate(v);
   const result=model(checked);
   s=checked;m=result;if(editing==='import'&&tempNotebook!==undefined)notebook=tempNotebook;modal.close();persist();render();toast(saved?'Plan saved in this browser':'Changes in memory only. Export a backup.');

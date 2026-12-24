@@ -90,3 +90,16 @@ assert(!Object.hasOwn(tabs,'flow'));assert(!overview().includes('go:flow'));
  console.log('Remaining balance colors passed.');
  console.log('Single amount, deductions, legacy data and sync passed.');
 }
+{
+ const original=s;
+ s=validate({...mock,debts:[{...debtShape,originalBalance:1500,balance:0,paidDown:150},{...debtShape,originalBalance:900,balance:700,paidDown:200}]});
+ m=model(s);
+ assert.equal(m.debts,700);
+ assert.equal(debtComparison(s.debts[0]).left,1350);
+ assert.equal(debtComparison(s.debts[1]).left,0);
+ assert(debtsView().includes('$1,700'));
+ assert.equal(cleanSyncPayload(getSyncPayload()).plan.debts[0].originalBalance,1500);
+ assert.equal(restorePlan(JSON.parse(JSON.stringify(s))).debts[1].paidDown,200);
+ assert.equal(debtComparison({balance:100}).left,0);
+ s=original;m=model(s);
+}
