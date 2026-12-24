@@ -58,3 +58,13 @@ assert.equal(migrateNotebook(null,{topics:[{id:'lease',title:'',text:'Old note'}
 console.log('Topic rename tests passed: built-ins, custom topics, preserved notes, duplicate rejection, backup and cloud round-trip.');
 
 assert(!Object.hasOwn(tabs,'flow'));assert(!overview().includes('go:flow'));
+{
+ const original=s;
+ s=validate({...mock,k:10000,debts:[{...debtShape,balance:4100}],projects:[{...projectShape,cost:3000,paid:500}]});
+ m=model(s);
+ assert(planMetrics().includes('$3,400'));
+ assert(!planMetrics().includes('Transition cash'));
+ s.k=6500.75;m=model(s);
+ assert(planMetrics().includes('−$99.25'));
+ s=original;m=model(s);
+}

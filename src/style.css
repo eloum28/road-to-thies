@@ -57,12 +57,12 @@ footer button{font-size:.8rem;font-weight:500}
 .notebookIntro p{margin:0;display:flex;align-items:center;gap:9px}
 .panel{background:#fff;border:1px solid var(--line);border-radius:2px;min-width:0;overflow:hidden}
 .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
-.metric{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:7px;padding:18px 20px;text-align:left;font-weight:400;min-width:0;border-right:1px solid var(--line);transition:background .12s}
+.metric{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:7px;padding:18px 20px;text-align:left;font-weight:400;min-width:0;border-right:1px solid var(--line);transition:background .12s}
 .metric:last-child{border-right:0}
-.metric:hover{background:#f5f7fb;color:var(--ink)}
+button.metric:hover{background:#f5f7fb;color:var(--ink)}
 .metrichead{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:.87rem;color:var(--muted);font-weight:600}
 .pencil{color:#758598}
-.metric:hover .pencil{color:var(--teal)}
+button.metric:hover .pencil{color:var(--teal)}
 .amount{font-size:clamp(1.5rem,2.3vw,2.05rem);line-height:1.16;font-weight:650;letter-spacing:-.05em;overflow-wrap:anywhere}
 .amount small{font-size:.7em}
 .enter{font-size:.68em;color:var(--teal);letter-spacing:-.015em}

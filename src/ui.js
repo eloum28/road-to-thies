@@ -58,7 +58,7 @@ function planMetrics(){
  const debtN=s.debts.filter(d=>d.balance).length;
  return '<div class="metrics panel">'+
  metric('401(k) balance',numWithCents(s.k),'<b>'+pc+'%</b> of '+money(s.goal)+' goal','fund','bank','green',progress(pc))+
- metric('Transition cash',s.cash===null?'<span class="enter">Add balance</span>':precise(s.cash),s.cash===null?'Excludes emergency reserve':'Available now · '+date(s.asof),'cash','wallet','blue')+
+ '<div class="metric"><span class="metrichead">After debt &amp; projects</span><strong class="amount">'+precise(cents(s.k-m.debts-m.projectSum))+'</strong><span class="sub">401(k) remaining before taxes'+(m.missing?' · Unpriced projects excluded':'')+'</span></div>'+
  metric('Projects left',money(m.projectSum),active+' open'+(m.missing?' <span class="sep">·</span> '+m.missing+' unpriced':''),'go:projects','projects','gold')+
  metric('Total debt',money(m.debts),debtN+' active account'+(debtN===1?'':'s')+(m.missingDebt?'':' · '+money(sum(s.debts,d=>d.payment))+'/mo'),'go:debt','debt','violet')+'</div>';
 }
