@@ -57,11 +57,13 @@ function bridgeMetric(){
 }
 function planMetrics(){
  const pc=percent(s.k,s.goal);
+ const net401=cents(s.k-m.debts-m.projectSum-(s.bridgeTotal??0));
+ const balanceTone=net401>0?'positive':net401<0?'negative':'neutral';
  const active=s.projects.filter(p=>p.cost==null||remaining(p)>0).length;
  const debtN=s.debts.filter(d=>d.balance).length;
  return '<div class="metrics panel">'+
  metric('401(k) balance',numWithCents(s.k),'<b>'+pc+'%</b> of '+money(s.goal)+' goal','fund','bank','green',progress(pc))+
- '<div class="metric"><span class="metrichead">Remaining 401(k)</span><strong class="amount">'+precise(cents(s.k-m.debts-m.projectSum-(s.bridgeTotal??0)))+'</strong><span class="sub">After all three deductions · Before taxes'+(m.missing?' · Unpriced projects excluded':'')+'</span></div>'+
+ '<div class="metric" data-balance="'+balanceTone+'"><span class="metrichead">Remaining 401(k)</span><strong class="amount">'+precise(net401)+'</strong><span class="sub">After all three deductions · Before taxes'+(m.missing?' · Unpriced projects excluded':'')+'</span></div>'+
  metric('Projects left',money(m.projectSum),active+' open'+(m.missing?' <span class="sep">·</span> '+m.missing+' unpriced':''),'go:projects','projects','gold')+
  metric('Total debt',money(m.debts),debtN+' active account'+(debtN===1?'':'s')+(m.missingDebt?'':' · '+money(sum(s.debts,d=>d.payment))+'/mo'),'go:debt','debt','violet')+bridgeMetric()+'</div>';
 }

@@ -82,5 +82,11 @@ assert(!Object.hasOwn(tabs,'flow'));assert(!overview().includes('go:flow'));
  assert.throws(()=>validate({...trial,bridgeTotal:-1}));
  s=validate({...trial,bridgeTotal:3500});m=model(s);assert(planMetrics().includes('−$100'));
  s=original;m=model(s);
+ for(const [bridgeTotal,tone] of [[3399.99,'positive'],[3400,'neutral'],[3400.01,'negative']]){
+  s=validate({...trial,bridgeTotal});m=model(s);
+  assert(planMetrics().includes('data-balance="'+tone+'"'));
+ }
+ s=original;m=model(s);
+ console.log('Remaining balance colors passed.');
  console.log('Single amount, deductions, legacy data and sync passed.');
 }
