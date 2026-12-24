@@ -31,7 +31,7 @@ function checkObject(v,shape){
 }
 function validate(v){
  const p=checkObject(v,example);
- if(v.bridgeTotal!=null)p.bridgeTotal=checkObject(v,{bridgeTotal:null}).bridgeTotal;
+ if(Object.hasOwn(v,'bridgeTotal'))p.bridgeTotal=checkObject(v,{bridgeTotal:null}).bridgeTotal;
  if(v.bridgeGap!=null)p.bridgeGap=checkObject(v,{bridgeGap:null}).bridgeGap;
  // Preserve ledger record identifiers across edits and earlier backups.
  for(const key of ['projects','debts']){

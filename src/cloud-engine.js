@@ -15,11 +15,15 @@ class PlanSync {
  }
  protectPlan(row){
   if(!row||!this.hooks.blankPlan?.(this.payload.plan)||this.hooks.blankPlan(row.payload.plan))return false;
+  const localTotal=this.payload.plan.bridgeTotal;
+  const remoteTotal=row.payload.plan.bridgeTotal;
+  const entered=this.dirty&&localTotal!=null&&localTotal!==remoteTotal;
   const keepNotes=!this.hooks.blankNotes(this.payload.notebook)&&!cloudEqual(this.payload.notebook,row.payload.notebook);
-  if(!keepNotes){this.accept(row);return true}
-  this.payload={...this.payload,plan:row.payload.plan};
+  if(!keepNotes&&!entered){this.accept(row);return true}
+  this.payload={plan:entered?{...row.payload.plan,bridgeTotal:localTotal}:row.payload.plan,
+   notebook:keepNotes?this.payload.notebook:row.payload.notebook};
   this.revision=row.revision;this.dirty=true;
-  this.conflict=this.hooks.blankNotes(row.payload.notebook)?null:row;
+  this.conflict=(keepNotes&&!this.hooks.blankNotes(row.payload.notebook))||(entered&&remoteTotal!=null)?row:null;
   this.cache();this.hooks.apply(this.payload);this.notify();return true;
  }
  async start(cached,guest,empty){
@@ -62,7 +66,15 @@ class PlanSync {
   if(cloudEqual(row.payload,this.payload)){
    this.revision=row.revision;this.dirty=false;this.conflict=null;this.cache();return;
   }
-  if(row.revision===this.revision)return;
+  // An older client may have filtered optional fields from its account cache.
+  if(row.revision<this.revision)return;
+  if(row.revision===this.revision&&this.dirty){
+   if(!Object.hasOwn(this.payload.plan,'bridgeTotal')&&row.payload.plan.bridgeTotal!=null){
+    this.payload={...this.payload,plan:{...this.payload.plan,bridgeTotal:row.payload.plan.bridgeTotal}};
+    this.cache();this.hooks.apply(this.payload);
+   }
+   return;
+  }
   if(this.dirty){this.conflict=row;this.cache();return}
   if(this.hooks.canApply())this.accept(row);
  }
@@ -79,7 +91,11 @@ class PlanSync {
     const row=await this.api.write(sent,expected);if(this.closed)return;
     if(row){
      this.revision=row.revision;
-     this.dirty=!cloudEqual(this.payload,sent);this.cache();
+     if(!Object.hasOwn(this.payload.plan,'bridgeTotal')&&row.payload.plan.bridgeTotal!=null){
+      this.payload={...this.payload,plan:{...this.payload.plan,bridgeTotal:row.payload.plan.bridgeTotal}};
+      if(this.hooks.canApply())this.hooks.apply(this.payload);
+     }
+     this.dirty=!cloudEqual(this.payload,row.payload);this.cache();
     }else{
      const remote=await this.api.read();if(this.closed)return;
      if(remote)this.observe(remote);

@@ -85,7 +85,10 @@ function scheduleCloudSave(){
 }
 function persistCloud(payload){
  if(!cloudEngine?.ready)return null;
- const local=cloudEngine.edit(payload);scheduleCloudSave();return local||(!cloudEngine.dirty&&!cloudEngine.error);
+ const changedTotal=cloudEngine.payload.plan.bridgeTotal!==payload.plan.bridgeTotal;
+ const local=cloudEngine.edit(payload);
+ if(changedTotal&&!cloudEngine.busy)void cloudEngine.cycle();
+ else scheduleCloudSave();return local||(!cloudEngine.dirty&&!cloudEngine.error);
 }
 async function activateCloud(session){
  const user=session?.user;
