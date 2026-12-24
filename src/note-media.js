@@ -15,7 +15,9 @@ export class Media extends EmbedBlot {
   if(value.data.startsWith('data:image/')){
    const img=document.createElement('img');
    img.src=value.data;img.draggable=false;img.alt=value.name;
-   img.style.width=value.width+'%';node.append(img);
+   img.style.width=value.width+'%';img.style.marginLeft=Math.min(100-value.width,value.left||0)+'%';
+   img.style.marginTop=(value.top||0)+'px';
+   node.append(img);
    node.title='Drag to move. Select a corner to resize.';
   }else{node.textContent='📎 '+value.name;node.title='View attachment options'}
   return node;
@@ -54,6 +56,13 @@ async function prepare(file){
 export function attachTools(q,bar,selection,planSize){
  const root=q.root;
  bar.insertAdjacentHTML('beforeend','<button type="button" id="noteAttach">＋ Picture or file</button><input type="file" multiple hidden id="noteUpload">');
+ bar.insertAdjacentHTML('afterbegin','<button type="button" data-history="undo">↶ Undo</button><button type="button" data-history="redo">↷ Redo</button>');
+ const historyButtons=Array.from(bar.querySelectorAll('[data-history]'));
+ const updateHistory=()=>historyButtons.forEach(btn=>btn.disabled=!q.history.stack[btn.dataset.history].length);
+ for(const button of historyButtons)button.onclick=()=>{
+  q.focus({preventScroll:true});q.history[button.dataset.history]();updateHistory();
+ };
+ updateHistory();q.on('text-change',updateHistory);
  const picker=bar.querySelector('#noteUpload');
  const status=document.createElement('small');
  status.setAttribute('role','status');bar.after(status);
@@ -140,13 +149,23 @@ export function attachTools(q,bar,selection,planSize){
  frame.innerHTML='<button type="button" class="editInline">Edit picture</button>'+
   ['nw','ne','sw','se'].map(dir=>'<span data-corner="'+dir+'" title="Drag to resize"></span>').join('');
  frame.hidden=marker.hidden=true;
- host.append(frame,marker);
+ const ghost=document.createElement('img');
+ ghost.className='pictureGhost';ghost.alt='';ghost.hidden=true;
+ host.append(frame,marker,ghost);
+ function stopPreview(){
+  ghost.hidden=true;ghost.removeAttribute('src');
+  host.classList.remove('movingPicture');
+ }
  let active,gesture,scrollFrame;
  const imageOf=node=>node?.querySelector('img');
  const rect=el=>el.getBoundingClientRect();
  function hide(){
+  stopPreview();
   cancelAnimationFrame(scrollFrame);
-  if(gesture?.corner&&active)imageOf(active).style.width=gesture.original+'%';
+  if(gesture?.corner&&active){
+   imageOf(active).style.width=gesture.original+'%';
+   imageOf(active).style.marginLeft=(records.get(active).left||0)+'%';
+  }
   frame.hidden=marker.hidden=true;active=gesture=null;
  }
  function layout(){
@@ -193,10 +212,35 @@ export function attachTools(q,bar,selection,planSize){
   if(!gesture)return;
   const {x,y}=gesture,r=rect(root);
   frame.hidden=true;
-  const dest=targetAt(x,y);
+  let dest=targetAt(x,y);
+  const g=gesture,index=q.getIndex(Quill.find(active));
+  const b=rect(imageOf(active)),h=rect(host);
+  const w=root.clientWidth;
+  const x0=Math.max(r.left,Math.min(r.left+w-b.width,x-g.grabX));
+  const y0=Math.max(r.top,y-g.grabY);
+  if(!ghost.src)ghost.src=imageOf(active).src;
+  ghost.hidden=false;host.classList.add('movingPicture');
+  Object.assign(ghost.style,{width:b.width+'px',left:x0-h.left+'px',top:y0-h.top+'px'});
+  // A browser caret in empty space often resolves to the original embed.
+  // Preserve the drag distance when there's no different text position.
+  const current=records.get(active);
+  const solo=q.getLength()<=3&&q.getText().trim()==='';
+  const same=solo||dest===index||dest===index+1||dest==null;
+  g.left=0;g.top=0;
+  if(same){
+   dest=index;
+   const lineStart=b.left-w*(current.left||0)/100;
+   g.left=Math.max(0,Math.min(100-current.width,Math.round(100*(x0-lineStart)/w)));
+   g.top=Math.max(0,Math.min(2000,Math.round((current.top||0)+y0-b.top)));
+  }else{
+   const caret=q.getBounds(dest);
+   const gap=x0-h.left-caret.left;
+   if(gap>12)g.left=Math.min(100-current.width,Math.round(100*gap/w));
+   if(dest===q.getLength()-1)g.top=Math.max(0,Math.min(2000,Math.round(y0-h.top-caret.top)));
+  }
   layout();
-  gesture.dest=dest;marker.hidden=dest===null;
-  if(dest!==null){
+  gesture.dest=dest;marker.hidden=same;
+  if(!same){
    const b=q.getBounds(dest);
    Object.assign(marker.style,{left:b.left+'px',top:b.top+'px',height:Math.max(20,b.height)+'px'});
   }
@@ -214,7 +258,8 @@ export function attachTools(q,bar,selection,planSize){
   if(active!==node)hide();
   root.focus({preventScroll:true});select(node);
   const original=records.get(node).width;
-  gesture={id:e.pointerId,corner,original,width:original,height:rect(imageOf(node)).height,px:rect(imageOf(node)).width,startX:e.clientX,startY:e.clientY};
+  const box=rect(imageOf(node));
+  gesture={grabX:e.clientX-box.left,grabY:e.clientY-box.top,id:e.pointerId,corner,original,width:original,height:rect(imageOf(node)).height,px:rect(imageOf(node)).width,startX:e.clientX,startY:e.clientY};
   e.target.setPointerCapture(e.pointerId);
  },true);
  host.addEventListener('pointermove',e=>{
@@ -226,6 +271,7 @@ export function attachTools(q,bar,selection,planSize){
   if(g.corner){
    const diff=Math.abs(dx)>=Math.abs(dy)?dx*(g.corner.endsWith('e')?1:-1):dy*(g.corner.startsWith('s')?1:-1)*g.px/g.height;
    g.width=Math.max(10,Math.min(100,Math.round(g.original*(1+diff/g.px))));
+   imageOf(active).style.marginLeft=Math.min(records.get(active).left||0,100-g.width)+'%';
    imageOf(active).style.width=g.width+'%';layout();
   }else{
    g.x=e.clientX;g.y=e.clientY;cancelAnimationFrame(scrollFrame);aim();
@@ -235,21 +281,26 @@ export function attachTools(q,bar,selection,planSize){
  host.addEventListener('pointerup',e=>{
   const g=gesture;
   if(!g||g.id!==e.pointerId)return;
-  gesture=null;marker.hidden=true;cancelAnimationFrame(scrollFrame);
+  stopPreview();gesture=null;marker.hidden=true;cancelAnimationFrame(scrollFrame);
   if(!g.moved||!active)return;
   const index=q.getIndex(Quill.find(active)),media=records.get(active);
   if(g.corner){
    if(g.original===g.width)return;
    imageOf(active).style.width=g.original+'%';
-   try{replace({index,length:1},new Delta().insert({media:{...media,width:g.width}}));at(index)}
+   try{replace({index,length:1},new Delta().insert({media:{...media,width:g.width,left:Math.min(100-g.width,media.left||0)}}));at(index)}
    catch(err){layout();warn(err)}
    return;
   }
   const dest=g.dest;
-  if(dest==null||dest===index||dest===index+1)return;
+  if(dest==null)return;
+  const moved={...media,left:g.left,top:g.top};
+  if(dest===index||dest===index+1){
+   if(g.left===(media.left||0)&&g.top===(media.top||0))return;
+   replace({index,length:1},new Delta().insert({media:moved}));at(index);return;
+  }
   const change=dest<index?
-   new Delta().retain(dest).insert({media}).retain(index-dest).delete(1):
-   new Delta().retain(index).delete(1).retain(dest-index-1).insert({media});
+   new Delta().retain(dest).insert({media:moved}).retain(index-dest).delete(1):
+   new Delta().retain(index).delete(1).retain(dest-index-1).insert({media:moved});
   const to=dest<index?dest:dest-1;
   q.history.cutoff();q.updateContents(change,'user');q.history.cutoff();
   q.setSelection(to+1,0,'silent');at(to);
@@ -275,7 +326,7 @@ async function editMedia(node,media,commit){
  <section>
   <div><button data-tool="crop" aria-pressed="true">Crop</button><button data-tool="pen">Draw</button>
   <input type="color" value="#db2838" aria-label="Pen color">
-  <button data-tool="rotate">Rotate ↻</button><button data-tool="undo">Undo</button></div>
+  <button data-tool="rotate">Rotate ↻</button><button data-tool="undo">Undo</button><button data-tool="redo" disabled>Redo</button></div>
   <small>Drag across the area to keep. Use Undo to reverse an edit.</small>
   <canvas></canvas>
   <label>Note width <input type="range" min="10" max="100" step="5"><output></output></label>
@@ -287,12 +338,21 @@ async function editMedia(node,media,commit){
  const slider=el('[type=range]');slider.value=media.width;
  slider.oninput=()=>el('output').textContent=slider.value+'%';slider.oninput();
  const c=el('canvas'),ctx=c.getContext('2d');
- let mode='crop',start,base,stack=[];
+ let mode='crop',start,base,stack=[],future=[],lastWidth=slider.value;
+ slider.onchange=()=>{
+  if(slider.value!==lastWidth)record(clone(),lastWidth);
+  lastWidth=slider.value;
+ };
  function show(source){
   c.width=source.naturalWidth||source.width;c.height=source.naturalHeight||source.height;
-  ctx.drawImage(source,0,0);btn('undo').disabled=!stack.length;
+  ctx.drawImage(source,0,0);btn('undo').disabled=!stack.length;btn('redo').disabled=!future.length;
  }
- function record(previous){stack.push(previous);if(stack.length>5)stack.shift();btn('undo').disabled=false}
+ function snapshot(image,width=slider.value){return {image,width}}
+ function restore(from,to){
+  const state=from.pop();to.push(snapshot(clone()));
+  slider.value=lastWidth=state.width;slider.oninput();show(state.image);
+ }
+ function record(previous,width=slider.value){future=[];btn("redo").disabled=true;stack.push(snapshot(previous,width));if(stack.length>5)stack.shift();btn('undo').disabled=false}
  function clone(){const copy=canvas(c.width,c.height);copy.getContext('2d').drawImage(c,0,0);return copy}
  if(img)show(img);
  else {el('section').hidden=true;btn('save').hidden=true}
@@ -342,7 +402,8 @@ async function editMedia(node,media,commit){
     const copy=clone();record(copy);c.width=copy.height;c.height=copy.width;
     ctx.save();ctx.translate(c.width,0);ctx.rotate(Math.PI/2);ctx.drawImage(copy,0,0);ctx.restore();
    }
-   if(action==='undo'&&stack.length)show(stack.pop());
+   if(action==='undo'&&stack.length){restore(stack,future)}
+   if(action==='redo'&&future.length){restore(future,stack)}
    if(action==='download'){
     const a=document.createElement('a');a.href=img?encode(c):media.data;
     a.download=img?'Picture.'+(a.href.startsWith('data:image/png')?'png':'webp'):media.name;a.click();

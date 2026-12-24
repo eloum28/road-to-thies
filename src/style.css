@@ -363,3 +363,7 @@ input[type=checkbox]{width:17px;height:17px;margin:0}
 .pictureFrame [data-corner=ne],.pictureFrame [data-corner=sw]{cursor:nesw-resize}
 .pictureDrop{width:3px;background:#1756b5;box-shadow:0 0 0 1px white}
 @media print{.pictureFrame,.pictureDrop{display:none}}
+.pictureGhost{position:absolute;pointer-events:none;opacity:.72;z-index:2;outline:2px solid #2359ad;border-radius:4px}
+.movingPicture{cursor:grabbing}
+.movingPicture .pictureFrame{visibility:hidden}
+#noteFormat button:disabled,.pictureEdit button:disabled{opacity:.45;cursor:default}

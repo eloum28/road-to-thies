@@ -29,7 +29,11 @@ function safeStyles(item){
   if(typeof attrs.link==='string'&&/^https?:\/\//i.test(attrs.link)&&attrs.link.length<=4096)valid.link=attrs.link;
   if(end===start+1&&item.text[start]==='\uFFFC'&&validAttachment(attrs.media)){
    const {name,width,data}=attrs.media;
-   result.push([start,end,{media:{name,width,data}}]);last=end;continue
+   const media={name,width,data};
+   const {left,top}=attrs.media;
+   if(Number.isInteger(left)&&left>0)media.left=Math.min(100-width,left);
+   if(Number.isInteger(top)&&top>0)media.top=Math.min(2000,top);
+   result.push([start,end,{media}]);last=end;continue
   }
   if(Object.keys(valid).length){result.push([start,end,valid]);last=end}
  }
