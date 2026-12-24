@@ -133,7 +133,13 @@ export function attachTools(q,bar,selection,planSize){
     const index=range.index===start?start:start+line.length()-1;
     range={index,length:0};
    }
+   const endsWithPicture=d.ops.at(-1)?.insert?.media?.data.startsWith('data:image/');
+   if(endsWithPicture&&range.index===q.getLength()-1)d.insert('\n');
    replace(range,d);
+   if(endsWithPicture){
+    q.setSelection(range.index+d.length(),0,'api');
+    q.scrollSelectionIntoView();
+   }
   }catch(e){warn(e)}
  }
  bar.querySelector('#noteAttach').onclick=()=>picker.click();
@@ -182,7 +188,22 @@ export function attachTools(q,bar,selection,planSize){
   button.type='button';button.dataset.flow=flow;button.textContent=label;button.title=title;
   choices.append(button);
  }
+ choices.insertAdjacentHTML('beforeend','<button type="button" data-type="above">Type above</button><button type="button" data-type="below">Type below</button>');
  status.after(choices);
+ function typeBeside(index,above){
+  hide();
+  let caret=above?index:index+1;
+  const adjacent=above?caret-1:caret;
+  const neighbor=adjacent>=0?q.getContents(adjacent,1).ops[0]?.insert:null;
+  if(neighbor==='\n'&&(above||caret<q.getLength()-1)){
+   caret+=above?-1:1;
+  }else{
+   if(q.getLength()>20000)return warn(Error('This note has reached its character limit.'));
+   q.history.cutoff();q.insertText(caret,'\n','user');q.history.cutoff();
+   if(!above)caret++;
+  }
+  q.focus({preventScroll:true});q.setSelection(caret,0,'api');q.scrollSelectionIntoView();
+ }
  choices.onmousedown=e=>e.preventDefault();
  function moveTo(index,dest,moved){
   const change=dest<index?
@@ -194,7 +215,9 @@ export function attachTools(q,bar,selection,planSize){
  }
  choices.onclick=e=>{
   const flow=e.target.dataset.flow;
-  if(!active||!flow)return;
+  if(!active)return;
+  if(e.target.dataset.type)return typeBeside(q.getIndex(Quill.find(active)),e.target.dataset.type==='above');
+  if(!flow)return;
   const media=records.get(active),index=q.getIndex(Quill.find(active));
   const width=wraps(flow)&&media.width>55?40:media.width;
   try{
@@ -241,7 +264,7 @@ export function attachTools(q,bar,selection,planSize){
  function select(node){
   active=node;
   const flow=pictureFlow(records.get(node));
-  for(const button of choices.children)button.setAttribute('aria-pressed',String(button.dataset.flow===flow));
+  for(const button of choices.querySelectorAll("[data-flow]"))button.setAttribute('aria-pressed',String(button.dataset.flow===flow));
   status.hidden=true;choices.hidden=false;layout();
  }
  function at(index){

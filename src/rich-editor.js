@@ -41,9 +41,13 @@ window.mountNotebookEditor=(host,topic,save,planSize)=>{
   });
  }
  flush();
+ // An image is noneditable. Give older image-only notes a real caret line.
+ if(clean.at(-2)?.insert?.media?.data.startsWith('data:image/')&&topic.text.length<20000){
+  clean.push({insert:'\n'});
+ }
  editor.setContents(clean,'silent');editor.history.clear();
  const bar=document.querySelector('#noteFormat');
- let selection={index:topic.text.length,length:0};
+ let selection={index:editor.getLength()-1,length:0};
  function syncControls(range){
   const attrs=editor.getFormat(range.index,range.length);
   for(const el of bar.querySelectorAll('select'))el.value=attrs[el.dataset.format]||'';
