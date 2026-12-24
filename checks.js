@@ -115,7 +115,8 @@ assert(!Object.hasOwn(tabs,'flow'));assert(!overview().includes('go:flow'));
  assert.equal(restoredBook.topics[0].styles[0][2].bad,undefined);
 }
 {
- const media={name:'Photo',width:65,data:'data:image/webp;base64,YWJj'};
+ const media={name:'Photo',width:40,data:'data:image/webp;base64,YWJj'};
+ media.flow='right';
  const file={name:'Notes.pdf',width:100,data:'data:application/octet-stream;base64,AA=='};
  const raw=blankSyncPayload();
  const t=raw.notebook.topics[0];

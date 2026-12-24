@@ -367,3 +367,21 @@ input[type=checkbox]{width:17px;height:17px;margin:0}
 .movingPicture{cursor:grabbing}
 .movingPicture .pictureFrame{visibility:hidden}
 #noteFormat button:disabled,.pictureEdit button:disabled{opacity:.45;cursor:default}
+#noteFormat+small,.pictureFlow{min-height:32px;margin:6px 0;align-items:center}
+#noteFormat+small{display:flex}
+.pictureFlow{display:flex;flex-wrap:wrap;gap:4px}
+.pictureFlow[hidden],#noteFormat+small[hidden]{display:none}
+.pictureFlow button{border:1px solid var(--line);border-radius:4px;background:white;color:var(--ink);font:500 13px system-ui;padding:5px 8px;min-height:32px}
+.pictureFlow button[aria-pressed=true]{background:#e7eefb;color:#17478f;border-color:#4472b6}
+#noteHost{container-type:inline-size}
+#personalNote .note-media img[data-flow=left]{float:left;clear:both;margin:5px 16px 8px 0!important;max-width:55%}
+#personalNote .note-media img[data-flow=right]{float:right;clear:both;margin:5px 0 8px 16px!important;max-width:55%}
+#personalNote .note-media img[data-flow=center]{display:block;clear:both;margin:10px auto!important}
+#personalNote:after{display:block;clear:both;content:""}
+@container (max-width:380px){
+ #personalNote .note-media img[data-flow=left]{margin-right:10px!important;max-width:44%}
+ #personalNote .note-media img[data-flow=right]{margin-left:10px!important;max-width:44%}
+}
+@container (max-width:265px){
+ #personalNote .note-media img:is([data-flow=left],[data-flow=right]){float:none;display:block;margin:8px auto!important;max-width:100%}
+}

@@ -2,6 +2,10 @@ import Quill from 'quill/core.js';
 import {EmbedBlot} from 'parchment';
 import Delta from 'quill-delta';
 
+const wraps=flow=>flow==='left'||flow==='right';
+function pictureFlow(media){
+ return media.flow||((media.top||media.left)?'free':media.width>55?'center':'right');
+}
 const records=new WeakMap();
 export class Media extends EmbedBlot {
  static blotName='media';
@@ -14,7 +18,7 @@ export class Media extends EmbedBlot {
   node.draggable=false;
   if(value.data.startsWith('data:image/')){
    const img=document.createElement('img');
-   img.src=value.data;img.draggable=false;img.alt=value.name;
+   img.dataset.flow=pictureFlow(value);img.src=value.data;img.draggable=false;img.alt=value.name;
    img.style.width=value.width+'%';img.style.marginLeft=Math.min(100-value.width,value.left||0)+'%';
    img.style.marginTop=(value.top||0)+'px';
    node.append(img);
@@ -66,7 +70,7 @@ export function attachTools(q,bar,selection,planSize){
  const picker=bar.querySelector('#noteUpload');
  const status=document.createElement('small');
  status.setAttribute('role','status');bar.after(status);
- const hint='Paste or add a picture, then drag it to move or drag a corner to resize. Other files up to 2 MB.';
+ const hint='Select a picture to wrap text, resize or edit it. Other files up to 2 MB.';
  status.textContent=hint;
  const warn=e=>status.textContent=e.message||'Could not add this item.';
  function replace(range,delta){
@@ -85,10 +89,17 @@ export function attachTools(q,bar,selection,planSize){
   const before=version;
   try{
    const d=new Delta();
+   const line=q.getLine(range.index)[0];
+   const inText=line.length()>1||!!text.trim();
+   function add(media){
+    if(!media.data.startsWith('data:image/')){d.insert({media}).insert('\n');return}
+    // Keep the surrounding words in their original paragraph.
+    d.insert({media:inText?{...media,width:40,flow:'right'}:{...media,flow:'center'}});
+   }
    if(files.length){
     status.textContent='Adding…';
     for(const file of files){
-     d.insert({media:await prepare(file)}).insert('\n');
+     add(await prepare(file));
      if(JSON.stringify(d.ops).length>4000000)throw Error('Try fewer or smaller attachments.');
     }
    }
@@ -100,7 +111,7 @@ export function attachTools(q,bar,selection,planSize){
      const src=img.getAttribute('src')||'';
      if(!files.length&&/^data:image\/(png|jpeg|webp|gif);base64,/i.test(src)){
       const blob=await (await fetch(src)).blob();
-      d.insert({media:await prepare(new File([blob],'Picture',{type:blob.type}))}).insert('\n');
+      add(await prepare(new File([blob],'Picture',{type:blob.type})));
       img.remove();
      }else img.replaceWith(!files.length&&/^https?:\/\//i.test(src)?src:'');
     }
@@ -152,6 +163,31 @@ export function attachTools(q,bar,selection,planSize){
  const ghost=document.createElement('img');
  ghost.className='pictureGhost';ghost.alt='';ghost.hidden=true;
  host.append(frame,marker,ghost);
+ const choices=document.createElement('div');
+ choices.className='pictureFlow';choices.hidden=true;
+ choices.setAttribute('role','group');choices.setAttribute('aria-label','Picture placement');
+ for(const [flow,label,title] of [
+  ['left','Wrap left','Picture on the left, text on the right'],
+  ['center','Center','Picture on its own line'],
+  ['right','Wrap right','Picture on the right, text on the left'],
+  ['free','Free','Drag to position without wrapping']
+ ]){
+  const button=document.createElement('button');
+  button.type='button';button.dataset.flow=flow;button.textContent=label;button.title=title;
+  choices.append(button);
+ }
+ status.after(choices);
+ choices.onmousedown=e=>e.preventDefault();
+ choices.onclick=e=>{
+  const flow=e.target.dataset.flow;
+  if(!active||!flow)return;
+  const media=records.get(active),index=q.getIndex(Quill.find(active));
+  const width=wraps(flow)&&media.width>55?40:media.width;
+  try{
+   replace({index,length:1},new Delta().insert({media:{name:media.name,data:media.data,width,flow}}));
+   at(index);
+  }catch(error){warn(error)}
+ };
  function stopPreview(){
   ghost.hidden=true;ghost.removeAttribute('src');
   host.classList.remove('movingPicture');
@@ -167,6 +203,7 @@ export function attachTools(q,bar,selection,planSize){
    imageOf(active).style.marginLeft=(records.get(active).left||0)+'%';
   }
   frame.hidden=marker.hidden=true;active=gesture=null;
+  choices.hidden=true;status.hidden=false;
  }
  function layout(){
   if(!active)return;
@@ -183,7 +220,10 @@ export function attachTools(q,bar,selection,planSize){
   }
  }
  function select(node){
-  active=node;layout();
+  active=node;
+  const flow=pictureFlow(records.get(node));
+  for(const button of choices.children)button.setAttribute('aria-pressed',String(button.dataset.flow===flow));
+  status.hidden=true;choices.hidden=false;layout();
  }
  function at(index){
   const [leaf]=q.getLeaf(index+1);
@@ -196,7 +236,7 @@ export function attachTools(q,bar,selection,planSize){
  root.addEventListener('load',layout,true);
  q.on('text-change',hide);
  host.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
- host.addEventListener('focusout',()=>setTimeout(()=>{if(!gesture&&!host.contains(document.activeElement))hide()}));
+ host.addEventListener('focusout',()=>setTimeout(()=>{if(!gesture&&!host.contains(document.activeElement)&&!choices.contains(document.activeElement))hide()}));
  function targetAt(x,y){
   const r=rect(root);
   const px=Math.max(r.left+2,Math.min(r.right-12,x)),py=Math.max(r.top+2,Math.min(r.bottom-2,y));
@@ -229,7 +269,7 @@ export function attachTools(q,bar,selection,planSize){
   g.left=0;g.top=0;
   if(same){
    dest=index;
-   const lineStart=b.left-w*(current.left||0)/100;
+   const lineStart=pictureFlow(current)==='free'?b.left-w*(current.left||0)/100:r.left;
    g.left=Math.max(0,Math.min(100-current.width,Math.round(100*(x0-lineStart)/w)));
    g.top=Math.max(0,Math.min(2000,Math.round((current.top||0)+y0-b.top)));
   }else{
@@ -270,7 +310,7 @@ export function attachTools(q,bar,selection,planSize){
   g.moved=true;
   if(g.corner){
    const diff=Math.abs(dx)>=Math.abs(dy)?dx*(g.corner.endsWith('e')?1:-1):dy*(g.corner.startsWith('s')?1:-1)*g.px/g.height;
-   g.width=Math.max(10,Math.min(100,Math.round(g.original*(1+diff/g.px))));
+   g.width=Math.max(10,Math.min(wraps(pictureFlow(records.get(active)))?55:100,Math.round(g.original*(1+diff/g.px))));
    imageOf(active).style.marginLeft=Math.min(records.get(active).left||0,100-g.width)+'%';
    imageOf(active).style.width=g.width+'%';layout();
   }else{
@@ -293,9 +333,11 @@ export function attachTools(q,bar,selection,planSize){
   }
   const dest=g.dest;
   if(dest==null)return;
-  const moved={...media,left:g.left,top:g.top};
+  const wrapped=wraps(pictureFlow(media));
+  const flow=wrapped?(g.x<rect(root).left+root.clientWidth/2?'left':'right'):'free';
+  const moved=wrapped?{...media,flow,left:0,top:0}:{...media,flow,left:g.left,top:g.top};
   if(dest===index||dest===index+1){
-   if(g.left===(media.left||0)&&g.top===(media.top||0))return;
+   if(wrapped?flow===pictureFlow(media):(g.left===(media.left||0)&&g.top===(media.top||0)))return;
    replace({index,length:1},new Delta().insert({media:moved}));at(index);return;
   }
   const change=dest<index?
@@ -335,7 +377,7 @@ async function editMedia(node,media,commit){
  <button data-tool="cancel">Cancel</button><button data-tool="save">Save picture</button></div>`;
  const el=s=>box.querySelector(s),btn=s=>el('[data-tool="'+s+'"]');
  el('strong').textContent=media.name;
- const slider=el('[type=range]');slider.value=media.width;
+ const slider=el('[type=range]');slider.max=wraps(pictureFlow(media))?55:100;slider.step=1;slider.value=media.width;
  slider.oninput=()=>el('output').textContent=slider.value+'%';slider.oninput();
  const c=el('canvas'),ctx=c.getContext('2d');
  let mode='crop',start,base,stack=[],future=[],lastWidth=slider.value;

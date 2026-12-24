@@ -30,7 +30,8 @@ function safeStyles(item){
   if(end===start+1&&item.text[start]==='\uFFFC'&&validAttachment(attrs.media)){
    const {name,width,data}=attrs.media;
    const media={name,width,data};
-   const {left,top}=attrs.media;
+   const {left,top,flow}=attrs.media;
+   if(['left','right','center','free'].includes(flow))media.flow=flow;
    if(Number.isInteger(left)&&left>0)media.left=Math.min(100-width,left);
    if(Number.isInteger(top)&&top>0)media.top=Math.min(2000,top);
    result.push([start,end,{media}]);last=end;continue
