@@ -387,3 +387,9 @@ input[type=checkbox]{width:17px;height:17px;margin:0}
 }
 #personalNote .note-media img[data-flow=position]{display:block;clear:both;margin-block:10px}
 #personalNote .note-media:has(img:is([data-flow=center],[data-flow=position])){display:block;clear:both;line-height:0}
+
+#personalNote table{border-collapse:collapse;width:100%;margin:.65em 0;clear:both;white-space:normal}
+#personalNote td{border:1px solid #ccd8e4;padding:.48em .7em;vertical-align:top;overflow-wrap:anywhere;min-width:5em}
+#personalNote tr:nth-child(even){background:#f5f8fb}
+#personalNote tr:first-child{background:#e4eef9;color:#204670;font-weight:600}
+#personalNote td:focus-within{background:#eff6ff}

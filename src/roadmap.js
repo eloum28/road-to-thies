@@ -25,6 +25,7 @@ function safeStyles(item){
   const [start,end,attrs]=part;
   if(!Number.isInteger(start)||!Number.isInteger(end)||start<last||end<=start||end>Math.min(item.text.length,20000)||!attrs)continue;
   const valid={};
+  if(typeof attrs.table==='string'&&/^[a-zA-Z0-9_-]{1,48}$/.test(attrs.table)&&/^\n+$/.test(item.text.slice(start,end)))valid.table=attrs.table;
   for(const [k,values] of Object.entries(allowed))if(values.includes(attrs[k]))valid[k]=attrs[k];
   if(typeof attrs.link==='string'&&/^https?:\/\//i.test(attrs.link)&&attrs.link.length<=4096)valid.link=attrs.link;
   if(end===start+1&&item.text[start]==='\uFFFC'&&validAttachment(attrs.media)){

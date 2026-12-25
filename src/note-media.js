@@ -1,3 +1,4 @@
+import {installTables,plainTables} from './note-tables.js';
 import Quill from 'quill/core.js';
 import {EmbedBlot} from 'parchment';
 import Delta from 'quill-delta';
@@ -83,6 +84,7 @@ export function attachTools(q,bar,selection,planSize){
   q.history.cutoff();q.setSelection(index+delta.length(),0,'silent');
   status.textContent=hint;
  }
+ installTables(q,bar,selection,replace,warn);
  let version=0;
  q.on('text-change',()=>version++);
  async function insert(range,files,html='',text=''){
@@ -117,11 +119,13 @@ export function attachTools(q,bar,selection,planSize){
     }
     template.content.querySelectorAll('.note-media').forEach(n=>n.remove());
     template.content.querySelectorAll('a').forEach(a=>{if(!/^https?:\/\//i.test(a.getAttribute('href')||''))a.removeAttribute('href')});
-    if(template.content.querySelector('table')&&text)html='';
-    else html=template.innerHTML;
+    html=template.innerHTML;
    }
    if(html||text){
-    const part=!html&&/^https?:\/\/[^\s]+$/i.test(text)?new Delta().insert(text,{link:text}):q.clipboard.convert({html,text});
+    const part=!html&&/^https?:\/\/[^\s]+$/i.test(text)?new Delta().insert(text,{link:text}):html?q.clipboard.convert({html,text}):plainTables(text);
+    if(part.ops[0]?.attributes?.table||part.ops.find(op=>op.insert.includes('\n'))?.attributes?.table){
+     if(q.getLine(range.index)[1])d.insert('\n');
+    }
     for(const op of part.ops)if(typeof op.insert==='string')d.insert(op.insert,op.attributes);
    }
    if(!d.length())throw Error('No supported content found. Use Picture or file to attach it.');

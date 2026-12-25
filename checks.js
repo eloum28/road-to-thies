@@ -127,3 +127,8 @@ assert(!Object.hasOwn(tabs,'flow'));assert(!overview().includes('go:flow'));
  assert.equal(safeStyles({text:t.text,styles:[[0,1,{media:{...media,data:'https://example.com'}}],[1,5,{link:'javascript:alert(0)'}]]}).length,0);
  console.log('Attachment and link round-trip and unsafe input checks passed.');
 }
+
+const tableText='A\nB\nC\nD\n';
+const tableStyles=[1,3,5,7].map(i=>[i,i+1,{table:i<4?'row-a':'row-b'}]);
+assert.deepEqual(safeStyles({text:tableText,styles:tableStyles}),tableStyles);
+assert.deepEqual(safeStyles({text:tableText,styles:[[0,1,{table:'row-a'}],[1,2,{table:'<bad>'}]]}),[]);

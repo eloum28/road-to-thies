@@ -1,3 +1,4 @@
+import Table from 'quill/modules/table.js';
 import Quill from 'quill/core.js';
 import {ClassAttributor,Scope} from 'parchment';
 import Bold from 'quill/formats/bold.js';
@@ -9,8 +10,9 @@ for(const [key,values] of Object.entries({font:['arial','georgia','times','mono'
  formats['formats/'+key]=new ClassAttributor(key,'note-'+key,{scope:Scope.INLINE,whitelist:values});
 }
 Quill.register(formats,true);
+Quill.register('modules/table',Table,true);
 window.mountNotebookEditor=(host,topic,save,planSize)=>{
- const editor=new Quill(host,{formats:['media','link','font','size','highlight','bold','italic'],placeholder:'Write or dictate your notes…',modules:{history:{userOnly:true}}});
+ const editor=new Quill(host,{formats:['table','media','link','font','size','highlight','bold','italic'],placeholder:'Write or dictate your notes…',modules:{table:true,history:{userOnly:true}}});
  const root=editor.root;
  root.id='personalNote';root.setAttribute('aria-labelledby','noteHeading');root.setAttribute('role','textbox');root.setAttribute('aria-multiline','true');
  root.spellcheck=true;
