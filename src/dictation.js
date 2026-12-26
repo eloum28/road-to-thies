@@ -1,5 +1,5 @@
 // Voice notes through the browser's speech-recognition service.
-// Only finalized text is stored via the existing notebook autosave.
+// Notebook dictation autosaves. Calendar dictation edits only the draft field.
 const voicePreference='TM.thies.voice.language';
 const voiceConsent='TM.thies.voice.consent';
 const voiceLanguages=['en-US','fr-FR'];
@@ -22,7 +22,15 @@ function setDictationLanguage(lang){
  try{localStorage.setItem(voicePreference,lang)}catch{}
 }
 function voiceControls(message='',state='idle'){
- const btn=$('#noteDictate'),lang=$('#dictationLanguage'),status=$('#dictationStatus');
+ const editor=$('#calDialog')?.open;
+ const lang=$(editor?'#calLanguage':'#dictationLanguage'),status=$(editor?'#calVoiceStatus':'#dictationStatus');
+ const btn=editor?null:$('#noteDictate');
+ if(editor)for(const mic of document.querySelectorAll('#calDialog [data-dictate]')){
+  const active=dictationSession?.target?.id===mic.dataset.dictate;
+  mic.setAttribute('aria-pressed',String(active));
+  mic.innerHTML=icon(active?'stop':'mic',18);
+  mic.disabled=state==='stopping'||(!active&&!!dictationSession);
+ }
  if(btn){
   const active=state==='listening'||state==='starting';
   btn.innerHTML=icon(active||state==='stopping'?'stop':'mic',17)+(state==='stopping'?'Stopping…':active?'Stop':'Dictate');
@@ -44,12 +52,12 @@ function endDictation(abort=false){
   try{session.rec.stop()}catch{endDictation(true);voiceControls('Dictation stopped.')}
  }
 }
-function toggleDictation(){
+function toggleDictation(target=null){
  if(dictationSession){endDictation();return;}
- const note=$('#personalNote');if(!note)return;
+ const note=target||$('#personalNote');if(!note)return;
  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!Speech){
-  note.focus();voiceControls('Browser dictation unavailable. On Windows, press Win + H in the note.');
+  note.focus();voiceControls('Browser dictation unavailable. On Windows, press Win + H in the field.');
   return;
  }
  if(!dictationConsented){
@@ -57,7 +65,7 @@ function toggleDictation(){
   dictationConsented=true;
   try{localStorage.setItem(voiceConsent,'yes')}catch{}
  }
- const session={topicId:noteCurrent(notebook).id,first:true,stopping:false,rapid:0};
+ const session={target,topicId:noteCurrent(notebook).id,first:true,stopping:false,rapid:0};
  dictationSession=session;
  function listen(){
  session.restart=null;
@@ -72,22 +80,22 @@ function toggleDictation(){
  rec.onstart=()=>{if(current()&&!session.stopping)voiceControls('Listening…','listening')};
  rec.onresult=e=>{
   if(!current()||noteCurrent(notebook).id!==session.topicId)return;
-  const field=$('#personalNote');if(!field)return;
+  const field=target||$('#personalNote');if(!field||(target&&!target.isConnected))return;
   let next=field.value;
   for(let i=e.resultIndex||0;i<e.results.length;i++){
    const result=e.results[i];
    if(!result.isFinal||session.seen.has(i))continue;
    session.seen.add(i);
    const phrase=(result[0]?.transcript||'').trim();if(!phrase)continue;
-   const separator=!next||/\s$/.test(next)||/^[,.!?;:]/.test(phrase)?'':session.first?'\n\n':' ';
-   next=noteText(next+separator+phrase);
+   const separator=!next||/\s$/.test(next)||/^[,.!?;:]/.test(phrase)?'':session.first&&target?.type!=='text'?'\n\n':' ';
+   next=noteText(next+separator+phrase).slice(0,target?.maxLength??20000);
    session.first=false;
   }
   if(next!==field.value){
-   field.value=next;if(!field.isContentEditable)saveNotebookText(next);field.scrollTop=field.scrollHeight;
+   field.value=next;if(!target&&!field.isContentEditable)saveNotebookText(next);field.scrollTop=field.scrollHeight;
   }
-  if(next.length>=20000){
-   endDictation(true);voiceControls('This note is full. Add another topic to continue.');
+  if(next.length>=(target?.maxLength??20000)){
+   endDictation(true);voiceControls(target?'This field is full.':'This note is full. Add another topic to continue.');
   }
  };
  rec.onerror=e=>{

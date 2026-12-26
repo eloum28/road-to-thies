@@ -18,12 +18,18 @@ class PlanSync {
   const localTotal=this.payload.plan.bridgeTotal;
   const remoteTotal=row.payload.plan.bridgeTotal;
   const entered=this.dirty&&localTotal!=null&&localTotal!==remoteTotal;
-  const keepNotes=!this.hooks.blankNotes(this.payload.notebook)&&!cloudEqual(this.payload.notebook,row.payload.notebook);
-  if(!keepNotes&&!entered){this.accept(row);return true}
-  this.payload={plan:entered?{...row.payload.plan,bridgeTotal:localTotal}:row.payload.plan,
-   notebook:keepNotes?this.payload.notebook:row.payload.notebook};
+  // Calendar-only edits on a blank financial plan must never replace populated cloud notes.
+  const local=this.payload.notebook,remote=row.payload.notebook;
+  const keepNotes=!this.hooks.blankNotes({topics:local.topics})&&!cloudEqual(local.topics,remote.topics);
+  const keepCalendar=local.calendar&&(local.calendar.length||this.revision&&this.dirty)&&!cloudEqual(local.calendar,remote.calendar);
+  if(!keepNotes&&!keepCalendar&&!entered){this.accept(row);return true}
+  const notebook={...remote};
+  if(keepNotes)notebook.topics=local.topics;
+  if(keepCalendar)notebook.calendar=local.calendar;
+  this.payload={plan:entered?{...row.payload.plan,bridgeTotal:localTotal}:row.payload.plan,notebook};
   this.revision=row.revision;this.dirty=true;
-  this.conflict=(keepNotes&&!this.hooks.blankNotes(row.payload.notebook))||(entered&&remoteTotal!=null)?row:null;
+  this.conflict=(keepNotes&&!this.hooks.blankNotes({topics:remote.topics}))||
+   (keepCalendar&&remote.calendar)||(entered&&remoteTotal!=null)?row:null;
   this.cache();this.hooks.apply(this.payload);this.notify();return true;
  }
  async start(cached,guest,empty){
@@ -62,13 +68,17 @@ class PlanSync {
    }
    return;
   }
+  if(row.revision<this.revision)return;
   if(this.protectPlan(row))return;
   if(cloudEqual(row.payload,this.payload)){
    this.revision=row.revision;this.dirty=false;this.conflict=null;this.cache();return;
   }
   // An older client may have filtered optional fields from its account cache.
-  if(row.revision<this.revision)return;
   if(row.revision===this.revision&&this.dirty){
+   if(!this.payload.notebook.calendar&&row.payload.notebook.calendar){
+    this.payload={...this.payload,notebook:{...this.payload.notebook,calendar:row.payload.notebook.calendar}};
+    this.cache();this.hooks.apply(this.payload);
+   }
    if(!Object.hasOwn(this.payload.plan,'bridgeTotal')&&row.payload.plan.bridgeTotal!=null){
     this.payload={...this.payload,plan:{...this.payload.plan,bridgeTotal:row.payload.plan.bridgeTotal}};
     this.cache();this.hooks.apply(this.payload);
@@ -76,7 +86,15 @@ class PlanSync {
    return;
   }
   if(this.dirty){this.conflict=row;this.cache();return}
-  if(this.hooks.canApply())this.accept(row);
+  if(!this.hooks.canApply())return;
+  // A pre-calendar app may have synced newer notes without the field. Restore it
+  // only from this account's cache. An explicit [] from a newer app always wins.
+  const calendar=this.payload.notebook.calendar;
+  if(calendar?.length&&!row.payload.notebook.calendar){
+   this.payload={...row.payload,notebook:{...row.payload.notebook,calendar}};
+   this.revision=row.revision;this.dirty=true;this.cache();this.hooks.apply(this.payload);return;
+  }
+  this.accept(row);
  }
  async cycle(){
   if(this.closed||!this.ready||this.busy||this.conflict)return;
@@ -112,6 +130,10 @@ class PlanSync {
   const row=this.conflict;this.conflict=null;this.error='';
   if(useCloud){this.accept(row);return}
   if(this.protectPlan(row))return;
+  if(!this.payload.notebook.calendar&&row.payload.notebook.calendar){
+   this.payload={...this.payload,notebook:{...this.payload.notebook,calendar:row.payload.notebook.calendar}};
+   this.hooks.apply(this.payload);
+  }
   this.revision=row.revision;this.dirty=true;this.cache();await this.cycle();
  }
 }

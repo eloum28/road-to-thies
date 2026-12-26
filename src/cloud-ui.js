@@ -2,12 +2,12 @@
 let cloudClient=null,cloudEngine=null,cloudUser=null,cloudTimer=null,cloudDialog=null,cloudAuthBusy=false,cloudLoginMessage='',cloudSigningOut=false;
 const cloudCacheKey=id=>storeKey+'.account.'+id;
 function getSyncPayload(){
- return {plan:{...s,itineraryVersion:2},notebook:{topics:notebook.topics.map(t=>({...t}))}};
+ return {plan:{...s,itineraryVersion:2},notebook:{topics:notebook.topics.map(t=>({...t})),...(notebook.calendar?{calendar:cleanCalendar(notebook.calendar)}:{})}};
 }
 function cleanSyncPayload(raw){
  if(!raw||typeof raw!=='object'||!raw.plan||!raw.notebook||!Array.isArray(raw.notebook.topics))throw Error('Invalid cloud plan.');
  const p=restorePlan(raw.plan),book=migrateNotebook(undefined,raw.notebook);
- return {plan:{...p,itineraryVersion:2},notebook:{topics:book.topics}};
+ return {plan:{...p,itineraryVersion:2},notebook:{topics:book.topics,...(book.calendar?{calendar:book.calendar}:{})}};
 }
 function blankSyncPayload(){
  return {plan:{...validate(example),itineraryVersion:2},notebook:{topics:migrateNotebook().topics}};
@@ -58,7 +58,7 @@ function cloudTransport(id){
 }
 function cloudCanApply(){
  const rename=$('#renameTopicForm'),add=$('#newTopicForm');
- return !modal.open&&!document.activeElement?.closest?.('#noteFormat')&&!dictationSession&&(!rename||rename.hidden)&&(!add||add.hidden)&&!['personalNote','newTopic','renameTopic'].includes(document.activeElement?.id);
+ return !modal.open&&!$('#calDialog').open&&!$('#calReview').open&&!document.activeElement?.closest?.('#calQuick')&&!document.activeElement?.closest?.('#noteFormat')&&!dictationSession&&(!rename||rename.hidden)&&(!add||add.hidden)&&!['personalNote','newTopic','renameTopic'].includes(document.activeElement?.id);
 }
 function cloudText(){
  if(!cloudClient)return '';
@@ -134,7 +134,7 @@ function drawCloudDialog(){
  }else{
   cloudDialog.innerHTML='<div class="cloudHead"><h2>Cloud sync</h2><button type="button" data-cloud="close" aria-label="Close">'+icon('close')+'</button></div>'+
   '<p class="cloudEmail">'+escapeHTML(user.email||'Your account')+'</p><p role="status">'+escapeHTML(cloudText())+'</p>'+
-  (e?.conflict?'<div class="cloudConflict"><h3>Keep which version?</h3><p>This device and the cloud have different changes. Nothing has been overwritten. Download a backup before choosing.</p><div class="cloudActions"><button class="outline" data-cloud="backup">Download this device copy</button><button class="primary" data-cloud="remote">Use cloud copy</button><button class="outline" data-cloud="local">Use this device copy</button></div></div>':'<p class="cloudHint">Notes and financial edits sync automatically while online. You can still save JSON backups. Signing out returns to any plan already stored on this device.</p>')+
+  (e?.conflict?'<div class="cloudConflict"><h3>Keep which version?</h3><p>This device and the cloud have different changes. Nothing has been overwritten. Download a backup before choosing.</p><div class="cloudActions"><button class="outline" data-cloud="backup">Download this device copy</button><button class="primary" data-cloud="remote">Use cloud copy</button><button class="outline" data-cloud="local">Use this device copy</button></div></div>':'<p class="cloudHint">Calendar events, notes and financial edits sync automatically while online. You can still save JSON backups. Signing out returns to any plan already stored on this device.</p>')+
   '<div class="cloudActions"><button class="outline" data-cloud="refresh">Sync now</button><button class="outline" data-cloud="signout">Sign out</button></div>'+
   '<div id="cloudMessage" role="status">'+escapeHTML(cloudLoginMessage)+'</div>';
  }

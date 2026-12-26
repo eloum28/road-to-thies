@@ -17,7 +17,8 @@ function download(data,mime,name){
 function desktop(){
  const copy=document.documentElement.cloneNode(true);
  copy.querySelectorAll('script:not(#snapshot):not(#planner),iframe,base,link:not([rel="icon"]),[data-hosted]').forEach(el=>el.remove());
- for(const sel of ['#page','#nav','#filemenu','#modal','#cloudDialog','#cloudToggle','#snack','#storage','#files'])copy.querySelector(sel).replaceChildren();
+ for(const sel of ['#page','#nav','#filemenu','#modal','#calDialog','#calReview','#cloudDialog','#cloudToggle','#snack','#storage','#files'])copy.querySelector(sel).replaceChildren();
+ for(const dialog of copy.querySelectorAll('dialog'))dialog.removeAttribute('open');
  copy.querySelector('#cloudToggle').hidden=true;copy.querySelector('#cloudDialog').removeAttribute('open');copy.querySelector('#snack').hidden=true;copy.querySelector('#modal').removeAttribute('open');copy.querySelector('#filemenu').hidden=true;
  copy.querySelector('#snapshot').textContent=JSON.stringify({id:Date.now(),plan:s,notebook}).replaceAll('<','\\u003c');
  download('<!doctype html>\n'+copy.outerHTML,'text/html','Road-to-Senegal.html');
@@ -34,9 +35,10 @@ function updateStorageLabel(){
 }
 function render(){
  endDictation(true);
+ calendarBeforeRender();
  view=Object.hasOwn(tabs,location.hash.slice(1))?location.hash.slice(1):'roadmap';
  $('#nav').innerHTML=Object.keys(tabs).map(k=>'<a href="#'+k+'" '+(view===k?'aria-current="page"':'')+'>'+icon(k,17)+tabs[k]+'</a>').join('');
- $('#page').innerHTML=({roadmap:notebookView,overview,projects:projectsView,debt:debtsView})[view]();
+ $('#page').innerHTML=({roadmap:notebookView,calendar:calendarView,overview,projects:projectsView,debt:debtsView})[view]();
  if(view==='roadmap'){const host=$('#noteHost');host.replaceChildren();window.mountNotebookEditor(host,noteCurrent(notebook),saveNotebookText,()=>JSON.stringify(getSyncPayload()).length)}
  if(view==='overview'&&!initial&&s.k===0&&s.cash===null&&s.projects.length===0&&s.debts.length===0){
    $('.hero').insertAdjacentHTML('afterend','<div class="notice"><span>Personal figures are blank. Load your private JSON backup or enter your own values.</span>'+button('import','Load backup','upload','link')+'</div>');
@@ -88,7 +90,7 @@ $('#importer').onchange=async e=>{
  try{
   if(file.size>12e6)throw Error('This file exceeds 12 MB.');
   const v=JSON.parse(await file.text());if(v.format!=='tm-senegal-1')throw Error('Choose a Road to Senegal JSON backup.');
-  temp=restorePlan(v.plan);tempNotebook=v.notebook||v.roadmap?migrateNotebook(v.roadmap,v.notebook):undefined;editing='import';confirmDialog('Load backup?',(temp.move!==v.plan.move?'The old move dates will be updated to August 2027 for both of you. ':'')+date(temp.asof)+' · '+temp.projects.length+' projects and '+temp.debts.length+' accounts. Loading this backup will replace your financial plan.'+(tempNotebook?' Notebook notes will also be replaced.':' Notebook notes will be retained.'),'Load backup');
+  temp=restorePlan(v.plan);tempNotebook=v.notebook||v.roadmap?importNotebook(v.roadmap,v.notebook,notebook):undefined;editing='import';confirmDialog('Load backup?',(temp.move!==v.plan.move?'The old move dates will be updated to August 2027 for both of you. ':'')+date(temp.asof)+' · '+temp.projects.length+' projects and '+temp.debts.length+' accounts. Loading this backup will replace your financial plan.'+(tempNotebook?' Notebook notes will also be replaced.':' Notebook notes will be retained.')+(v.notebook?.calendar!==undefined?' Calendar entries will also be replaced.':' Calendar entries will be retained.'),'Load backup');
  }catch(err){toast('Backup not loaded. '+err.message)}
  e.target.value='';
 };

@@ -83,7 +83,9 @@ function migrateNotebook(legacy,provided){
    const living=legacy.living;
    if(living&&typeof living.need==='number')append('living','Previous monthly expense estimate: $'+living.need.toLocaleString('en-US'));
  }
- return {topics,selected:topics.some(t=>t.id===provided?.selected)?provided.selected:topics[0].id};
+ const book={topics,selected:topics.some(t=>t.id===provided?.selected)?provided.selected:topics[0].id};
+ if(provided&&Object.hasOwn(provided,'calendar'))book.calendar=cleanCalendar(provided.calendar);
+ return book;
 }
 function noteCurrent(book){return book.topics.find(t=>t.id===book.selected)||book.topics[0]}
 function notebookView(){
@@ -96,6 +98,7 @@ function notebookView(){
     return '<button type="button" class="noteTopic" data-act="note-select:'+t.id+'" aria-current="'+(t.id===topic.id)+'"><span>'+escapeHTML(t.title)+'</span><small class="notePreview" '+(t.text.trim()?'':'hidden')+'>'+escapeHTML(t.text.trim().replaceAll('\uFFFC',' [Attachment] ').replace(/\s+/g,' ').slice(0,90))+'</small></button>';
  }).join('')+'</div></aside>'+
  '<div class="noteBody"><div class="noteBodyHead"><h2 id="noteHeading">'+escapeHTML(topic.title)+'</h2><div class="noteTitleActions">'+button('note-up','↑','','moveTopic','aria-label="Move topic up" title="Move topic up" '+(position===0?'disabled':''))+button('note-down','↓','','moveTopic','aria-label="Move topic down" title="Move topic down" '+(position===notebook.topics.length-1?'disabled':''))+''+button('note-rename','Rename','edit','noteRename','id="renameTopicButton" aria-controls="renameTopicForm" aria-expanded="false"')+'<span class="noteSave" id="noteSave" aria-live="polite">'+(saved?'Saved':'Not saved — export a backup')+'</span></div></div>'+
+ (typeof calendarNotebookBar==='function'?calendarNotebookBar(topic):'')+
  '<form id="renameTopicForm" hidden><label for="renameTopic">Topic name</label><div class="renameTopicFields"><input id="renameTopic" name="title" maxlength="120" required value="'+escapeHTML(topic.title)+'">'+button('note-rename-cancel','Cancel','','outline')+'<button class="primary" type="submit">Save name</button></div><p id="renameTopicError" role="alert" hidden></p></form>'+
  dictationToolbar()+formatBar()+
  '<div id="noteHost">'+escapeHTML(topic.text)+'</div><small id="noteLimit" role="status" hidden>20,000 character limit reached.</small></div></section>';

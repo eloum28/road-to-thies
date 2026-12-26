@@ -1,8 +1,20 @@
 # Road to Thiès
 
-A personal retirement notebook and transition calculator. Choose a topic, write freely, add your own topics, and use Rename beside the selected topic’s heading to change its name. There are no task checklists or completion scores.
+A personal retirement notebook and transition calculator. Choose a topic, write freely, add your own topics, and use Rename beside the selected topic’s heading to change its name. The notebook stays free-form. Use Calendar for dated events and readiness progress.
 
 The public app starts with blank or zero personal balances, no personal project or debt records, and no personal notes. Without signing in, entered data stays in your current browser. Cloud sync is optional: sign in to save your plan and notebook to your private Supabase account record. No personal data is committed to GitHub.
+
+## Readiness calendar
+
+Open **Calendar** or use `#calendar` to go straight to Today. The calendar runs from December 24, 2026 through May 15, 2027, independently of the financial plan. It starts empty. Dates and optional times follow the device’s local calendar.
+
+- **Today** shows the selected week, outstanding items from earlier dates, event notes and upcoming dates. Select **Weekly review** for the next seven days, pending follow-ups and events waiting on other steps.
+- **Month** lets you select a date, drag an event to a new day on desktop or use **Move**. Dragging shifts its follow-up by the same number of days.
+- **Timeline** groups events by area, falling back to the linked notebook topic. Progress counts completed events. Follow-ups never add to the overall total. Select an area to see its full list.
+- **Schedule event** in a notebook topic opens a linked draft. You can also select text first. An event can include English or French dictation, links, photos and up to five files. Photos are resized. Documents are limited to 1 MB each. Large plans can reach browser or cloud storage limits.
+- **Follow-up & prerequisites** links steps. Follow-ups show inside the calendar while the event is open. There are no background alerts. **Undo** restores recent changes on this device until the plan is reloaded or replaced.
+
+Events are included in private cloud sync, JSON backups and the desktop copy. Loading an older backup without a calendar preserves current events. The database guard in `supabase/keep_calendar.sql` keeps older clients from dropping calendar data when they save notebook changes.
 
 ## Dictate notes
 

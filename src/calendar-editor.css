@@ -1,0 +1,64 @@
+#calDialog {
+ --ce-border:#ddd9cf;
+ --ce-rust:#ae4624;
+ --ce-space:24px;
+ width:min(550px,96vw);
+ border:1px solid var(--ce-border);
+ background:#fffdf9;
+ color:#282720;
+ border-radius:14px;
+ box-shadow:0 12px 56px #302c2340;
+ overscroll-behavior:contain;
+}
+#calDialog::backdrop {background:#28272063}
+#calDialog :focus-visible {outline-color:var(--ce-rust)}
+#calDialog button {min-height:38px;min-width:36px;border-radius:6px}
+#calDialog button:hover,#calDialog summary:hover {color:var(--ce-rust)}
+#calDialog .ce-heading,#calDialog .ce-foot {
+ display:flex;align-items:center;gap:12px;padding:12px var(--ce-space);
+ background:#fffdf9;
+}
+#calDialog .ce-heading {justify-content:space-between;border-bottom:1px solid var(--ce-border)}
+#calDialog h2 {font:normal 1.65rem Georgia,serif;letter-spacing:-.03em}
+#calDialog .ce-body {padding:8px var(--ce-space) 0}
+#calDialog label {display:block;min-width:0;font-size:.86rem;font-weight:600}
+#calDialog small {font-size:.77rem;font-weight:400;color:#746e63;margin-left:4px}
+#calDialog input,#calDialog textarea,#calDialog select {
+ display:block;width:100%;min-width:0;min-height:42px;padding:8px 10px;
+ background:#fff;border:1px solid #d3cfc5;border-radius:6px;color:#292821;
+ line-height:1.35;font-family:inherit;font-weight:400;font-size:1rem;
+}
+#calDialog input::placeholder,#calDialog textarea::placeholder {color:#79756b}
+#calDialog textarea {resize:vertical;min-height:72px}
+#calDialog input:focus,#calDialog select:focus,#calDialog textarea:focus {border-color:var(--ce-rust);outline:1px solid var(--ce-rust);outline-offset:0}
+#calDialog .ce-voice {display:flex;align-items:center;gap:6px}
+#calDialog .ce-voice label {margin-right:auto}
+#calDialog #calLanguage {width:auto;min-height:34px;padding:4px;border:0;background:transparent;color:#655f55;font-size:.86rem}
+#calDialog [data-dictate] {color:var(--ce-rust)}
+#calDialog [data-dictate]:hover,#calDialog [aria-pressed=true] {background:#fae3d7}
+#calDialog #calVoiceStatus {font-size:.85rem;color:var(--ce-rust)}
+#calDialog #calVoiceStatus:not(:empty) {margin-top:7px}
+#calDialog .ce-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:15px 0 6px}
+#calDialog .ce-pair :is(input,select) {margin-top:5px}
+#calDialog #calAttach {color:var(--ce-rust);font-size:.85rem}
+#calDialog #calFileList div {display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:.85rem}
+#calDialog #calFileList span {flex:1;overflow-wrap:anywhere}
+#calDialog #calFileList img {width:48px;height:40px;object-fit:cover;border-radius:4px}
+#calDialog details {border-top:1px solid var(--ce-border);margin-top:6px;padding:12px 0 14px}
+#calDialog summary {font-size:.91rem;cursor:pointer;font-weight:600}
+#calDialog details p {color:#676155;font-size:.83rem;margin-top:10px}
+#calDialog .ce-foot {position:sticky;bottom:0;border-top:1px solid var(--ce-border);justify-content:flex-end;flex-wrap:wrap}
+#calDialog #calEditorError {width:100%;color:#9e291c;font-size:.9rem;overflow-wrap:anywhere}
+#calDialog #calEditorError:empty {display:none}
+#calDialog .ce-foot button {padding:9px 16px}
+#calDialog button[type=submit] {background:#282720;color:white}
+#calDialog button[type=submit]:hover {background:var(--ce-rust)}
+@media(max-width:510px) {
+ #calDialog {--ce-space:16px}
+ #calDialog .ce-pair {gap:10px}
+ #calDialog .ce-pair :is(input,select) {padding-inline:6px}
+ #calDialog .ce-foot {gap:6px}
+}
+@media(max-width:380px) {
+ #calDialog .ce-pair {grid-template-columns:minmax(0,1fr)}
+}
