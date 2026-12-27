@@ -52,3 +52,11 @@ Cloud copies are scoped to the authenticated account by database row-level secur
 On the existing private planner, open Plan files → Save JSON backup. In the new app, open Plan files → Load JSON backup. This imports the actual financial values and any included saved notes. If signed in, the import also syncs to your account. Verify the age-59½ month in 401(k) settings (older backups use the original model month). The backup contains personal information: do not upload it to GitHub or share it publicly. Keep a private backup when using multiple devices.
 
 The app is a monthly estimate. Exact withdrawal eligibility, taxes, and the availability of benefits are not guaranteed.
+
+## My Budget in Chrome
+
+Open `#budget` or select **My Budget** in the sidebar. Use the same Road to Thiès login on each device. Signed-out budgets remain separate. If the account has no budget, **Copy browser budget** lets you explicitly bring in a guest copy.
+
+In Android My Budget, select **Budget → Export**. In Chrome select **Import Android backup** and choose the exported JSON. Import replaces the current budget after confirmation. Export a backup first. Browser changes sync between signed-in devices. The standalone Android app remains offline and requires a manual JSON transfer. The plan backup and desktop snapshot do not include transactions. Use the budget's own Export button.
+
+The budget has its own per-account table and revision checks, independent of notebook topics, planner, and calendar. Apply `supabase/my_budget.sql` once to new environments. Conflicting edits pause sync until a copy is chosen. The app polls while the tab is active and syncs when back online.
