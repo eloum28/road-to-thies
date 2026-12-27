@@ -1,4 +1,8 @@
-# Road to Thiès
+# My Workspace
+
+Open **My apps** at `#apps` to pin shortcuts and customize HTTPS addresses. Guest preferences stay in this browser and are separate from signed-in preferences. For cloud setup, apply `supabase/workspace.sql`. The workspace uses its own account-scoped record and reconciles pending fields against newer revisions. Linked apps still manage their own records. Road to Thiès remains available in the sidebar.
+
+## Road to Thiès
 
 A personal retirement notebook and transition calculator. Choose a topic, write freely, add your own topics, and use Rename beside the selected topic’s heading to change its name. The notebook stays free-form. Use Calendar for dated events and readiness progress.
 

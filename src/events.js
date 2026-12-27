@@ -36,8 +36,9 @@ function updateStorageLabel(){
 function render(){
  endDictation(true);
  calendarBeforeRender();
- view=Object.hasOwn(tabs,location.hash.slice(1))?location.hash.slice(1):'roadmap';
- $('#nav').innerHTML=Object.keys(tabs).map(k=>'<a href="#'+k+'" '+(view===k?'aria-current="page"':'')+'>'+icon(k,17)+tabs[k]+'</a>').join('');
+ view=(Object.hasOwn(tabs,location.hash.slice(1))||Object.hasOwn(workApps,location.hash.slice(1)))?location.hash.slice(1):'roadmap';
+ workspaceAccount();workspaceNav();
+ if(view==='apps'||Object.hasOwn(workApps,view)){$('#page').innerHTML=workspaceView();workspaceStatus();updateStorageLabel();return}
  if(view==='budget'&&$('#budgetFrame')){budgetAccount();updateStorageLabel();return}
  $('#page').innerHTML=({budget:budgetView,roadmap:notebookView,calendar:calendarView,overview,projects:projectsView,debt:debtsView})[view]();
  if(view==='budget')mountBudget();

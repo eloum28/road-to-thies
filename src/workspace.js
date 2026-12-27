@@ -1,0 +1,87 @@
+const workApps={
+ halal:['Halal Portfolio Builder','Investments',3,'Plan stock allocations and review your holdings.','https://halal-portfolio.gestionimo.com/'],
+ zakat:['Zakat Investment Planner','Investments',3,'Project growth, withdrawals and annual zakat.','https://zakat-invest.gestionimo.com/'],
+ withdrawal:['401(k) Opportunity Cost Calculator','Retirement',2,'Compare the future value of a withdrawal. The original calculator is an HTML file.'],
+ wealth:['3-Year Wealth Visualizer','Retirement',2,'Compare retirement dates and savings projections.','https://retiredate.gestionimo.com/'],
+ retirement:['Retirement Calculator','Retirement',2,'Project retirement income, spending and cash flow.','https://retirement.gestionimo.com/'],
+ virtutrend:['VirtuTrend Retirement Calculator','Retirement',2,'Estimate how long your retirement savings will last.','https://remix-of-tiny-clone-project.vercel.app/'],
+ medication:['TM Medication Tracker','Health',4,'Your medication checklist currently runs on Android or from its offline file.'],
+ movement:['Office Move','Health',4,'Movement breaks and daily exercise routines.'],
+ breathe:['Breathe Calm','Health',4,'Follow a guided breathing exercise.','https://breathe-calm.vercel.app/'],
+ softbreath:['Soft Breath','Health',4,'Post-meal breathing reminders currently run in the Android app.'],
+ atlas:['Morning Atlas','News',5,'Read the news in English or French. Use your preferred edition.','https://morningatlas.vercel.app/']
+};
+const appKeys=Object.keys(workApps);
+const workspaceGroups=[['Investments','bank'],['Retirement','clock'],['Health','shield'],['Road to Thiès','flag']];
+const workOpen=new Set();
+function workspaceNav(){
+ const nav=$('#nav'),scroll=nav.scrollTop;
+ const link=(k,ico)=>'<a href="#'+k+'" '+(view===k?'aria-current="page"':'')+'>'+(ico?icon(ico,17):'')+escapeHTML(tabs[k]||workApps[k][0])+'</a>';
+ const pinned=appKeys.filter(k=>workspaceState?.config[k]?.pin);
+ let html=['roadmap','calendar','budget'].map(k=>link(k,k)).join('')+link('apps','overview');
+ if(pinned.length)html+='<small>Pinned</small>'+pinned.map(k=>link(k,'pin')).join('');
+ html+='<small>Sections</small>';
+ for(const [title,ico] of workspaceGroups){
+  const keys=ico==='flag'?['overview','projects','debt']:appKeys.filter(k=>workApps[k][1]===title);
+  const open=workOpen.has(title)||keys.includes(view);
+  html+='<details '+(open?'open':'')+'><summary>'+icon(ico,17)+title+icon('down',14)+'</summary>'+keys.map(k=>link(k)).join('')+'</details>';
+ }
+ nav.innerHTML=html+link('atlas','list');
+ nav.querySelectorAll('details').forEach((d,i)=>d.ontoggle=()=>{if(d.isConnected){
+  const key=workspaceGroups[i][0];if(d.open)workOpen.add(key);else workOpen.delete(key);
+ }});
+ nav.scrollTop=scroll;
+}
+function workspaceStatus(){
+ const node=$('#workStatus'),w=workspaceState;if(!node||!w)return;
+ node.textContent=w.error?(w.noCache?'Shortcuts unsaved · retry':'Offline · shortcuts pending sync'):
+ !w.id?(w.noCache?'Browser storage unavailable':'Shortcuts on this device · sign in to sync'):
+ w.busy||Object.keys(w.pending).length?'Checking shortcuts…':'Shortcuts synced';
+}
+function workRow(k,single){
+ const [name,group,phase,desc,def]=workApps[k],prefs=workspaceState?.config[k]||{};
+ const url=workspaceURL(prefs.url)||def;
+ return '<article class="workRow"><div><h3>'+escapeHTML(name)+'</h3><p>'+escapeHTML(desc)+'</p><small>Phase '+phase+' · '+(url?'Opens separately':'Integration pending')+'</small></div><div class="workActions">'+
+ (url?'<a class="primary" href="'+escapeHTML(url)+'" target="_blank" rel="noopener noreferrer">Open ↗</a>':'')+
+ '<button class="outline" data-work-pin="'+k+'" aria-pressed="'+!!prefs.pin+'">'+(prefs.pin?'Unpin':'Pin')+'</button>'+
+ (single?'':'<a href="#'+k+'">Details</a>')+'</div></article>';
+}
+function workspaceView(){
+ const k=Object.hasOwn(workApps,view)?view:null;
+ const title=k?workApps[k][1]:'My apps';
+ const intro='<div class="workIntro"><div><h1>'+title+'</h1><p>Pin apps for quick access. Only pins and custom links sync here. Each separate app still manages its own data.</p></div><small id="workStatus" role="status"></small></div>';
+ if(!k)return '<div class="workHome">'+intro+['Investments','Retirement','Health','News'].map(group=>'<h2>'+group+'</h2><section>'+appKeys.filter(id=>workApps[id][1]===group).map(id=>workRow(id,false)).join('')+'</section>').join('')+'</div>';
+ return '<div class="workHome"><a href="#apps">← My apps</a>'+intro+'<section>'+workRow(k,true)+'</section>'+
+ '<form id="workForm"><label for="workURL">Personal shortcut</label><p>Use a regular HTTPS address without login codes or access tokens. Leave blank to restore the default.</p><input type="url" id="workURL" maxlength="2047" placeholder="https://…" value="'+escapeHTML(workspaceState?.config[k]?.url||'')+'"><button class="primary">Save shortcut</button></form></div>';
+}
+function workspacePaint(){
+ if(!$('#nav')||typeof view==='undefined')return;
+ workspaceNav();
+ if(view==='apps'||Object.hasOwn(workApps,view)){
+  const form=$('#workForm');
+  if(form?.dataset.dirty){workspaceStatus();return}
+  $('#page').innerHTML=workspaceView();workspaceStatus();
+ }
+}
+document.addEventListener('input',e=>{if(e.target.id==='workURL')$('#workForm').dataset.dirty='1'});
+document.addEventListener('submit',e=>{
+ if(e.target.id!=='workForm')return;
+ e.preventDefault();
+ const raw=$('#workURL').value.trim(),url=workspaceURL(raw);
+ if(raw&&!url)return toast('Enter a valid HTTPS address.');
+ delete e.target.dataset.dirty;changeShortcut(view,{url});
+});
+document.addEventListener('click',e=>{
+ const pin=e.target.closest('[data-work-pin]');
+ if(pin){const key=pin.dataset.workPin;changeShortcut(key,{pin:!workspaceState.config[key]?.pin})}
+ if(e.target.closest('#nav a'))setNav(false);
+});
+function setNav(open){
+ $('#nav').classList.toggle('expanded',open);
+ $('#navToggle').setAttribute('aria-expanded',String(open));
+}
+$('#navToggle').onclick=()=>setNav(!$('#nav').classList.contains('expanded'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')setNav(false)});
+window.addEventListener('online',workspaceSync);
+window.addEventListener('focus',workspaceSync);
+setInterval(()=>{if(!document.hidden)void workspaceSync()},60000);

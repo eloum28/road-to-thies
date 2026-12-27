@@ -71,6 +71,7 @@ function cloudText(){
  return 'Synced to cloud';
 }
 function cloudUpdate(){
+ if(typeof workspaceAccount==="function")workspaceAccount();
  if(typeof budgetAccount==='function')budgetAccount();
  const btn=$('#cloudToggle');if(!btn)return;
  btn.hidden=!cloudClient;
