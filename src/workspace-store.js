@@ -74,9 +74,31 @@ function googleAccountAddress(value){
  const address=value.trim();
  return address.length<=254&&/^[a-z0-9._%+-]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(address)?address:'';
 }
+// Only the two selected city records are saved. Search results and other
+// geocoding fields never become part of a workspace payload.
+function cleanHomeCity(item){
+ if(!item||typeof item!=='object')return null;
+ const {name,admin1='',country,code,lat,lon,zone}=item;
+ if([name,admin1,country].some(v=>typeof v!=='string'||v.length>160||/[<>\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/.test(v)))return null;
+ if(!name.trim()||!country.trim()||typeof code!=='string'||!/^[A-Z]{2}$/.test(code))return null;
+ if(!Number.isFinite(lat)||Math.abs(lat)>90||!Number.isFinite(lon)||Math.abs(lon)>180)return null;
+ if(typeof zone!=='string'||zone.length>64||!/^(?:UTC|GMT|[A-Za-z]+(?:\/[A-Za-z0-9_+.-]+){1,2})$/.test(zone))return null;
+ try{new Intl.DateTimeFormat('en-US',{timeZone:zone})}catch{return null}
+ return {name:name.trim(),admin1:admin1.trim(),country:country.trim(),code,lat,lon,zone};
+}
+function setHomeCity(i,item){
+ const city=cleanHomeCity(item);
+ if(![0,1].includes(i)||!city)throw Error('Choose a valid city.');
+ changeHomeRecord('city-'+i,city);
+}
 function homeClean(data){
  const out={};
  for(const [key,item] of Object.entries(data||{})){
+  if(key==='city-0'||key==='city-1'){
+   const city=cleanHomeCity(item);
+   if(city)out[key]=city;
+   continue;
+  }
   if(key==='gmail'||key==='drive'){
    const address=googleAccountAddress(item?.address);
    if(address||item?.address==='')out[key]={address};
@@ -114,7 +136,7 @@ function removeHomeLink(id){
 }
 function changeHomeRecord(key,item){
  const w=homeState;
- if(!w)throw Error('Wait for shortcuts to load.');
+ if(!w)throw Error('Wait for home settings to load.');
  w.config[key]=item;
  if(w.id)w.pending[key]=item;
  workspaceCache(w);workspacePaint();void workspaceSyncRecord(w);

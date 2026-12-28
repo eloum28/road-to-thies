@@ -232,6 +232,7 @@ function updateHomeCloud(){
   empty.closest('section').outerHTML=homeAgenda();
 }
 function paintHome(){
+ applyHomeCities();
  if(!$('#homeBody'))$('#page').innerHTML=homeView();
  else $('#homeBody').innerHTML=homeBody();
  refreshHomeClock();updateHomeCloud();workspaceStatus();

@@ -1,25 +1,68 @@
 // Clocks keep their own local date, even when this browser is in a third time zone.
-const usFlag='<svg width="24" height="16" viewBox="0 0 24 16" aria-label="United States">'+
- '<rect width="24" height="16" fill="#fff"/><path stroke="#bb3f49" stroke-width="1.25" d="M0 .62H24M0 3.08H24M0 5.54H24M0 8H24M0 10.46H24M0 12.92H24M0 15.38H24"/>'+
- '<path fill="#344e7e" d="M0 0h11v8.6H0z"/><path stroke="#fff" stroke-dasharray="1 1" d="M1 1.5h9M2 3.4h7M1 5.3h9M2 7.2h7"/></svg>';
-const homeCities=[
- {label:'Shrewsbury, MA',zone:'America/New_York',windUnit:'mph',flag:usFlag},
- {label:'Thiès, Senegal',zone:'Africa/Dakar',windUnit:'km/h',flag}
-];
-const homeZoneFormats=homeCities.map(city=>new Intl.DateTimeFormat('en-US',{
- timeZone:city.zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZoneName:'short'
-}));
+let homeCities=homePlaces.slice(0,2);
+let homeWeather={rows:[],next:0,busy:false,failed:false};
+function homeZoneFormat(city){
+ const make=timeZone=>new Intl.DateTimeFormat('en-US',{
+  timeZone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZoneName:'short'
+ });
+ const format=make(city.zone);
+ // Browsers with tzdata older than 2026c miss Morocco's September 20 change.
+ // Only correct those browsers. Newer databases retain control of future changes.
+ if(['Africa/Casablanca','Africa/El_Aaiun'].includes(city.zone)&&
+    format.formatToParts(Date.UTC(2026,11,1)).some(p=>p.type==='hour'&&p.value==='01')){
+  const gmt=make('UTC');
+  return now=>(now>=Date.UTC(2026,8,20,1)?gmt:format).formatToParts(now);
+ }
+ return now=>format.formatToParts(now);
+}
+let homeZoneFormats=homeCities.map(homeZoneFormat);
+function applyHomeCities(){
+ const next=[0,1].map(i=>homeState?.config['city-'+i]||homePlaces[i]);
+ const changed=next.map((city,i)=>JSON.stringify(city)!==JSON.stringify(homeCities[i]));
+ if(!changed.some(Boolean))return;
+ // An in-flight request belongs to the old pair. Only retain readings for unchanged slots.
+ homeWeather={rows:next.map((_,i)=>changed[i]?null:homeWeather.rows[i]),next:0,busy:false,failed:false};
+ homeCities=next;
+ homeZoneFormats=homeCities.map(homeZoneFormat);
+ homeCities.forEach((city,i)=>{
+  const button=$('[data-choose-city="'+i+'"]');
+  if(button&&changed[i])button.outerHTML=homeCityButton(city,i);
+ });
+}
+function homeForecastParams(){
+ const pair=key=>homeCities.map(city=>city[key]).join(',');
+ return new URLSearchParams({latitude:pair('lat'),longitude:pair('lon'),timezone:pair('zone')});
+}
+function homeForecastURL(){
+ if([0,1].every(i=>['lat','lon','zone'].every(k=>homeCities[i][k]===homePlaces[i][k])))return '/api/weather';
+ return '/api/weather?'+homeForecastParams();
+}
+// A hosted request can fail even when the provider is reachable from the device.
+// Retry only the public city-centre forecast without any account, cookies or referrer.
+function directHomeForecast(){
+ const params=homeForecastParams();
+ params.set('current','temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,wind_speed_10m');
+ params.set('daily','weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset');
+ params.set('forecast_days','5');
+ return fetch('https://api.open-meteo.com/v1/forecast?'+params,{
+  credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(9000)
+ });
+}
 function homeTimes(now){
  const times=homeZoneFormats.map(fmt=>{
-  const p=Object.fromEntries(fmt.formatToParts(now).map(({type,value})=>[type,value]));
-  return {day:[p.year,p.month,p.day].join('-'),hour:+p.hour,clock:(p.hour%12||12)+':'+p.minute,period:+p.hour>=12?'PM':'AM',zone:p.timeZoneName};
+  const p=Object.fromEntries(fmt(now).map(({type,value})=>[type,value]));
+  const wall=Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute);
+  return {day:[p.year,p.month,p.day].join('-'),wall,clock:(p.hour%12||12)+':'+p.minute,period:+p.hour>=12?'PM':'AM',zone:p.timeZoneName};
  });
- times[1].zone='+'+((times[1].hour-times[0].hour+24)%24)+'h';
+ // Compare both local dates and minutes. Cities may be west of the first or on a half/quarter hour.
+ const minutes=(times[1].wall-times[0].wall)/60000,delta=Math.abs(minutes);
+ times[1].zone=minutes===0?'Same time':(minutes>0?'+':'−')+
+  (delta>=60?Math.floor(delta/60)+'h':'')+(delta%60?(delta>=60?' ':'')+delta%60+'m':'');
  return times;
 }
 function homeTodayView(){
  return '<div id="homeHello"></div><h1 id="homeDate"></h1><div id="homeClock">'+homeCities.map((city,i)=>
-  '<section class="tm-city"><h2>'+city.flag+city.label+'<small id="zone'+i+'"></small></h2>'+
+  '<section class="tm-city"><h2>'+homeCityButton(city,i)+'<small id="zone'+i+'"></small></h2>'+
   '<time id="cityTime'+i+'"></time><div class="tm-weather" id="weather'+i+'"></div></section>'
  ).join('')+'</div>';
 }
@@ -117,12 +160,11 @@ function homeReading(row,now,day){
 function weatherSummary(reading,i,stale){
  const {c,today}=reading,city=homeCities[i];
  const [label,kind]=weatherKind(c.weather_code,c.is_day===0);
- return '<button type="button" data-forecast="'+i+'" aria-haspopup="dialog" title="View forecast for '+city.label+'">'+
+ return '<button type="button" data-forecast="'+i+'" aria-haspopup="dialog" title="View forecast for '+escapeHTML(homePlaceLabel(city))+'">'+
   '<span class="tm-conditions">'+weatherIcon(kind)+'<strong>'+homeDegrees(c.temperature_2m)+'</strong>'+icon('next',14)+'</span>'+
   '<span class="tm-outlook">'+label+(today&&!stale?homePrecip(today.precip):'')+'</span>'+
   (stale?'Last update '+calTime({time:c.time.slice(11)}):today?homeRange(today):'View forecast')+'</button>'+homeDaylight(today);
 }
-const homeWeather={rows:[],next:0,busy:false,failed:false};
 function currentReadings(){
  const now=new Date(),times=homeTimes(now);
  return times.map((time,i)=>homeReading(homeWeather.rows[i],now.getTime(),time.day));
@@ -138,12 +180,14 @@ function paintWeather(){
  });
 }
 async function refreshWeather(force=false){
- if(!$('#homeClock')||document.hidden)return;
+ if(!$('#homeClock')||document.hidden||(homeState?.id&&window.tmPin?.locked))return;
  const w=homeWeather;
  if(location.protocol==='file:'||w.busy||(!force&&Date.now()<w.next)){paintWeather();return}
  w.busy=true;paintWeather();
  try{
-  const response=await fetch('/api/weather',{signal:AbortSignal.timeout(12000)});
+  let response=await fetch(homeForecastURL(),{signal:AbortSignal.timeout(12000)});
+  if(response.status>=500&&w===homeWeather&&$('#homeClock')&&!document.hidden&&!window.tmPin?.locked)
+   response=await directHomeForecast();
   if(!response.ok)throw Error();
   const rows=await response.json();
   if(!Array.isArray(rows)||rows.length!==homeCities.length)throw Error();
@@ -153,7 +197,7 @@ async function refreshWeather(force=false){
  finally{
   w.busy=false;
   w.next=Date.now()+(!w.failed&&currentReadings().every(Boolean)?15:3)*60000;
-  paintWeather();
+  if(w===homeWeather)paintWeather();
  }
 }
 function showForecast(i){
@@ -161,14 +205,15 @@ function showForecast(i){
  if(!reading){refreshWeather(true);return}
  const {c,days,today}=reading;
  const [description,kind]=weatherKind(c.weather_code,c.is_day===0);
- const wind=Number.isFinite(c.wind_speed_10m)?Math.round(c.wind_speed_10m*(city.windUnit==='mph'?0.621371:1))+' '+city.windUnit:'—';
+ const windUnit=city.code==='US'?'mph':'km/h';
+ const wind=Number.isFinite(c.wind_speed_10m)?Math.round(c.wind_speed_10m*(windUnit==='mph'?0.621371:1))+' '+windUnit:'—';
  const humidity=Number.isFinite(c.relative_humidity_2m)?Math.round(c.relative_humidity_2m)+'%':'—';
  const forecast=days.map(d=>{
   const [name,glyph]=weatherKind(d.code);
   return '<li><b>'+(d===today?'Today':calFmt(d.date,{weekday:'short'}))+'</b><span class="tm-sky">'+weatherIcon(glyph)+name+'</span>'+
    homePrecip(d.precip)+homeRange(d)+'</li>';
  }).join('');
- homeDialog(city.label,'<div class="tm-forecast"><div class="tm-conditions">'+weatherIcon(kind)+'<strong>'+homeDegrees(c.temperature_2m)+'</strong>'+description+'</div>'+
+ homeDialog(homePlaceLabel(city),'<div class="tm-forecast"><div class="tm-conditions">'+weatherIcon(kind)+'<strong>'+homeDegrees(c.temperature_2m)+'</strong>'+description+'</div>'+
   '<p>Feels like '+homeDegrees(c.apparent_temperature)+' · Humidity '+humidity+' · Wind '+wind+'</p>'+
   (today?'<p>Sunrise '+today.rise+' · Sunset '+today.set+'</p>':'')+
   '<ul>'+forecast+'</ul><div class="tm-forecast-foot"><span>Updated '+calTime({time:c.time.slice(11)})+' local time</span>'+weatherCredit()+'</div></div>');
