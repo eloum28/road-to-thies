@@ -330,7 +330,10 @@ function saveHomeForm(form){
  }):[homeLinkData({group,label:data.get('label'),url:data.get('url')})];
  if(entries.length<1||entries.length>40)throw Error('Enter between 1 and 40 shortcuts.');
  const known=new Set(homeEntries().filter(l=>l.id!==id&&l.group===group).map(l=>l.url));
- const add=entries.filter(l=>!known.has(l.url)&&known.add(l.url));
+ const add=entries.filter(l=>{
+  const url=typeof solarURL==='function'?solarURL(l.url):l.url;
+  return !known.has(url)&&known.add(url);
+ });
  if(!add.length)throw Error('This section already has the link.');
  for(const l of add)saveHomeLink({id,...l});
  $('#homeDialog').close();

@@ -58,7 +58,8 @@ function homeLinkURL(value){
     /[\/#](?:log[-_]?in|sign[-_]?(?:in|on)|oauth2?|auth|authorize|callback|magic[-_]?link|reset[-_]?password|token)(?:[\/.?#;=]|$)/i.test(route)||
     /[?&#;][^?&#;=]*(?:token|password|secret|signature|session|api[-_]?key)[^?&#;=]*=/i.test(route)||
     /[?&#;](?:code|key|sig|state|auth|otp|ticket|jwt|sso|access|sid|pwd)=/i.test(route))return '';
- return u.href;
+ // Convert stale synced copies before a later settings edit saves them again.
+ return typeof solarAddress==='function'?solarAddress(u.href):u.href;
 }
 function homeLinkData({label,url,group}){
  label=typeof label==='string'?label.trim():'';

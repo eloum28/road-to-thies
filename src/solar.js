@@ -1,7 +1,15 @@
 // The private release is owner-scoped and PIN-gated. This build contains only
 // its fingerprint and the host protocol. No session or device key crosses it.
+// Persist a full HTTPS link for older clients. Current clients launch the
+// same hash in this tab so the unlocked session stays with the planner.
+function solarAddress(url){
+ if(/^https:\/\/thies-solar-[a-z0-9-]+\.[a-z0-9-]+\.chatgpt\.site\/?$/i.test(url))
+  return 'https://tm.gestionimo.com/#solar';
+ return url;
+}
 function solarURL(url){
- return window.tmPin&&cloudUser&&/^https:\/\/thies-solar-[a-z0-9-]+\.[a-z0-9-]+\.chatgpt\.site\/?$/i.test(url)?'#solar':url;
+ if(!window.tmPin||!cloudUser)return url;
+ return solarAddress(url)==='https://tm.gestionimo.com/#solar'?'#solar':url;
 }
 function solarLinked(){
  return !!(window.tmPin&&cloudUser&&homeLinks().some(link=>solarURL(link.url)==='#solar'));

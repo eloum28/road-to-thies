@@ -17,6 +17,12 @@ const api=vm.runInNewContext(read('pin-cache')+'\n'+src+
  '\n;({solarURL,solarLinked,solarOpen,solarClose,solarMessage,solarHTML,pinCache,install(h){solarHost=h}})',ctx);
 assert.equal(api.solarURL(homeURL),'#solar');
 assert.equal(api.solarLinked(),true);
+const integrated='https://tm.gestionimo.com/#solar';
+assert.equal(api.solarURL(integrated),'#solar');
+ctx.homeLinks=()=>[{url:integrated}];
+assert.equal(api.solarLinked(),true);
+for(const url of ['https://tm.gestionimo.com/#apps','https://tm.gestionimo.com/?next=1#solar','https://sol.gestionimo.com/','https://tm.gestionimo.com.example/#solar'])
+ assert.equal(api.solarURL(url),url);
 for(const url of ['https://example.org/','https://thies-solar-sample.example.chatgpt.site.evil.test/',homeURL+'?query=1',homeURL+'other'])
  assert.equal(api.solarURL(url),url);
 const user=ctx.cloudUser;ctx.cloudUser=null;

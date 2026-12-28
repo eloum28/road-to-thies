@@ -46,7 +46,7 @@ for(const name of ['model','ui','calendar-model','calendar','workspace-store','w
 }
 
 // A new hosted profile must not mount a guest page before authentication.
-for(const route of ['','#roadmap','#budget','#calendar','#apps','#overview']){
+for(const route of ['','#roadmap','#budget','#calendar','#apps','#overview','#solar']){
  location.hash=route;ctx.render();
  assert.equal(nodes['#tmHeader'].innerHTML,undefined);
  assert.equal(nodes['#page'].innerHTML,undefined);
@@ -525,3 +525,27 @@ await server.module.exports({method:'GET'},res);
 assert.equal(res.code,503);
 assert.equal(res.headers['Cache-Control'],'no-store');
 console.log('Public forecast request, caching and provider failure passed');
+
+// Exercise both the pre-integration bookmark and the canonical synced URL
+// through the real link sanitizer, renderer and Apps button.
+vm.runInContext(readFileSync('src/solar.js','utf8').replace('/*solar-frame*/',"''"),ctx);
+ctx.window.tmPin={locked:false};ctx.cloudUser={id:'solar-check'};
+const plannerURL='https://tm.gestionimo.com/#solar';
+const fixtureID='link-00000000-0000-4000-8000-000000000042';
+for(const url of ['https://thies-solar-tm.example.chatgpt.site/',plannerURL]){
+ const link={label:'Solar example',group:'Quick',url};
+ ctx.fixtureConfig={[fixtureID]:link};
+ vm.runInContext('homeState={id:cloudUser.id,config:fixtureConfig}',ctx);
+ assert.equal(ctx.homeLinkURL(url),plannerURL);
+ assert.equal(ctx.homeLinks()[0].url,plannerURL);
+ assert.equal(ctx.solarLinked(),true);
+ const entry=ctx.homeEntries().find(l=>l.id===fixtureID);
+ assert.equal(entry.url,'#solar');
+ for(const html of [ctx.homeShortcut(entry),ctx.workspaceQuickLinks()]){
+  assert.match(html,/href="#solar"/);
+  assert.doesNotMatch(html,/target=|chatgpt\.site|Open ↗/);
+ }
+ assert.match(ctx.workspaceQuickLinks(),/Open planner/);
+ assert.equal(link.url,url);
+}
+console.log('Solar Quick access and Home resolve both bookmark formats in the same unlocked tab.');
