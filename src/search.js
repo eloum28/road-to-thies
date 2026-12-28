@@ -97,18 +97,31 @@
  }
  function spokenQuery(text){
   const raw=text.trim().replace(/[.?!。]+$/u,'').trim();
-  return (raw.replace(/^(?:please\s+)?(?:find(?: me)?|search(?: for)?|show me|look up|cherche(?:r)?|recherche(?:r)?|trouve(?:r)?|montre-moi)\s+(?:(?:my|the|mon|ma|mes|le|la|les)\s+)?/i,'').trim()||raw).slice(0,120);
+  return (raw.replace(/^(?:please\s+)?(?:find(?: me)?|search(?: for)?|show me|look up|(?:re)?cherche(?:r|z)?|trouve(?:r|z)?|montre-moi)\s+(?:(?:my|the|mon|ma|mes|le|la|les)\s+)?/i,'').trim()||raw).slice(0,120);
  }
  function setupVoice(dialog,input,paint,stale){
   const mic=dialog.querySelector('#voiceToggle'),language=dialog.querySelector('#voiceLang'),hint=dialog.querySelector('#voiceHint');
   let active=null,timeout;
   const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
-  language.value=dictationLanguage;
+  const auto=bilingualSearch.supported();
+  let manual=dictationLanguage;
+  if(auto)language.prepend(new Option('Auto · EN / FR','auto'));
   try{
    const pref=localStorage.getItem('workspace.searchLanguage');
-   if(voiceLanguages.includes(pref))language.value=pref;
-  }catch{}
-  language.onchange=()=>{try{localStorage.setItem('workspace.searchLanguage',language.value)}catch{}};
+   if(voiceLanguages.includes(pref))manual=pref;
+   autoConsent=autoConsent||localStorage.getItem('workspace.autoConsent')==='yes';
+   language.value=auto&&localStorage.getItem('workspace.voiceMode')!=='manual'?'auto':manual;
+  }catch{language.value=auto?'auto':manual}
+  function saveMode(){
+   const local=language.value==='auto';
+   if(!local)manual=language.value;
+   try{
+    localStorage.setItem('workspace.voiceMode',local?'auto':'manual');
+    localStorage.setItem('workspace.searchLanguage',manual);
+   }catch{}
+   status(local?'English or French · on device':'');
+  }
+  language.onchange=saveMode;
   function status(message){
    mic.innerHTML=icon(active?'stop':'mic',19)+(active?'Stop':'Speak');
    mic.setAttribute('aria-pressed',String(!!active));
@@ -121,7 +134,27 @@
    status(message);
   }
   function toggle(){
-   if(active){cancel();return}
+   if(active){
+    if(language.value==='auto'&&active.stop())return;
+    cancel();return;
+   }
+   if(language.value==='auto'){
+    if(!autoConsent){
+     if(!window.confirm('Enable automatic English and French voice search? Download about 66 MB on this device. Audio stays on the device. Use Wi-Fi if possible. Cancel to keep manual search.')){
+      language.value=manual;saveMode();status('Manual mode. Tap Speak or select Auto later.');return;
+     }
+     autoConsent=true;
+     try{localStorage.setItem('workspace.autoConsent','yes')}catch{}
+    }
+    const session=bilingualSearch.run(status,(message,text)=>{
+     active=null;
+     if(text===undefined)return status(message);
+     const query=spokenQuery(text);
+     if(!query)return status('No words recognized. Try a longer phrase.');
+     input.value=query;paint();status(message+' · Edit or select a result.');
+    },()=>active===session&&dialog.open&&!stale()&&!document.hidden);
+    active=session;return;
+   }
    if(!Speech){status('Voice unavailable here. Type or use your keyboard microphone.');input.focus();return}
    if(dictationSession){status('Finish dictation before starting voice search.');return}
    if(!consent){
@@ -163,10 +196,10 @@
   document.addEventListener('visibilitychange',visibility);
   dialog.addEventListener('close',()=>{document.removeEventListener('visibilitychange',visibility);cancel()},{once:true});
   input.addEventListener('input',()=>cancel());
-  mic.onclick=toggle;status(Speech?'':'Use keyboard voice typing in this browser.');
+  mic.onclick=toggle;status(language.value==='auto'?'English or French · on device':Speech?'':'Use keyboard voice typing in this browser.');
   return toggle;
  }
- let consent=false;
+ let consent=false,autoConsent=false;
  try{consent=localStorage.getItem('workspace.searchConsent')==='yes'}catch{}
  $('#workspaceVoice').innerHTML=icon('mic',22);
  $('#workspaceVoice').onclick=()=>open(true);
