@@ -47,11 +47,20 @@ function workRow(k,single){
  '<button class="outline" data-work-pin="'+k+'" aria-pressed="'+!!prefs.pin+'">'+(prefs.pin?'Unpin':'Pin')+'</button>'+
  (single?'':'<a href="#'+k+'">Details</a>')+'</div></article>';
 }
+// Read account shortcuts from the existing Home store so edits and removals sync once.
+function workspaceQuickLinks(){
+ const links=typeof homeLinks==='function'?homeLinks().filter(l=>l.group==='Quick'):[];
+ if(!links.length)return '';
+ return '<h2>Quick access</h2><section>'+links.map(({label,url})=>
+  '<article class="workRow"><div><h3>'+escapeHTML(label)+'</h3><small>'+escapeHTML(new URL(url).hostname)+'</small></div>'+
+  '<div class="workActions"><a class="primary" '+homeHref(url)+' aria-label="Open '+escapeHTML(label)+' in a new tab">Open ↗</a></div></article>'
+ ).join('')+'</section>';
+}
 function workspaceView(){
  const k=Object.hasOwn(workApps,view)?view:null;
  const title=k?workApps[k][1]:'My apps';
  const intro='<div class="workIntro"><div><h1>'+title+'</h1><p>Pin apps for quick access. Only pins and custom links sync here. Each separate app still manages its own data.</p></div><small id="workStatus" role="status"></small></div>';
- if(!k)return '<div class="workHome">'+intro+['Investments','Retirement','Health','News'].map(group=>'<h2>'+group+'</h2><section>'+appKeys.filter(id=>workApps[id][1]===group).map(id=>workRow(id,false)).join('')+'</section>').join('')+'</div>';
+ if(!k)return '<div class="workHome">'+intro+workspaceQuickLinks()+['Investments','Retirement','Health','News'].map(group=>'<h2>'+group+'</h2><section>'+appKeys.filter(id=>workApps[id][1]===group).map(id=>workRow(id,false)).join('')+'</section>').join('')+'</div>';
  return '<div class="workHome"><a href="#apps">← My apps</a>'+intro+'<section>'+workRow(k,true)+'</section>'+
  '<form id="workForm"><label for="workURL">Personal shortcut</label><p>Use a regular HTTPS address without login codes or access tokens. Leave blank to restore the default.</p><input type="url" id="workURL" maxlength="2047" placeholder="https://…" value="'+escapeHTML(workspaceState?.config[k]?.url||'')+'"><button class="primary">Save shortcut</button></form></div>';
 }
