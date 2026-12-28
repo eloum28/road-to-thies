@@ -2,6 +2,8 @@
 
 [Open TM Home](https://tm.gestionimo.com/) for shortcuts, the daily agenda and workspace search. Direct links to [Notebook](https://tm.gestionimo.com/#roadmap), [Calendar](https://tm.gestionimo.com/#calendar), [My Budget](https://tm.gestionimo.com/#budget) and [My apps](https://tm.gestionimo.com/#apps) still work. Use **Web** for a separate Google search. Workspace queries stay in the app. Voice transcription depends on the chosen mode.
 
+The banner shows the device’s date and separate clocks for Massachusetts and Thiès. Select either weather summary for the five-day forecast, wind, humidity and daylight hours. The droplet shows the highest hourly chance of precipitation that day. The hosted site checks [Open-Meteo](https://open-meteo.com/) every 15 minutes while Home is visible. The Vercel function in `api/weather.js` uses fixed city coordinates without requesting device location or sending workspace data. The standalone desktop copy keeps the clocks available offline.
+
 Sign in with the same account on the new domain. Each domain has its own session and guest storage. The old domain provides a link to the corresponding section so you can sync or back up local edits before moving. The link never carries login parameters.
 
 Use **Customize** to choose shortcuts, add public HTTPS destinations and edit your own links. Select **Add several** to paste a list with one name and address per line. For banks, use the official public site and check the displayed domain before signing in. The eye beside **Up next** toggles calendar titles. No bank balances appear on Home.

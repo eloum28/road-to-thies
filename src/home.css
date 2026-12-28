@@ -236,7 +236,9 @@ body.atHome{display:block;background:#f6f8f7;color:#1a302f}
 @media(max-width:390px){
  .tm-city h2{font-size:13px}
  .tm-city+.tm-city{padding-left:8px}
- .tm-outlook{font-size:11px;column-gap:4px}
+ .tm-outlook{font-size:12px;column-gap:5px}
+ .tm-outlook .tm-wide{display:none}
+ .tm-outlook .tm-precip svg{width:10px}
  .tm-forecast li>span:not(.tm-precip) svg{display:none}
 }
 @media(max-width:640px){

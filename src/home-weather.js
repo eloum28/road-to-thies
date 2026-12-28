@@ -107,7 +107,7 @@ function weatherSummary(reading,i,stale){
  return '<button type="button" data-forecast="'+i+'" aria-haspopup="dialog" title="View forecast for '+city.label+'">'+
   '<span class="tm-conditions">'+weatherIcon(kind)+'<strong>'+homeDegrees(c.temperature_2m,city.unit)+'</strong><span>'+label+'</span>'+icon('next',14)+'</span>'+
   '<span class="tm-outlook">'+(stale?'Last update '+calTime({time:c.time.slice(11)}):today?
-   '<span>High '+deg(today.hi)+'</span><span>Low '+deg(today.lo)+'</span>'+homePrecip(today.precip):'View forecast')+'</span></button>';
+   '<span>H<span class="tm-wide">igh</span> '+deg(today.hi)+'</span><span>L<span class="tm-wide">ow</span> '+deg(today.lo)+'</span>'+homePrecip(today.precip):'View forecast')+'</span></button>';
 }
 const homeWeather={rows:[],next:0,busy:false,failed:false};
 function currentReadings(){
@@ -119,7 +119,7 @@ function paintWeather(){
  currentReadings().forEach((reading,i)=>{
   const host=$('#weather'+i);
   const html=reading?weatherSummary(reading,i,homeWeather.failed||Date.now()-reading.stamp>45*60000):
-   location.protocol==='file:'?'<span>Weather on TM Home online</span>':homeWeather.busy?'<span>Updating weather…</span>':
+   location.protocol==='file:'?'<span>Weather requires the online site</span>':homeWeather.busy?'<span>Updating weather…</span>':
     '<button type="button" data-weather-retry>Weather unavailable · Retry</button>';
   if(host.weatherContent!==html){host.innerHTML=html;host.weatherContent=html}
  });
@@ -135,11 +135,11 @@ async function refreshWeather(force=false){
   const rows=await response.json();
   if(!Array.isArray(rows)||rows.length!==homeCities.length)throw Error();
   w.rows=rows;
-  w.failed=!currentReadings().every(Boolean);
+  w.failed=false;
  }catch{w.failed=true}
  finally{
   w.busy=false;
-  w.next=Date.now()+(w.failed?3:15)*60000;
+  w.next=Date.now()+(!w.failed&&currentReadings().every(Boolean)?15:3)*60000;
   paintWeather();
  }
 }
@@ -161,7 +161,7 @@ function showForecast(i){
   '<ul>'+forecast+'</ul><div class="tm-forecast-foot"><span>Updated '+calTime({time:c.time.slice(11)})+' local time</span>'+weatherCredit()+'</div></div>');
 }
 document.addEventListener('click',e=>{
- const button=e.target.closest('[data-forecast],[data-weather-retry]');
+ const button=e.target.closest('.tm-weather [data-forecast],.tm-weather [data-weather-retry]');
  if(!button)return;
  if(button.hasAttribute('data-weather-retry'))refreshWeather(true);
  else showForecast(Number(button.dataset.forecast));

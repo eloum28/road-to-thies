@@ -304,3 +304,89 @@ ctx.localStorage.length=1;
 ctx.render();
 assert.equal(destination,null);
 console.log('Legacy sessions stay on their origin and fresh visits move to the new domain.');
+
+// Independent clocks across midnight, New Year and both US daylight saving transitions.
+const clocksAt=iso=>Array.from(ctx.homeTimes(new Date(iso)),t=>[t.day,t.clock,t.period,t.zone]);
+assert.deepEqual(clocksAt('2026-01-01T01:07:00Z'),[
+ ['2025-12-31','8:07','PM','EST'],['2026-01-01','1:07','AM','+5h']]);
+assert.deepEqual(clocksAt('2026-03-08T06:59:00Z')[0].slice(1),['1:59','AM','EST']);
+assert.deepEqual(clocksAt('2026-03-08T07:00:00Z')[0].slice(1),['3:00','AM','EDT']);
+assert.equal(clocksAt('2026-03-08T07:00:00Z')[1][3],'+4h');
+assert.deepEqual(clocksAt('2026-11-01T05:59:00Z')[0].slice(1),['1:59','AM','EDT']);
+assert.deepEqual(clocksAt('2026-11-01T06:00:00Z')[0].slice(1),['1:00','AM','EST']);
+assert.equal(clocksAt('2026-11-01T06:00:00Z')[1][3],'+5h');
+assert.equal(clocksAt('2026-06-15T00:01:00Z')[1][1],'12:01');
+assert.match(start,/<h1 id="homeDate">/);
+assert.match(start,/Shrewsbury, MA/);
+assert.match(start,/Thiès, Senegal/);
+assert.match(start,/Weather by Open-Meteo/);
+assert.equal(ctx.homeDegrees(0,'F'),'32°F');
+assert.equal(ctx.homeDegrees(-6.1,'C'),'-6°C');
+assert.equal(ctx.homeDegrees(null,'F'),'—');
+assert.equal(ctx.weatherKind(0,true)[0],'Clear night');
+assert.equal(ctx.weatherKind(63,false)[0],'Rain');
+assert.equal(ctx.weatherKind(75,false)[0],'Heavy snow');
+assert.equal(ctx.weatherKind(96,false)[0],'Thunderstorms');
+assert.equal(ctx.homePrecip(null),'');
+assert.match(ctx.homePrecip(0),/0%/);
+const sampleTime=new LocalDate().getTime();
+const sampleRow={utc_offset_seconds:0,current:{time:new Date(sampleTime).toISOString().slice(0,16),weather_code:2,
+ temperature_2m:10,is_day:1,relative_humidity_2m:65,apparent_temperature:9,wind_speed_10m:12},
+ daily:{time:[today,tomorrow],temperature_2m_max:[15,14],temperature_2m_min:[4,6],precipitation_probability_max:[10,50],weather_code:[3,95],
+  sunrise:[today+'T07:00',tomorrow+'T07:00'],sunset:[today+'T17:00',tomorrow+'T17:01']}};
+const reading=ctx.homeReading(sampleRow,sampleTime,today);
+assert.equal(reading.today.hi,15);
+assert.equal(ctx.homeReading(sampleRow,sampleTime,tomorrow).today.hi,14);
+assert.equal(ctx.homeReading(sampleRow,sampleTime+2*60*60000,today),null);
+assert.equal(ctx.homeReading({...sampleRow,current:{...sampleRow.current,temperature_2m:null}},sampleTime,today),null);
+assert.match(ctx.weatherSummary(reading,0,false).replace(/<[^>]*>/g,''),/50°F.*High 59°.*Low 39°.*10%/);
+assert.match(ctx.weatherSummary(reading,1,false).replace(/<[^>]*>/g,''),/10°C.*High 15°.*Low 4°.*10%/);
+assert.match(ctx.weatherSummary(reading,0,true),/Last update/);
+for(const key of ['homeClock','weather0','weather1'])nodes['#'+key]={dataset:{}};
+let calls=0;
+ctx.AbortSignal=AbortSignal;
+ctx.fetch=async url=>{assert.equal(url,'/api/weather');calls++;return {ok:true,json:async()=>[sampleRow,sampleRow]}};
+location.protocol='file:';
+await ctx.refreshWeather();
+assert.equal(calls,0);
+location.protocol='https:';
+ctx.document.hidden=true;
+await ctx.refreshWeather();
+assert.equal(calls,0);
+ctx.document.hidden=false;
+await Promise.all([ctx.refreshWeather(),ctx.refreshWeather()]);
+await ctx.refreshWeather();
+assert.equal(calls,1);
+assert.match(nodes['#weather0'].innerHTML,/50°F/);
+assert.match(nodes['#weather1'].innerHTML,/10°C/);
+ctx.fetch=async()=>{throw Error('offline')};
+await ctx.refreshWeather(true);
+assert.match(nodes['#weather0'].innerHTML,/Last update/);
+console.log('City clocks, US daylight saving, overnight forecasts, stale weather and request deduplication passed');
+
+// The public endpoint should send only a fixed forecast query regardless of the visiting account.
+const server={module:{},URL,URLSearchParams,AbortSignal};
+vm.runInNewContext(readFileSync('api/weather.js','utf8'),server);
+const res={headers:{},setHeader(k,v){this.headers[k]=v},status(code){this.code=code;return this},json(value){this.body=value},end(){}};
+let requestCount=0;
+server.fetch=async (url,options)=>{
+ requestCount++;
+ assert.equal(url.hostname,'api.open-meteo.com');
+ assert.equal(url.searchParams.get('timezone'),'America/New_York,Africa/Dakar');
+ assert.equal(url.searchParams.get('forecast_days'),'5');
+ assert.equal(url.searchParams.has('private'),false);
+ assert.deepEqual(Object.keys(options),['signal']);
+ return {ok:true,json:async()=>[sampleRow,sampleRow]};
+};
+await server.module.exports({method:'GET',query:{private:'hidden'}},res);
+assert.equal(res.code,200);
+assert.match(res.headers['Cache-Control'],/s-maxage=600/);
+assert.equal(res.body.length,2);
+await server.module.exports({method:'POST'},res);
+assert.equal(res.code,405);
+assert.equal(requestCount,1);
+server.fetch=async()=>({ok:false});
+await server.module.exports({method:'GET'},res);
+assert.equal(res.code,503);
+assert.equal(res.headers['Cache-Control'],'no-store');
+console.log('Public forecast request, caching and provider failure passed');
