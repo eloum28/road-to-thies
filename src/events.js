@@ -37,6 +37,7 @@ function render(){
  endDictation(true);
  calendarBeforeRender();
  view=(Object.hasOwn(tabs,location.hash.slice(1))||Object.hasOwn(workApps,location.hash.slice(1)))?location.hash.slice(1):'home';
+ if(view!=='solar'&&typeof solarClose==='function')solarClose();
  document.body.classList.toggle('atHome',view==='home');
  document.title=view==='home'?'TM Home':(tabs[view]||workApps[view][0])+' · TM Home';
  updateHomeDomain();
@@ -44,6 +45,10 @@ function render(){
  workspaceAccount();workspaceHeader();workspaceNav();
  if(view==='home'){paintHome();updateStorageLabel();return}
  if(view==='apps'||Object.hasOwn(workApps,view)){$('#page').innerHTML=workspaceView();workspaceStatus();updateStorageLabel();return}
+ if(view==='solar'){
+  if(!window.tmPin){$('#page').innerHTML='<p>Open Solar planner in your signed-in TM Home workspace.</p>';return}
+  solarResume();updateStorageLabel();return;
+ }
  if(view==='budget'&&$('#budgetFrame')){budgetAccount();updateStorageLabel();return}
  $('#page').innerHTML=({budget:budgetView,roadmap:notebookView,calendar:calendarView,overview,projects:projectsView,debt:debtsView})[view]();
  if(view==='budget')mountBudget();

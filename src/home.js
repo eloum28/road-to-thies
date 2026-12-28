@@ -75,7 +75,11 @@ function homeEntries(includeHidden=false){
   if(!pref?.pin||out.some(l=>l.id===id&&l.group==='Quick'))continue;
   out.push({id:'pin-'+id,group:'Quick',label:app[0],url:workspaceURL(pref.url,id)||app[4]||'#'+id,glyph:'overview',hidden:homeLinkHidden('pin-'+id)});
  }
- return out.filter(l=>includeHidden||!l.hidden).concat(homeLinks().map(l=>({...l,custom:true,glyph:'link'})));
+ // Resolve the launch target only when displaying links. Customize still edits the original URL.
+ return out.filter(l=>includeHidden||!l.hidden).concat(homeLinks().map(l=>{
+  const url=typeof solarURL==='function'?solarURL(l.url):l.url;
+  return {...l,url,custom:true,glyph:url==='#solar'?'solar':'link'};
+ }));
 }
 function homeHref(url){
  const external=!url.startsWith('#');
@@ -194,7 +198,7 @@ function workspaceHeader(){
  }
  header.dataset.view=view;
  const routes=['home','roadmap','calendar','budget','apps'];
- const current=Object.hasOwn(workApps,view)?'apps':view;
+ const current=view==='solar'||Object.hasOwn(workApps,view)?'apps':view;
  const routeLinks=routes.map(id=>{
   const active=id===current?' aria-current="'+(id===view?'page':'location')+'"':'';
   return '<a href="#'+id+'"'+active+'>'+icon(id==='apps'?'overview':id,18)+tabs[id]+'</a>';

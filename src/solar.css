@@ -1,0 +1,12 @@
+#page:has(.solarPane){width:100%;margin:0;display:block}
+.solarPane{display:flex;flex-direction:column;height:calc(100dvh - var(--tm-height));background:#f6f8f8}
+.solarPane iframe{width:100%;min-height:0;flex:1;border:0}
+.solarInfo{margin:clamp(20px,6vw,76px) auto;width:min(90%,480px);color:#315b55;line-height:1.6}
+.solarInfo p{margin:10px 0 18px}
+.solarInfo a{margin-left:18px}
+body:has(.solarPane) footer{display:none}
+@media(max-width:820px){
+ body:has(.solarPane){display:flex;height:100dvh;flex-direction:column}
+ body:has(.solarPane) #page{flex:1;min-height:0}
+ .solarPane{height:100%}
+}

@@ -89,6 +89,12 @@ On the existing private planner, open Plan files → Save JSON backup. In the ne
 
 The app is a monthly estimate. Exact withdrawal eligibility, taxes, and the availability of benefits are not guaranteed.
 
+## Solar planner in TM Home
+
+Open **Notebook → Solar planner** above the topic list, or use the linked solar shortcut under **My apps → Quick access**. Both open [the planner](https://tm.gestionimo.com/#solar) in the current unlocked tab. The standalone site keeps its own sign-in. Both views use the same revision-checked account record. Use Export backup and Restore backup to bring across edits saved only on the standalone origin.
+
+The private release lives in the account's `solar-bundle-v1` row. Apply `supabase/solar.sql` after the workspace and PIN policies. To prepare a new release, run `node pack-solar.mjs /private/planner/dist /private/solar-ui.gz` with an output outside the repository. Review the source, provision its base64 gzip in the linked owner's protected row through the admin connection, and pin the corresponding SHA-256 in `src/solar.js`. Keep the private release and documents out of Git. The planner runs in a sandbox. Only the parent handles account access and device encryption. Locking or leaving the page closes the private channel.
+
 ## My Budget in Chrome
 
 Open `#budget` or select **My Budget** in the sidebar. Use the same Road to Thiès login on each device. Signed-out budgets remain separate. If the account has no budget, **Copy browser budget** lets you explicitly bring in a guest copy.
