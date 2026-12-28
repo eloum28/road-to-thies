@@ -139,6 +139,45 @@ if(typeof ResizeObserver!=='undefined'){
  }).observe($('#tmHeader'));
 }
 const headerDefaults=homeDefaults.filter(([id])=>['atlas','inbox','drive'].includes(id));
+function bankRows(){
+ const banks=homeLinks().filter(l=>l.group==='Banking');
+ return banks.map(l=>homeRow({...l,custom:true})).join('')||
+  '<p>Save your bank’s public website to open it here.</p>';
+}
+function setBankMenu(open,restoreFocus=false){
+ const panel=$('#tmBankMenu'),button=$('#tmBankToggle');
+ if(!panel||panel.hidden===!open)return;
+ const list=$('#tmBankList');
+ if(open)list.innerHTML=bankRows();
+ panel.hidden=!open;
+ button.setAttribute('aria-expanded',String(open));
+ if(restoreFocus)button.focus({preventScroll:true});
+ if(!open)list.replaceChildren();
+ else list.scrollTop=0;
+}
+function bankMenuKey(e){
+ if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
+ const panel=$('#tmBankMenu');
+ if(!panel)return;
+ if(e.key==='Escape'&&!panel.hidden){
+  e.preventDefault();e.stopPropagation();setBankMenu(false,true);return;
+ }
+ if(!e.target.closest('#tmBankToggle,#tmBankMenu')||
+    !['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
+ e.preventDefault();
+ setBankMenu(true);
+ const items=[...panel.querySelectorAll('a,button')],i=items.indexOf(e.target);
+ const next=e.key==='Home'?0:e.key==='End'?items.length-1:
+  e.key==='ArrowDown'?(i+1)%items.length:i<=0?items.length-1:i-1;
+ items[next].focus();
+}
+document.addEventListener('keydown',bankMenuKey,true);
+function dismissBanks(e){
+ if(!e.target.closest('#tmBankToggle,#tmBankMenu'))setBankMenu(false);
+}
+document.addEventListener('pointerdown',dismissBanks);
+document.addEventListener('focusin',dismissBanks);
+window.addEventListener('blur',()=>setBankMenu(false));
 function workspaceHeader(){
  const header=$('#tmHeader');
  const shortcuts=headerDefaults.map(homeDefaultEntry);
@@ -148,6 +187,9 @@ function workspaceHeader(){
    const link=header.querySelector('[data-launch="'+id+'"]');
    if(link.getAttribute('href')!==url)link.setAttribute('href',url);
   }
+  // Never leave the previous account's bank links available after a sync.
+  const panel=$('#tmBankMenu');
+  if(panel&&!panel.hidden)$('#tmBankList').innerHTML=bankRows();
   return;
  }
  header.dataset.view=view;
@@ -160,8 +202,12 @@ function workspaceHeader(){
  const launchLinks=shortcuts.map(({id,url,glyph,label})=>
   '<a data-launch="'+id+'" '+homeHref(url)+' title="Open '+escapeHTML(label)+' in a new tab">'+homeMark(glyph)+escapeHTML(label)+'</a>'
  ).join('');
+ const banking='<button type="button" id="tmBankToggle" aria-expanded="false" aria-controls="tmBankMenu">'+
+  icon('bank',18)+'<span>Banking'+icon('down',14)+'</span></button>'+
+  '<div id="tmBankMenu" role="group" aria-labelledby="tmBankToggle" hidden><div id="tmBankList"></div>'+
+  '<button type="button" data-home-add="Banking">'+icon('plus',16)+'Add a bank</button></div>';
  header.innerHTML='<div class="tm-head"><a href="#home" aria-label="TM Home" class="tm-logo">TM</a><div class="tm-nav" role="navigation" aria-label="Main">'+
- '<div class="tm-routes">'+routeLinks+'</div><div class="tm-launch">'+launchLinks+'</div></div>'+
+ '<div class="tm-routes">'+routeLinks+'</div><div class="tm-launch">'+launchLinks+banking+'</div></div>'+
  '<div class="tm-actions"><button id="homeCloud" data-home-cloud hidden></button><button class="tm-custom" data-home-manage>'+icon('slider',17)+'Customize</button></div></div>';
  updateHomeCloud();
 }
@@ -315,6 +361,8 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('click',e=>{
  const el=e.target.closest('button,a');if(!el)return;
+ if(el.id==='tmBankToggle'){setBankMenu($('#tmBankMenu').hidden);return}
+ if(el.closest('#tmBankMenu'))setBankMenu(false,true);
  const d=el.dataset,dlg=$('#homeDialog');
  if(el.closest('#homeDialog')&&!homeDialogCurrent())return;
  if('homeClose' in d)dlg.close();

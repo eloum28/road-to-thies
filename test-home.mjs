@@ -51,6 +51,9 @@ function checkMenu(current,kind='page'){
  assert.match(bar,/role="navigation" aria-label="Main"/);
  assert.match(bar,/data-home-cloud/);
  assert.match(bar,/data-home-manage/);
+ assert.match(bar,/id="tmBankToggle" aria-expanded="false" aria-controls="tmBankMenu"/);
+ assert.match(bar,/id="tmBankMenu" role="group" aria-labelledby="tmBankToggle" hidden/);
+ assert.match(bar,/data-home-add="Banking".*Add a bank/);
  assert.doesNotMatch(nodes['#page'].innerHTML||'',/class="tm-nav"/);
  assert.deepEqual(Array.from(bar.matchAll(/<a href="#([^"]+)"( aria-current="[^"]+")?>/g),m=>m[1]),['home','roadmap','calendar','budget','apps']);
  const launches=Array.from(bar.matchAll(/<a data-launch="([^"]+)" href="([^"]+)" target="_blank" rel="noopener noreferrer"[^>]*>.*?<\/svg>([^<]+)<\/a>/g),m=>m.slice(1));
@@ -145,11 +148,14 @@ const bank=ctx.homeEntries().find(l=>l.id===bankId);
 assert.equal(bank.custom,true);
 assert.match(ctx.homeRow(bank),/My &lt;bank&gt; &amp; &quot;savings&quot;/);
 assert.match(ctx.homeRow(bank),/href="https:\/\/example\.org\/\?a=1&amp;b=2"/);
+assert.ok(ctx.bankRows().includes(ctx.homeRow(bank)));
+assert.match(ctx.bankRows(),/target="_blank" rel="noopener noreferrer"/);
 ctx.saveHomeLink({group:'Quick',label:'<test-link>',url:'https://example.org/'});
 assert.match(ctx.homeBody(),/&lt;test-link&gt;/);
 assert.doesNotMatch(ctx.homeBody(),/<test-link>|<bank>/);
 ctx.removeHomeLink(bankId);
 assert.ok(!ctx.homeEntries(true).some(l=>l.id===bankId));
+assert.match(ctx.bankRows(),/Save your bank/);
 
 // Sort by the displayed day, include follow-ups from past events, and skip done/duplicate dates.
 assert.deepEqual(Array.from(ctx.homeUpcoming(today),({day,e})=>[day,e.id]),[
@@ -213,6 +219,37 @@ header.querySelector=selector=>({
 });
 const launch=id=>destinations.get('[data-launch="'+id+'"]');
 const budgetContent=nodes['#page'].innerHTML;
+// The shared menu should use every saved bank, even beyond the four Home previews.
+const testBanks=['Zulu','Alpha','Juliet','Lima','Echo','Bravo'].map(label=>
+ ctx.saveHomeLink({group:'Banking',label,url:'https://'+label.toLowerCase()+'.example.org/'}));
+let focused=null;
+const focusable=id=>({focus(){focused=id},closest:()=>true});
+const menuItems=[focusable('first'),focusable('next'),focusable('add')];
+const toggle=nodes['#tmBankToggle']={...focusable('toggle'),setAttribute(k,v){this[k]=v}};
+const panel=nodes['#tmBankMenu']={hidden:true,querySelectorAll:()=>menuItems};
+const list=nodes['#tmBankList']={replaceChildren(){this.innerHTML=''}};
+function pressBankKey(key,target){
+ let stopped=false;
+ ctx.bankMenuKey({key,target,preventDefault:noop,stopPropagation(){stopped=true}});
+ return stopped;
+}
+pressBankKey('ArrowDown',toggle);
+assert.equal(focused,'first');
+assert.equal(toggle['aria-expanded'],'true');
+assert.equal(panel.hidden,false);
+assert.deepEqual(Array.from(list.innerHTML.matchAll(/<span>([^<]+)<\/span>/g),m=>m[1]),['Alpha','Bravo','Echo','Juliet','Lima','Zulu']);
+pressBankKey('ArrowUp',menuItems[0]);
+assert.equal(focused,'add');
+assert.ok(pressBankKey('Escape',menuItems[2]));
+assert.equal(focused,'toggle');
+assert.equal(toggle['aria-expanded'],'false');
+assert.equal(list.innerHTML,'');
+ctx.setBankMenu(true);
+ctx.removeHomeLink(testBanks[0]);
+assert.doesNotMatch(list.innerHTML,/Zulu/);
+ctx.dismissBanks({target:{closest:()=>null}});
+assert.ok(panel.hidden);
+ctx.setBankMenu(true);
 ctx.setHomeLinkHidden('inbox',true);
 ctx.changeHomeRecord('gmail',{address:mailbox});
 ctx.changeHomeRecord('drive',{address:driveAddress});
@@ -223,6 +260,10 @@ ctx.changeShortcut('atlas',{url:'https://morningatlas.vercel.app/'});
 assert.equal(launch('atlas'),'https://tmnews.gestionimo.com/');
 ctx.cloudUser={id:'new-session'};
 ctx.workspaceAccount();
+assert.doesNotMatch(list.innerHTML,/example\.org|Alpha/);
+ctx.setBankMenu(false);
+for(const selector of ['#tmBankToggle','#tmBankMenu','#tmBankList'])delete nodes[selector];
+console.log('Bank menu, keyboard navigation, synced shortcuts and account isolation passed');
 checkChooser({url:launch('inbox')},'mail.google.com');
 checkChooser({url:launch('drive')},'drive.google.com');
 assert.equal(nodes['#page'].innerHTML,budgetContent);
