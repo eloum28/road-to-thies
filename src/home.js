@@ -24,8 +24,8 @@ const atlasOrigin='https://tmnews.gestionimo.com/';
 const homeDefaults=[
  ['atlas','Quick','Morning Atlas',atlasOrigin,'sun'],
  ['banks','Quick','Banking','#home','bank'],
- ['inbox','Quick','Gmail','https://mail.google.com/mail/u/0/#inbox','gmail'],
- ['unread','Quick','Unread mail','https://mail.google.com/mail/u/0/#search/is%3Aunread','mail'],
+ ['inbox','Quick','Gmail','https://mail.google.com/mail/u/#inbox','gmail'],
+ ['unread','Quick','Unread mail','https://mail.google.com/mail/u/#search/is%3Aunread','mail'],
  ['chatgpt','Quick','ChatGPT','https://chatgpt.com/','chat'],
  ['drive','Quick','Google Drive','https://drive.google.com/','drive'],
  ['thies','Quick','Road to Thiès','#overview','flag'],
@@ -54,6 +54,14 @@ const homeDefaults=[
 ];
 function homeEntries(includeHidden=false){
  const out=homeDefaults.map(([id,group,label,url,glyph])=>{
+  if(id==='inbox'||id==='unread'){
+   // The Google session index depends on sign-in order. Both links and search
+   // must use the same private preference, including after an account switch.
+   const address=gmailAddress(homeState?.config.gmail?.address);
+   const target=new URL(url);
+   if(address)target.searchParams.set('authuser',address);
+   url=address?target.href:'https://accounts.google.com/AccountChooser?continue='+encodeURIComponent(url);
+  }
   const override=Object.hasOwn(workApps,id)&&workspaceURL(workspaceState?.config[id]?.url,id);
   return {id,group,label,url:override||url,glyph,hidden:homeLinkHidden(id)};
  });
@@ -191,6 +199,8 @@ function homeList(group){
 function homeManage(){
  const entries=homeEntries(true);
  let html='<div class="tm-controls"><a href="#apps" data-home-close>Pin apps</a><button class="tm-action" data-home-add="Quick">'+icon('plus',16)+'Add shortcut</button></div>';
+ html+='<div class="tm-edit-row"><div><strong>Gmail account</strong><small>'+escapeHTML(homeState?.config.gmail?.address||'Choose when opening Gmail')+'</small></div>'+
+  '<button data-home-gmail>'+icon('edit',17)+'Edit Gmail account</button></div>';
  for(const [g,[name]] of Object.entries(homeGroups)){
   const links=entries.filter(l=>l.group===g);
   html+='<div class="tm-heading"><h3>'+name+'</h3><button data-home-add="'+g+'" aria-label="Add link to '+name+'">'+icon('plus')+'</button></div>';
@@ -202,6 +212,15 @@ function homeManage(){
   }
  }
  homeDialog('Customize home',html+'<div class="tm-controls"><button data-home-close class="tm-action">Done</button></div>');
+}
+function editHomeGmail(){
+ const address=homeState?.config.gmail?.address||'';
+ homeDialog('Gmail account','<form id="gmailEditor" autocomplete="off">'+
+  '<label>Gmail address<input name="address" type="email" maxlength="254" value="'+escapeHTML(address)+'" placeholder="name@example.com" spellcheck="false"></label>'+
+  '<p>Gmail and Unread mail will both open this account. Leave blank to choose each time.</p>'+
+  '<p>'+(cloudUser?'This preference syncs with your private workspace.':'Signed out. This preference stays on this device.')+'</p>'+
+  '<p role="alert" id="tmError"></p><div class="tm-controls"><button type="button" data-home-close>Cancel</button>'+
+  '<button type="submit" class="tm-action">Save account</button></div></form>','input');
 }
 function homeEditor(group,id='',bulk=false){
  const l=id?homeLinks().find(r=>r.id===id):null;
@@ -238,6 +257,15 @@ function homeDialogCurrent(){
  return true;
 }
 document.addEventListener('submit',e=>{
+ if(e.target.id==='gmailEditor'){
+  e.preventDefault();if(!homeDialogCurrent())return;
+  const raw=e.target.elements.address.value.trim(),address=gmailAddress(raw);
+  if(raw&&!address){$('#tmError').textContent='Enter a valid email address.';return}
+  changeHomeRecord('gmail',{address});
+  $('#homeDialog').close();
+  toast(address?'Gmail and Unread mail updated':'Choose an account when opening Gmail');
+  return;
+ }
  if(e.target.id!=='homeEditor')return;
  e.preventDefault();if(!homeDialogCurrent())return;
  try{saveHomeForm(e.target)}catch(err){$('#tmError').textContent=err.message}
@@ -252,6 +280,7 @@ document.addEventListener('click',e=>{
  if(el.closest('#homeDialog')&&!homeDialogCurrent())return;
  if('homeClose' in d)dlg.close();
  if('homeManage' in d)homeManage();
+ if('homeGmail' in d)editHomeGmail();
  if(d.homeAll)homeList(d.homeAll);
  if(d.homeAdd)homeEditor(d.homeAdd);
  if(d.homeEdit)homeEditor('',d.homeEdit);

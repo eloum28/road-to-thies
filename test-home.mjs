@@ -50,6 +50,21 @@ assert.doesNotMatch(start,/morningatlas\.vercel\.app|hybrid\.gestionimo\.com|Pri
 assert.match(ctx.homePanel('Banking',[]),/data-home-add="Banking"/);
 const entries=ctx.homeEntries();
 assert.equal(new Set(entries.map(e=>e.id)).size,entries.length);
+const mailEntries=()=>ctx.homeEntries().filter(l=>l.id==='inbox'||l.id==='unread');
+assert.ok(mailEntries().every(l=>new URL(l.url).hostname==='accounts.google.com'));
+const mailbox='example+work@example.com';
+ctx.changeHomeRecord('gmail',{address:mailbox});
+assert.equal(mailEntries().length,2);
+for(const entry of mailEntries()){
+ const target=new URL(entry.url);
+ assert.equal(target.origin+target.pathname,'https://mail.google.com/mail/u/');
+ assert.equal(target.searchParams.get('authuser'),mailbox);
+ assert.equal(target.hash,entry.id==='inbox'?'#inbox':'#search/is%3Aunread');
+ assert.ok(ctx.homeShortcut(entry).includes('authuser=example%2Bwork%40example.com#'));
+}
+assert.equal(ctx.homeEntries().find(l=>l.id==='drive').url,'https://drive.google.com/');
+ctx.changeHomeRecord('gmail',{address:''});
+assert.ok(!ctx.homeBody().includes('authuser='));
 for(const e of entries){
  if(e.url.startsWith('#'))assert.doesNotMatch(ctx.homeHref(e.url),/target=/);
  else{
