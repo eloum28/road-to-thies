@@ -2,9 +2,18 @@
 let homeCities=homePlaces.slice(0,2);
 let homeWeather={rows:[],next:0,busy:false,failed:false};
 function homeZoneFormat(city){
- return new Intl.DateTimeFormat('en-US',{
-  timeZone:city.zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZoneName:'short'
+ const make=timeZone=>new Intl.DateTimeFormat('en-US',{
+  timeZone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZoneName:'short'
  });
+ const format=make(city.zone);
+ // Browsers with tzdata older than 2026c miss Morocco's September 20 change.
+ // Only correct those browsers. Newer databases retain control of future changes.
+ if(['Africa/Casablanca','Africa/El_Aaiun'].includes(city.zone)&&
+    format.formatToParts(Date.UTC(2026,11,1)).some(p=>p.type==='hour'&&p.value==='01')){
+  const gmt=make('UTC');
+  return now=>(now>=Date.UTC(2026,8,20,1)?gmt:format).formatToParts(now);
+ }
+ return now=>format.formatToParts(now);
 }
 let homeZoneFormats=homeCities.map(homeZoneFormat);
 function applyHomeCities(){
@@ -41,7 +50,7 @@ function directHomeForecast(){
 }
 function homeTimes(now){
  const times=homeZoneFormats.map(fmt=>{
-  const p=Object.fromEntries(fmt.formatToParts(now).map(({type,value})=>[type,value]));
+  const p=Object.fromEntries(fmt(now).map(({type,value})=>[type,value]));
   const wall=Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute);
   return {day:[p.year,p.month,p.day].join('-'),wall,clock:(p.hour%12||12)+':'+p.minute,period:+p.hour>=12?'PM':'AM',zone:p.timeZoneName};
  });

@@ -433,6 +433,17 @@ assert.deepEqual(Object.fromEntries(selectedURL.searchParams),{
 assert.match(ctx.homeTodayView(),/New York, NY.*Casablanca, Morocco/);
 assert.deepEqual(clocksAt('2026-01-05T16:48:00Z'),[
  ['2026-01-05','11:48','AM','EST'],['2026-01-05','5:48','PM','+6h']]);
+assert.deepEqual(clocksAt('2026-12-28T16:48:00Z')[1],['2026-12-28','4:48','PM','+5h']);
+// Simulate an older browser still applying UTC+1 to Casablanca in December.
+ctx.Intl={DateTimeFormat:function(locale,options){
+ return new Intl.DateTimeFormat(locale,{...options,timeZone:options.timeZone==='Africa/Casablanca'?'Etc/GMT-1':options.timeZone});
+}};
+const legacyClock=ctx.homeZoneFormat(casablanca);
+const legacyHour=iso=>legacyClock(new Date(iso)).find(part=>part.type==='hour').value;
+assert.equal(legacyHour('2026-09-20T00:59:00Z'),'01');
+assert.equal(legacyHour('2026-09-20T01:00:00Z'),'01');
+assert.equal(legacyHour('2026-12-28T16:48:00Z'),'16');
+ctx.Intl=Intl;
 const changedRows=cityRows.map((row,i)=>({...row,current:{...row.current,temperature_2m:i?20:4}}));
 let retried=false;
 ctx.fetch=async(url,opts)=>{
