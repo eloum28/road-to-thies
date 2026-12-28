@@ -9,12 +9,29 @@ const noop=()=>{};
 const random=n=>randomBytes(n).toString('hex');
 const key=random(32),session={user:{id:'test'}},logs=[];
 let current,lease,code,offline=false,now=0,poll,mask=false,read=false,idleMinutes=15,lastRenewAge;
+function control(dataset={}){
+ return {dataset,textContent:'',hidden:false,disabled:false,
+  setAttribute(k,v){this[k]=v},
+  closest(selector){return Object.keys(this.dataset).some(k=>selector==='[data-'+k+']')?this:null},
+  focus(){
+   if(document.activeElement===this)return;
+   document.activeElement=this;
+   dialog.listeners.focusin?.({target:this});
+  }
+ };
+}
 const fields={},dialog={
  ...events(),open:false,showModal(){this.open=true},close(){this.open=false},
  setAttribute(k,v){this[k]=v},
  replaceChildren(){this.innerHTML=''},
- querySelector(selector){return selector==='.pinCode'?fields.code:{focus:noop}},
- querySelectorAll(selector){return selector==='[data-minutes]'?this.presets:[]},
+ querySelector(selector){
+  if(selector==='.pinCode')return fields.code;
+  if(selector==='input,button')return fields['#tmEmail']||fields['#pinMinutes']||this.secrets[0]||fields['#pinSubmit'];
+  return fields[selector]||null;
+ },
+ querySelectorAll(selector){
+  return selector==='[data-minutes]'?this.presets:selector==='[data-secret]'?this.secrets:[];
+ },
  set innerHTML(html){
   this.markup=html;
   this.presets=Array.from(html.matchAll(/data-minutes="(\d+)" aria-pressed="(true|false)"/g),([,minutes,pressed])=>({
@@ -22,7 +39,20 @@ const fields={},dialog={
    closest(selector){return selector==='[data-minutes]'?this:null}
   }));
   for(const k of Object.keys(fields))delete fields[k];
-  for(const [,id] of html.matchAll(/id="([^"]+)"/g))fields['#'+id]={focus:noop,value:''};
+  this.secrets=[];
+  for(const [,tag,attrs,id] of html.matchAll(/<(\w+)\b([^>]*?\bid="([^"]+)"[^>]*)>/g)){
+   const el=fields['#'+id]=control();
+   el.id=id;el.tagName=tag.toUpperCase();
+   if(tag==='input')el.value='';
+   if(tag==='form'){
+    el.elements=[];
+    el.requestSubmit=()=>this.listeners.submit({target:el,preventDefault:noop});
+   }
+   if(attrs.includes('data-secret')){
+    el.dataset.secret=id;
+    this.secrets.push(el);
+   }
+  }
   if(html.includes('class="pinCode"'))fields.code={};
  }
 };
@@ -51,7 +81,7 @@ function rpc(name,{p_owner,p_action,p_new,p_current,p_lease}){
  }else{
   lease=random(32);
   data={enabled:true,lease,unlocked:true,cache:key};
-  if(p_new){current=p_new;code=data.recovery=random(16)}
+  if(p_new){current=p_new;code=data.recovery='abcdef'+random(13)}
  }
  if(data.enabled)data.idle_minutes=idleMinutes;
  return {abortSignal:async()=>({data})};
@@ -69,24 +99,33 @@ const ui=vm.createContext({
 vm.runInContext(source,ui);
 const controller=win.tmPin;
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-const action=pin=>dialog.listeners.click({target:{closest:()=>({dataset:{pin}})}});
-const submit=(old,next,confirmation=next)=>{
- if(old)fields['#pinCurrent'].value=old;
- if(next){fields['#pinNew'].value=next;fields['#pinConfirm'].value=confirmation}
- return dialog.listeners.submit({preventDefault:noop,target:{elements:[]}});
+const click=target=>dialog.listeners.click({target,preventDefault:noop});
+const action=pin=>click(control({pin}));
+const press=key=>{
+ assert.ok(fields['#pinPad'].innerHTML.includes('data-key="'+key+'"'),'Missing key '+key);
+ return click(control({key}));
 };
-// This VM submits forms directly, so also check the browser's actual constraints.
+const keydown=(key,target=document.activeElement)=>dialog.listeners.keydown({key,target,stopPropagation:noop,preventDefault:noop});
+const paste=text=>dialog.listeners.paste({target:fields['#pinCurrent'],clipboardData:{getData:()=>text},preventDefault:noop});
+async function typeSecret(id,value){
+ const field=fields['#'+id];
+ field.focus();
+ await click(field);
+ await press('clear');
+ for(const digit of value.toUpperCase())await press(digit);
+}
+const submit=async(old,next,confirmation=next)=>{
+ if(old)await typeSecret('pinCurrent',old);
+ if(next){await typeSecret('pinNew',next);await typeSecret('pinConfirm',confirmation)}
+ return (fields['#pinForm']||fields['#tmLoginForm']).requestSubmit();
+};
+// Only the actual account sign-in should present password fields to a browser.
 function checkPinFields(count){
- const inputs=dialog.markup.match(/<input\b[^>]*inputmode="numeric"[^>]*>/g)||[];
- assert.equal(inputs.length,count);
- for(const input of inputs){
-  assert.match(input,/minlength="4"/);
-  assert.match(input,/maxlength="12"/);
-  const pattern=new RegExp('^(?:'+input.match(/pattern="([^"]+)"/)[1]+')$');
-  for(let length=3;length<=13;length++)
-   assert.equal(pattern.test('0'.repeat(length)),length>=4&&length<=12);
-  assert.ok(!pattern.test('12a4')&&!pattern.test('123 4'));
- }
+ assert.equal(dialog.secrets.length,count);
+ assert.doesNotMatch(dialog.markup,/type="password"|autocomplete="(?:current|new)-password"/);
+ assert.doesNotMatch(fields['#pinPad'].innerHTML,/<input\b/);
+ for(const el of dialog.secrets)assert.equal(el.tagName,'BUTTON');
+ for(const input of dialog.markup.match(/<input\b[^>]*>/g)||[])assert.match(input,/id="pinMinutes"/);
 }
 const password=random(14);
 let accepted=false;
@@ -110,6 +149,9 @@ assert.ok(mask);
 await controller.auth(null);
 assert.ok(mask&&controller.locked&&dialog.open&&!controller.enabled);
 assert.match(dialog.markup,/Sign in to TM Home/);
+assert.match(dialog.markup,/type="email"[^>]*autocomplete="username"/);
+assert.match(dialog.markup,/type="password"[^>]*autocomplete="current-password"/);
+assert.equal(dialog.secrets.length,0);
 assert.doesNotMatch(dialog.markup,/guest|Create account|Cancel/i);
 let escaped=true;
 dialog.listeners.cancel({preventDefault(){escaped=false}});
@@ -131,8 +173,14 @@ assert.deepEqual(logs,['status','cache','activate']);
 controller.settings();assert.match(dialog.markup,/Set up your PIN/);
 assert.equal(dialog.closedby,'closerequest');
 checkPinFields(2);
+await typeSecret('pinNew',first);
+assert.equal(fields['#pinSubmit'].textContent,'Next');
+keydown('Enter');
+assert.equal(document.activeElement.id,'pinConfirm');
+assert.ok(dialog.open&&!current,'Next must not submit an unconfirmed PIN');
 await submit(null,first,second);
 assert.ok(!current);assert.match(fields['#pinMessage'].textContent,/match/);
+assert.equal(fields['#pinConfirmMask'].textContent,'');
 await submit(null,first);
 assert.equal(current,first);
 assert.equal(fields.code.textContent.replaceAll(' ','').toLowerCase(),code);
@@ -141,12 +189,46 @@ assert.ok(!dialog.open&&controller.enabled);
 assert.equal(controller.idleMinutes,15);
 controller.lock();assert.ok(mask&&dialog.open&&!lease);
 checkPinFields(1);
+const maskText=()=>fields['#pinCurrentMask'].textContent;
+const beforeShort=logs.length;
+for(const n of first.slice(0,3))keydown(n);
+assert.match(maskText(),/^[•●]{3}$/);
+keydown('x');
+assert.match(maskText(),/^[•●]{3}$/);
+await submit();
+assert.equal(logs.length,beforeShort,'A short PIN should never reach the server');
+await typeSecret('pinCurrent',second);
+await press('8');
+assert.match(maskText(),/^[•●]{12}$/);
+await press('back');
+assert.match(maskText(),/^[•●]{11}$/);
+keydown('Backspace');
+assert.match(maskText(),/^[•●]{10}$/);
+await press('clear');
+assert.doesNotMatch(maskText(),/[•●]/);
+for(const invalid of ['12a4','123 4','000','0'.repeat(13)]){
+ await paste(invalid);
+ assert.equal(maskText(),'');
+}
+for(let length=4;length<=12;length++){
+ await paste('0'.repeat(length));
+ assert.equal(maskText(),'•'.repeat(length));
+}
+await paste(first);
+assert.match(maskText(),/^[•●]{4}$/);
+assert.equal(fields['#pinCurrent'].value,undefined);
+assert.ok(!fields['#pinCurrent']['aria-label']?.includes(first));
+keydown('Enter');await tick();
+assert.ok(!mask&&lease,'Enter must submit the pasted PIN with leading zeroes');
+controller.lock();
+assert.equal(maskText(),'');
 let prevented=false;dialog.listeners.cancel({preventDefault(){prevented=true}});
 assert.ok(prevented&&mask);
 await controller.auth(session);
 assert.ok(mask,'Auth refresh cannot open the workspace');
 await submit(second);
 assert.ok(mask);assert.match(fields['#pinMessage'].textContent,/match/);
+assert.equal(maskText(),'');
 await submit(first);assert.ok(!mask&&lease);
 controller.settings();checkPinFields(3);await submit(first,legacy);await submit();
 controller.lock();await submit(legacy);assert.ok(!mask&&lease);
@@ -156,9 +238,20 @@ now+=15*60000;poll();assert.ok(mask);
 await submit(second);assert.ok(!mask);
 lease=null;now+=31000;poll();await tick();
 assert.ok(mask,'Another device revoked access');
-await action('recover');checkPinFields(2);
-assert.match(dialog.markup,/<input[^>]*id="pinCurrent"[^>]*maxlength="64"/);
-await submit(code.toUpperCase(),first);await submit();
+await action('recover');checkPinFields(3);
+await typeSecret('pinCurrent',code.toUpperCase());
+assert.equal(maskText(),'32 / 32');
+assert.ok(!fields['#pinCurrent']['aria-label'].toLowerCase().includes(code));
+keydown('Delete');
+await paste(code.slice(0,-1));
+assert.equal(maskText(),'0 / 32');
+ui.navigator={clipboard:{readText:async()=>code.toUpperCase().match(/.{8}/g).join('-')}};
+await press('paste');
+assert.equal(maskText(),'32 / 32');
+keydown('Enter');
+assert.equal(document.activeElement.id,'pinNew');
+assert.doesNotMatch(fields['#pinPad'].innerHTML,/data-key="(?:[A-F]|paste)"/);
+await submit(null,first);await submit();
 assert.equal(current,first);assert.ok(!mask);
 await controller.auth(null);logs.length=0;
 assert.ok(mask&&controller.locked&&!read);
@@ -180,6 +273,7 @@ const timeout=async(minutes,pin=first)=>{
  await submit(pin);
 };
 controller.autoLock();
+checkPinFields(1);
 const minutesInput=dialog.markup.match(/<input\b[^>]*id="pinMinutes"[^>]*>/)?.[0];
 assert.match(minutesInput,/min="1"/);
 assert.match(minutesInput,/max="120"/);
