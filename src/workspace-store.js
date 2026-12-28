@@ -123,7 +123,7 @@ let workspaceState=null,homeState=null;
 function workspaceRecord(id,scope,clean){
  const key=storeKey+'.'+scope+'.'+(id||'guest');
  let cache;
- try{cache=JSON.parse(localStorage.getItem(key)||'null')}catch{}
+ try{cache=JSON.parse(pinCache.getItem(key)||'null')}catch{}
  // App patches can contain only a pin or only a URL. Home changes replace one full entry.
  const pending=scope==='home-links'?clean(cache?.pending):cache?.pending||{};
  return {id,key,clean,config:clean(cache?.config),revision:cache?.revision||0,pending,
@@ -134,7 +134,7 @@ function workspaceAccount(){
  if(workspaceState?.id===id)return;
  for(const record of [workspaceState,homeState]){
   if(record?.id&&!Object.keys(record.pending).length){
-   try{localStorage.removeItem(record.key)}catch{}
+   try{pinCache.removeItem(record.key)}catch{}
   }
  }
  if($('#workForm'))delete $('#workForm').dataset.dirty;
@@ -144,7 +144,7 @@ function workspaceAccount(){
 }
 function workspaceCache(w){
  try{
-  localStorage.setItem(w.key,JSON.stringify({config:w.config,pending:w.pending,revision:w.revision}));
+  pinCache.setItem(w.key,JSON.stringify({config:w.config,pending:w.pending,revision:w.revision}));
   w.noCache=false;
  }catch{w.noCache=true}
 }
@@ -159,7 +159,7 @@ function workspaceSync(){
  return Promise.all([workspaceSyncRecord(workspaceState),workspaceSyncRecord(homeState)]);
 }
 async function workspaceSyncRecord(w){
- if(!w?.api||w.busy)return;
+ if(!w?.api||w.busy||globalThis.window?.tmPin?.locked)return;
  const current=()=>workspaceState===w||homeState===w;
  w.busy=true;w.error=false;
  try{

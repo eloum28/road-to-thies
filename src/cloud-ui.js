@@ -20,7 +20,7 @@ function applySyncPayload(payload){
 }
 function loadGuestPlan(){
  try{
-  const str=localStorage.getItem(storeKey),raw=str?JSON.parse(str):null;
+  const str=pinCache.getItem(storeKey),raw=str?JSON.parse(str):null;
   s=raw?restorePlan(raw):validate(initial?.plan||example);
   notebook=migrateNotebook(raw?.roadmap||initial?.roadmap,raw?.notebook||initial?.notebook);
   saved=true;loadIssue=false;
@@ -31,14 +31,14 @@ function loadGuestPlan(){
 }
 function readCloudCache(id){
  try{
-  const raw=JSON.parse(localStorage.getItem(cloudCacheKey(id))||'null');
+  const raw=JSON.parse(pinCache.getItem(cloudCacheKey(id))||'null');
   if(!raw||!Number.isSafeInteger(raw.revision)||raw.revision<0||typeof raw.dirty!=='boolean')return null;
   return {payload:cleanSyncPayload(raw.payload),revision:raw.revision,dirty:raw.dirty,
    legacyDates:raw.legacyDates===true||!Object.hasOwn(raw.payload.notebook,'calendarLater')};
  }catch{return null}
 }
 function writeCloudCache(id,cache){
- try{localStorage.setItem(cloudCacheKey(id),JSON.stringify({...cache,payload:packCalendar(cache.payload)}));return true}catch{return false}
+ try{pinCache.setItem(cloudCacheKey(id),JSON.stringify({...cache,payload:packCalendar(cache.payload)}));return true}catch{return false}
 }
 function cloudTransport(id){
  const table=()=>cloudClient.from('road_to_thies_plans');
@@ -58,6 +58,7 @@ function cloudTransport(id){
  };
 }
 function cloudCanApply(){
+ if(window.tmPin?.locked)return false;
  const rename=$('#renameTopicForm'),add=$('#newTopicForm');
  return !modal.open&&!$('#calDialog').open&&!$('#calReview').open&&!document.activeElement?.closest?.('#calQuick')&&!document.activeElement?.closest?.('#noteFormat')&&!dictationSession&&(!rename||rename.hidden)&&(!add||add.hidden)&&!['personalNote','newTopic','renameTopic'].includes(document.activeElement?.id);
 }
@@ -81,13 +82,13 @@ function cloudUpdate(){
 }
 function scheduleCloudSave(){
  clearTimeout(cloudTimer);
- if(cloudEngine?.ready&&cloudEngine.dirty&&!cloudEngine.conflict)cloudTimer=setTimeout(()=>cloudEngine?.cycle(),650);
+ if(cloudEngine?.ready&&cloudEngine.dirty&&!cloudEngine.conflict)cloudTimer=setTimeout(tickCloud,650);
 }
 function persistCloud(payload){
- if(!cloudEngine?.ready)return null;
+ if(!cloudEngine?.ready)return cloudUser?false:null;
  const changedTotal=cloudEngine.payload.plan.bridgeTotal!==payload.plan.bridgeTotal;
  const local=cloudEngine.edit(payload);
- if(changedTotal&&!cloudEngine.busy)void cloudEngine.cycle();
+ if(changedTotal&&!cloudEngine.busy&&!window.tmPin?.locked)void cloudEngine.cycle();
  else scheduleCloudSave();return local||(!cloudEngine.dirty&&!cloudEngine.error);
 }
 async function activateCloud(session){
@@ -119,6 +120,7 @@ async function activateCloud(session){
  else cloudUpdate();
 }
 async function tickCloud(){
+ if(window.tmPin?.locked)return;
  const e=cloudEngine;if(!e||e.closed)return;
  if(!e.ready)await e.start(readCloudCache(cloudUser.id),getSyncPayload,p=>cloudEqual(p,blankSyncPayload()));
  else await e.cycle();
@@ -141,7 +143,7 @@ function drawCloudDialog(){
  }
 }
 function openCloudDialog(){
- if(!cloudClient||!cloudDialog)return;
+ if(!cloudClient||!cloudDialog||window.tmPin?.locked)return;
  drawCloudDialog();if(!cloudDialog.open)cloudDialog.showModal();
 }
 function cloudMessage(text){cloudLoginMessage=text;const target=$('#cloudMessage');if(target)target.textContent=text}
@@ -156,7 +158,7 @@ async function cloudLogin(e){
  try{
   const result=signup?await cloudClient.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}}):await cloudClient.auth.signInWithPassword({email,password});
   if(result.error)throw result.error;
-  if(result.data.session){cloudMessage('Loading your plan…');await activateCloud(result.data.session)}
+  if(result.data.session){cloudMessage('Loading your plan…');await window.tmPin.auth(result.data.session)}
   else cloudMessage('Check your email for confirmation, then sign in here.');
  }catch(err){cloudMessage(err.message||'Unable to sign in. Check your connection.')}
  finally{
@@ -183,11 +185,14 @@ async function cloudClick(e){
   cloudSigningOut=true;
   try{
    await tickCloud();
+   try{await pinCache.flush()}catch{
+    if(!window.confirm('Protected device storage failed. Sign out without saving pending changes on this device?'))return;
+   }
    if(engine?.dirty&&!window.confirm('Some changes are not synced. Sign out and keep the recovery copy on this device?'))return;
    const id=cloudUser?.id;
    const {error}=await cloudClient.auth.signOut({scope:'local'});if(error)throw error;
-   if(id&&engine&&!engine.dirty)try{localStorage.removeItem(cloudCacheKey(id))}catch{}
-   await activateCloud(null);
+   if(id&&engine&&!engine.dirty)try{pinCache.removeItem(cloudCacheKey(id))}catch{}
+   await window.tmPin.auth(null);
    cloudDialog.close();cloudLoginMessage='';
   }catch(err){cloudMessage(err.message||'Unable to sign out. Try again.')}
   finally{cloudSigningOut=false}
@@ -198,7 +203,7 @@ function initCloud(){
  cloudDialog=$('#cloudDialog');
  if(!cloudClient||!cloudDialog)return;
  cloudDialog.addEventListener('submit',cloudLogin);cloudDialog.addEventListener('click',cloudClick);
- cloudClient.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>activateCloud(session).catch(()=>cloudMessage('Could not load the cloud plan.')),0)});
+ cloudClient.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>window.tmPin.auth(session).catch(()=>cloudMessage('Could not load the cloud plan.')),0)});
  window.addEventListener('online',tickCloud);
  window.addEventListener('focus',tickCloud);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)tickCloud()});

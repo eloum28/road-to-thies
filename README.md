@@ -62,6 +62,14 @@ Import this repository as a new project. Use branch main and the checked-in verc
 
 The hosted app starts blank for each visitor. Signed-in users can only access their own row in the dedicated road_to_thies_plans table. The app uses the existing Office Move Supabase project, with a separate RLS-protected table and no changes to Office Move tables or Auth configuration. The SQL is documented in supabase/road_to_thies_private_sync.sql (already applied to the connected database). Use a password or deployment protection if you want to restrict access to the app itself.
 
+## Account PIN
+
+Sign in and choose **Customize → Account PIN → Set up PIN**. Pick 6–12 digits and save the one-time recovery code outside TM Home. To change or turn off the PIN, open **Customize → Change PIN** and enter the current PIN. Use **Forgot PIN?** on the lock screen to reset it with the code. A change or reset replaces the recovery code and revokes previous unlocks.
+
+The PIN is optional. It protects the synced workspace, including direct links, after sign-in. An internet connection is needed to check the account when opening TM Home. Use the padlock to lock immediately. The page also locks after 15 minutes of inactivity. Other open devices recheck at least every 30 seconds while active and when returning to the app. Refresh old tabs on each device to load the new version. Each browser upgrades its local synced copies after unlocking. Resolve any device storage warning before leaving. Guest data, exported files, separate sites and copies on devices still running an old version have independent access.
+
+For a fresh database, apply `supabase/account_pin.sql` once after the plan, budget and workspace tables, before deploying this client. The API checks the authenticated user and session. Restrictive policies supplement existing owner checks for the plan, budget and the two TM Home shortcut rows. Unlocks expire on the server. Each tab needs an in-memory lease to renew. The recovery code is generated on the server. PIN and recovery verifiers are stored in a private schema. A separate random account key encrypts the four browser caches using AES-GCM. It is retained after PIN removal so that earlier pending edits remain recoverable. This local protection does not provide end-to-end encryption of the cloud database.
+
 ## Sync across devices
 
 1. Open the app on your primary device with your existing plan. Import your private JSON backup if needed.

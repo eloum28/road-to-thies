@@ -7,6 +7,7 @@ const storage=new Map();
 const ctx=vm.createContext({URL,crypto:webcrypto,workApps:{atlas:[],wealth:[]},storeKey:'demo',
  localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
  cloudUser:null,cloudClient:{},$:()=>null,workspacePaint(){},workspaceStatus(){}});
+ctx.pinCache=ctx.localStorage;
 vm.runInContext(readFileSync('src/workspace-store.js','utf8')+'\nthis.state=()=>workspaceState',ctx);
 assert.equal(ctx.workspaceURL('javascript:alert(1)'),'');
 assert.equal(ctx.workspaceURL('https://u:p@example.org'),'');
