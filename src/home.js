@@ -56,19 +56,20 @@ const homeGoogleServices={
  gmail:{name:'Gmail',description:'Gmail and Unread mail will both open this account.'},
  drive:{name:'Google Drive',description:'Google Drive will open this account. Your Gmail setting stays the same.'}
 };
+function homeDefaultEntry([id,group,label,url,glyph]){
+ const service=id==='drive'?'drive':id==='inbox'||id==='unread'?'gmail':null;
+ if(service){
+  // Select each service by address, independent of Google sign-in order.
+  const address=googleAccountAddress(homeState?.config[service]?.address);
+  const target=new URL(url);
+  if(address)target.searchParams.set('authuser',address);
+  url=address?target.href:'https://accounts.google.com/AccountChooser?continue='+encodeURIComponent(url);
+ }
+ const override=Object.hasOwn(workApps,id)&&workspaceURL(workspaceState?.config[id]?.url,id);
+ return {id,group,label,url:override||url,glyph,hidden:homeLinkHidden(id)};
+}
 function homeEntries(includeHidden=false){
- const out=homeDefaults.map(([id,group,label,url,glyph])=>{
-  const service=id==='drive'?'drive':id==='inbox'||id==='unread'?'gmail':null;
-  if(service){
-   // Select each service by address, independent of Google sign-in order.
-   const address=googleAccountAddress(homeState?.config[service]?.address);
-   const target=new URL(url);
-   if(address)target.searchParams.set('authuser',address);
-   url=address?target.href:'https://accounts.google.com/AccountChooser?continue='+encodeURIComponent(url);
-  }
-  const override=Object.hasOwn(workApps,id)&&workspaceURL(workspaceState?.config[id]?.url,id);
-  return {id,group,label,url:override||url,glyph,hidden:homeLinkHidden(id)};
- });
+ const out=homeDefaults.map(homeDefaultEntry);
  for(const id of appKeys){
   const pref=workspaceState?.config[id],app=workApps[id];
   if(!pref?.pin||out.some(l=>l.id===id&&l.group==='Quick'))continue;
@@ -137,9 +138,18 @@ if(typeof ResizeObserver!=='undefined'){
   document.documentElement.style.setProperty('--tm-height',entry.target.offsetHeight+'px');
  }).observe($('#tmHeader'));
 }
+const headerDefaults=homeDefaults.filter(([id])=>['atlas','inbox','drive'].includes(id));
 function workspaceHeader(){
  const header=$('#tmHeader');
- if(header.firstElementChild&&header.dataset.view===view)return;
+ const shortcuts=headerDefaults.map(homeDefaultEntry);
+ if(header.firstElementChild&&header.dataset.view===view){
+  // Account and shortcut sync can arrive while an editor is open.
+  for(const {id,url} of shortcuts){
+   const link=header.querySelector('[data-launch="'+id+'"]');
+   if(link.getAttribute('href')!==url)link.setAttribute('href',url);
+  }
+  return;
+ }
  header.dataset.view=view;
  const routes=['home','roadmap','calendar','budget','apps'];
  const current=Object.hasOwn(workApps,view)?'apps':view;
@@ -147,7 +157,11 @@ function workspaceHeader(){
   const active=id===current?' aria-current="'+(id===view?'page':'location')+'"':'';
   return '<a href="#'+id+'"'+active+'>'+icon(id==='apps'?'overview':id,18)+tabs[id]+'</a>';
  }).join('');
- header.innerHTML='<div class="tm-head"><a href="#home" aria-label="TM Home" class="tm-logo">TM</a><div class="tm-nav" role="navigation" aria-label="Main">'+routeLinks+'</div>'+
+ const launchLinks=shortcuts.map(({id,url,glyph,label})=>
+  '<a data-launch="'+id+'" '+homeHref(url)+' title="Open '+escapeHTML(label)+' in a new tab">'+homeMark(glyph)+escapeHTML(label)+'</a>'
+ ).join('');
+ header.innerHTML='<div class="tm-head"><a href="#home" aria-label="TM Home" class="tm-logo">TM</a><div class="tm-nav" role="navigation" aria-label="Main">'+
+ '<div class="tm-routes">'+routeLinks+'</div><div class="tm-launch">'+launchLinks+'</div></div>'+
  '<div class="tm-actions"><button id="homeCloud" data-home-cloud hidden></button><button class="tm-custom" data-home-manage>'+icon('slider',17)+'Customize</button></div></div>';
  updateHomeCloud();
 }
