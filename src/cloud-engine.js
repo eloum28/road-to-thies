@@ -6,11 +6,11 @@ class PlanSync {
   this.revision=0;this.payload=null;this.dirty=false;this.conflict=null;this.error='';this.localSaved=true;
  }
  notify(){if(!this.closed)this.hooks.changed(this)}
- cache(){if(!this.closed&&this.ready)this.localSaved=this.hooks.cache({payload:this.payload,revision:this.revision,dirty:this.dirty})!==false}
+ cache(){if(!this.closed&&this.ready)this.localSaved=this.hooks.cache({payload:this.payload,revision:this.revision,dirty:this.dirty,...(this.legacyDates?{legacyDates:true}:{})})!==false}
  stop(){this.closed=true}
  accept(row){
   if(this.closed)return;
-  this.payload=row.payload;this.revision=row.revision;this.dirty=false;this.conflict=null;this.error='';
+  this.legacyDates=false;this.payload=row.payload;this.revision=row.revision;this.dirty=false;this.conflict=null;this.error='';
   this.cache();this.hooks.apply(this.payload);this.notify();
  }
  protectPlan(row){
@@ -38,7 +38,7 @@ class PlanSync {
   try{
    if(cached&&!this.ready){
     this.payload=cached.payload;this.revision=cached.revision;this.dirty=cached.dirty;
-    this.ready=true;this.hooks.apply(this.payload);this.notify();
+    this.legacyDates=cached.legacyDates&&cached.dirty;this.ready=true;this.hooks.apply(this.payload);this.notify();
    }
    const row=await this.api.read();if(this.closed)return;
    if(!this.ready){
@@ -69,6 +69,12 @@ class PlanSync {
    return;
   }
   if(row.revision<this.revision)return;
+  // An unsent edit from an older tab may have the current revision but no later dates.
+  if(this.legacyDates&&this.dirty&&this.hooks.restoreLater){
+   const restored=this.hooks.restoreLater(this.payload,row.payload);
+   this.legacyDates=false;
+   if(restored!==this.payload){this.payload=restored;this.cache();this.hooks.apply(restored)}
+  }
   if(this.protectPlan(row))return;
   if(cloudEqual(row.payload,this.payload)){
    this.revision=row.revision;this.dirty=false;this.conflict=null;this.cache();return;
@@ -101,6 +107,12 @@ class PlanSync {
   this.busy=true;this.error='';this.notify();
   try{
    if(this.dirty){
+    if(this.legacyDates&&this.hooks.restoreLater){
+     const current=await this.api.read();if(this.closed)return;
+     if(current)this.observe(current);
+     else if(this.revision)throw Error('Cloud copy is missing.');
+     if(this.conflict||!this.dirty||this.error||this.legacyDates&&current)return;
+    }
     const sent=this.payload,expected=this.revision;
     if(this.hooks.blankPlan?.(sent.plan)){
      const current=await this.api.read();if(this.closed||this.payload!==sent)return;

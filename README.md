@@ -10,7 +10,7 @@ The public app starts with blank or zero personal balances, no personal project 
 
 ## Readiness calendar
 
-Open **Calendar** or use `#calendar` to go straight to Today. The calendar runs from December 24, 2026 through May 15, 2027, independently of the financial plan. It starts empty. Dates and optional times follow the device’s local calendar.
+Open **Calendar** or use `#calendar` to go straight to Today. The calendar runs from December 24, 2026 through December 31, 2099, independently of the financial plan. Use the month and year selectors to jump directly to a period. The timeline shows the move through May 2027, then June through December 2027 and six months at a time thereafter. Dates and optional times follow the device’s local calendar.
 
 - **Today** shows the selected week, outstanding items from earlier dates, event notes and upcoming dates. Select **Weekly review** for the next seven days, pending follow-ups and events waiting on other steps.
 - **Month** lets you select a date, drag an event to a new day on desktop or use **Move**. Dragging shifts its follow-up by the same number of days.
@@ -18,7 +18,7 @@ Open **Calendar** or use `#calendar` to go straight to Today. The calendar runs 
 - **Schedule event** in a notebook topic opens a linked draft. You can also select text first. An event can include English or French dictation, links, photos and up to five files. Photos are resized. Documents are limited to 1 MB each. Large plans can reach browser or cloud storage limits.
 - **Follow-up & prerequisites** links steps. Follow-ups show inside the calendar while the event is open. There are no background alerts. **Undo** restores recent changes on this device until the plan is reloaded or replaced.
 
-Events are included in private cloud sync, JSON backups and the desktop copy. Loading an older backup without a calendar preserves current events. The database guard in `supabase/keep_calendar.sql` keeps older clients from dropping calendar data when they save notebook changes.
+Events are included in private cloud sync, JSON backups and the desktop copy. Loading an older backup without a calendar preserves current events. The database guard in `supabase/keep_calendar.sql` keeps older clients from dropping calendar data when they save notebook changes. Apply `supabase/keep_later_calendar.sql` before deploying the multi-year calendar. Later dates and their linked chains are stored in `notebook.calendarLater` so older readers can still open the original dates. Refresh older tabs to see the full list. Backups use a single combined calendar.
 
 ## Dictate notes
 

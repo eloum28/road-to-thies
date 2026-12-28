@@ -20,8 +20,8 @@ function calToday(){
  const now=new Date();
  return [now.getFullYear(),now.getMonth()+1,now.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
 }
-const calFmt=(day,options={month:'short',day:'numeric'})=>calDate(day).toLocaleDateString('en-US',{...options,timeZone:'UTC'});
-const calLong=day=>calFmt(day,{weekday:'long',month:'long',day:'numeric'});
+const calFmt=(day,options={month:'short',day:'numeric',year:'numeric'})=>calDate(day).toLocaleDateString('en-US',{...options,timeZone:'UTC'});
+const calLong=day=>calFmt(day,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
 const calTime=e=>e.time?`${(+e.time.slice(0,2)%12)||12}:${e.time.slice(3)} ${+e.time.slice(0,2)<12?'AM':'PM'}`:'';
 const calSort=(a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.title.localeCompare(b.title);
 const calCurrent=()=>({mode:'today',day:calBound(calToday()),id:'',history:[],seen:calToday()});
@@ -145,7 +145,7 @@ function calAgenda(rows,selected,compact=false){
  `<form id="calQuick"><input required maxlength="160" placeholder="Add an event for ${calFmt(cal.day)}" aria-label="Quick event title"><button type="submit">${icon('plus',17)}Add</button></form>`}`;
 }
 function calSummary(e,day=e.date){
- return calBtn('jump',e.id,`<time>${calFmt(day,{weekday:'short',month:'short',day:'numeric'})}</time>
+ return calBtn('jump',e.id,`<time>${calFmt(day,{month:'short',day:'numeric',year:'numeric'})}</time>
  <span>${day!==e.date?'Follow up · ':''}${escapeHTML(e.title)}${calWaiting(e)?'<small>Waiting for “'+escapeHTML(calGet(e.after).title)+'”</small>':''}</span>${icon('next',16)}`,'cal-summary',`data-date="${day}"`);
 }
 function calFocus(list,rows,selected){
@@ -188,19 +188,44 @@ function calGrid(list,rows,selected){
   </section><aside class="cal-side">${calAgenda(rows,selected,true)}${selected?calNote(selected):''}</aside></div>`;
 }
 function calColor(e){return parseInt(noteFingerprint(calendarLabel(e)),16)%5}
-function calTimeline(list){
+function calPicker(){
+ const year=+cal.day.slice(0,4);
+ const options=(n,first,selected,label)=>Array.from({length:n},(_,i)=>{
+  const value=first+i;
+  return `<option value="${value}" ${value===selected?'selected':''}>${label(value)}</option>`;
+ }).join('');
+ return `<div class="cal-picker"><select id="calMonth" aria-label="Jump to month">${options(12,1,+cal.day.slice(5,7),m=>calFmt(ym(2027*12+m-1)+'-01',{month:'long'}))}</select>
+ <select id="calYear" aria-label="Jump to year">${options(+CAL_END.slice(0,4)-(+CAL_START.slice(0,4))+1,+CAL_START.slice(0,4),year,y=>y)}</select></div>`;
+}
+document.addEventListener('change',ev=>{
+ if(!ev.target.matches('#calMonth,#calYear'))return;
+ const prefix=$('#calYear').value+'-'+$('#calMonth').value.padStart(2,'0');
+ const first=calBound(prefix+'-01');
+ const event=calendarEntries().filter(e=>e.date.startsWith(prefix)).sort(calSort)[0];
+ cal.day=event?.date||first;cal.id=event?.id||'';
+ if(cal.mode==='today')cal.mode='month';
+ calPaint();
+});
+function calTimeline(all){
+ // Keep the original move together, then use half-year windows.
+ const year=cal.day.slice(0,4);
+ const start=cal.day<'2027-06-01'?CAL_START:year==='2027'?'2027-06-01':year+(cal.day.slice(5,7)<'07'?'-01-01':'-07-01');
+ const end=start===CAL_START?'2027-06-01':start.slice(5,7)==='01'?year+'-07-01':(+year+1)+'-01-01';
+ const list=all.filter(e=>e.date>=start&&e.date<end);
+ const inWindow=d=>d>=start&&d<end;
  const groups=new Map();
  for(const event of list){
   const area=calendarLabel(event);
   if(!groups.has(area))groups.set(area,[]);
   groups.get(area).push(event);
  }
- const current=calGet(cal.id)||list.find(e=>!e.done)||list[0];
- const point=d=>(calDate(d)-calDate(CAL_START))/(calDate(CAL_END)-calDate(CAL_START))*100;
- const months=[CAL_START,'2027-01-01','2027-02-01','2027-03-01','2027-04-01','2027-05-01',CAL_END];
+ const current=list.find(e=>e.id===cal.id)||list.find(e=>!e.done)||list[0];
+ const point=d=>(calDate(d)-calDate(start))/(calDate(end)-calDate(start))*100;
+ const months=[start];
+ for(let i=month(start)+1;i<=month(end);i++)months.push(ym(i)+'-01');
  const axis=months.slice(0,-1).map((d,i)=>`<span style="left:${point(d)}%;width:${point(months[i+1])-point(d)}%">${calFmt(d,{month:'short'})}</span>`).join('');
  const ticks=months.slice(1,-1).map(d=>`<i style="left:${point(d)}%"></i>`).join('')+
-  (calendarDay(calToday())?`<i class="cal-marker" title="Today" style="left:${point(calToday())}%"></i>`:'');
+  (inWindow(calToday())?`<i class="cal-marker" title="Today" style="left:${point(calToday())}%"></i>`:'');
  let body='';
  for(const [area,items] of groups){
   const first=items.find(e=>!e.done)||items[0],active=area===calendarLabel(current);
@@ -224,10 +249,10 @@ function calTimeline(list){
   </div>`;
  }
  return `<div class="cal-map">
- <div class="cal-between"><h1>Ready by May 15</h1>${calProgress(list)}</div>
+ <div class="cal-between"><h1>${calFmt(start,{month:'short',year:'numeric'})} – ${calFmt(calShift(end,-1),{month:'short',year:'numeric'})}</h1>${calProgress(list)}</div>
  <div class="cal-track cal-axis"><div class="cal-area">Area <span>Done</span></div><div class="cal-points">${axis}</div></div>
- ${body||`<div class="cal-first"><h2>Start your timeline</h2><p>Events appear here by notebook topic or area. Give related events the same area to see them together.</p>${calBtn('add','',icon('plus')+'Add first event','cal-soft')}</div>`}
- <div class="cal-legend"><span><i class="done"></i>Done</span><span><i></i>Open</span><span><i class="waiting"></i>Waiting</span>${calendarDay(calToday())?`<span class="cal-today-key">Today · ${calFmt(calToday())}</span>`:''}</div>
+ ${body||`<div class="cal-first"><h2>No events in this period</h2><p>Events appear here by notebook topic or area. Give related events the same area to see them together.</p>${calBtn('add','',icon('plus')+'Add event','cal-soft')}</div>`}
+ <div class="cal-legend"><span><i class="done"></i>Done</span><span><i></i>Open</span><span><i class="waiting"></i>Waiting</span>${inWindow(calToday())?`<span class="cal-today-key">Today · ${calFmt(calToday())}</span>`:''}</div>
  </div>
  ${current?`<div class="cal-split"><section class="cal-main">
   <div class="cal-between"><h2>${escapeHTML(calendarLabel(current))}</h2>${calIcon('area',current.id,'plus','Add to this area')}</div>
@@ -238,7 +263,7 @@ function calendarView(){
  const list=[...calendarEntries()].sort(calSort),rows=calItems(cal.day,list);
  const selected=rows.find(e=>e.id===cal.id)||rows[0];
  const mode=cal.mode;
- return `<section id="cal" class="mode-${mode}" aria-label="Readiness calendar">
+ return `<section id="cal" class="mode-${mode}" aria-label="Calendar">
  <header class="cal-toolbar">
   <div class="cal-tabs" role="group" aria-label="Calendar views">${[['today','Today','list'],['month','Month','calendar'],['timeline','Timeline','timeline']].map(([key,title,ic])=>calBtn('view',key,icon(ic,17)+title,'',`aria-pressed="${mode===key}"`)).join('')}</div>
   <div class="cal-controls">${calIcon('undo','','undo','Undo calendar change',!cal.history.length)}
@@ -247,8 +272,8 @@ function calendarView(){
    ${calBtn('add','',icon('plus',20)+'Add event','cal-add')}
   </div>
  </header>
- <div class="cal-period"><span>Dec 24, 2026 &nbsp;–&nbsp; May 15, 2027</span>
- ${calendarDay(calToday())&&cal.day!==calToday()&&mode!=='timeline'?calBtn('now','','Back to today'):''}
+ <div class="cal-period">${calPicker()}
+ ${calendarDay(calToday())&&cal.day!==calToday()?calBtn('now','','Back to today'):''}
  </div>
  <div class="cal-sheet">${mode==='today'?calFocus(list,rows,selected):mode==='month'?calGrid(list,rows,selected):calTimeline(list)}</div>
  </section>`;
@@ -317,7 +342,7 @@ function calAction(el){
   cal.day=calBound(cal.mode==='month'?ym(month(cal.day)+step)+'-01':calShift(cal.day,step*7));
   cal.id='';break;
  }
- case 'day':case 'now':cal.day=act==='day'?key:calBound(calToday());cal.id='';break;
+ case 'day':case 'now':if(act==='now')cal.mode='today';cal.day=act==='day'?key:calBound(calToday());cal.id='';break;
  case 'jump':if(e)calJump(e,date);return;
  case 'select':
   if(!e)return;cal.id=key;if(cal.mode==='timeline')cal.day=e.date;
