@@ -320,9 +320,12 @@ assert.match(start,/<h1 id="homeDate">/);
 assert.match(start,/Shrewsbury, MA/);
 assert.match(start,/Thiès, Senegal/);
 assert.match(start,/Weather by Open-Meteo/);
-assert.equal(ctx.homeDegrees(0,'F'),'32°F');
-assert.equal(ctx.homeDegrees(-6.1,'C'),'-6°C');
-assert.equal(ctx.homeDegrees(null,'F'),'—');
+assert.equal(ctx.homeDegrees(0),'32°F / 0°C');
+assert.equal(ctx.homeDegrees(-40),'-40°F / -40°C');
+assert.equal(ctx.homeDegrees(-6.1),'21°F / -6°C');
+// Both units round from the raw reading. Converting the rounded Celsius value would give 50°F.
+assert.equal(ctx.homeDegrees(10.4),'51°F / 10°C');
+for(const missing of [null,undefined,NaN,Infinity])assert.equal(ctx.homeDegrees(missing),'—');
 assert.equal(ctx.weatherKind(0,true)[0],'Clear night');
 assert.equal(ctx.weatherKind(63,false)[0],'Rain');
 assert.equal(ctx.weatherKind(75,false)[0],'Heavy snow');
@@ -339,13 +342,20 @@ assert.equal(reading.today.hi,15);
 assert.equal(ctx.homeReading(sampleRow,sampleTime,tomorrow).today.hi,14);
 assert.equal(ctx.homeReading(sampleRow,sampleTime+2*60*60000,today),null);
 assert.equal(ctx.homeReading({...sampleRow,current:{...sampleRow.current,temperature_2m:null}},sampleTime,today),null);
-assert.match(ctx.weatherSummary(reading,0,false).replace(/<[^>]*>/g,''),/50°F.*High 59°.*Low 39°.*10%/);
-assert.match(ctx.weatherSummary(reading,1,false).replace(/<[^>]*>/g,''),/10°C.*High 15°.*Low 4°.*10%/);
-assert.match(ctx.weatherSummary(reading,0,true),/Last update/);
+const weatherText=html=>html.replace(/<[^>]*>/g,'').replace(/\s+/g,' ');
+for(const i of [0,1]){
+ const summary=weatherText(ctx.weatherSummary(reading,i,false));
+ assert.match(summary,/50°F \/ 10°C.*Partly cloudy.*10%.*High 59°F \/ 15°C.*Low 39°F \/ 4°C/);
+ assert.match(weatherText(ctx.weatherSummary(reading,i,true)),/50°F \/ 10°C.*Last update/);
+}
 for(const key of ['homeClock','weather0','weather1'])nodes['#'+key]={dataset:{}};
 let calls=0;
 ctx.AbortSignal=AbortSignal;
-ctx.fetch=async url=>{assert.equal(url,'/api/weather');calls++;return {ok:true,json:async()=>[sampleRow,sampleRow]}};
+// Anchor each five-day fixture to the city's date, independent of the test machine's time zone.
+const cityRows=ctx.homeTimes(new LocalDate()).map(({day})=>({...sampleRow,daily:{...sampleRow.daily,
+ time:Array.from({length:5},(_,n)=>new Date(Date.parse(day)+n*86400000).toISOString().slice(0,10)),
+ temperature_2m_max:[15,14,10.4,0,-6.1],temperature_2m_min:[4,6,0,-6.1,-40]}}));
+ctx.fetch=async url=>{assert.equal(url,'/api/weather');calls++;return {ok:true,json:async()=>cityRows}};
 location.protocol='file:';
 await ctx.refreshWeather();
 assert.equal(calls,0);
@@ -357,8 +367,29 @@ ctx.document.hidden=false;
 await Promise.all([ctx.refreshWeather(),ctx.refreshWeather()]);
 await ctx.refreshWeather();
 assert.equal(calls,1);
-assert.match(nodes['#weather0'].innerHTML,/50°F/);
-assert.match(nodes['#weather1'].innerHTML,/10°C/);
+const originalDialog=ctx.homeDialog;
+let forecastDialog;
+ctx.homeDialog=(title,html)=>{forecastDialog={title,html}};
+const expectedForecast=[
+ ['59°F / 15°C','39°F / 4°C'],['57°F / 14°C','43°F / 6°C'],['51°F / 10°C','32°F / 0°C'],
+ ['32°F / 0°C','21°F / -6°C'],['21°F / -6°C','-40°F / -40°C']
+];
+for(const [i,city,wind] of [[0,'Shrewsbury, MA','7 mph'],[1,'Thiès, Senegal','12 km/h']]){
+ assert.match(weatherText(nodes['#weather'+i].innerHTML),/50°F \/ 10°C/);
+ ctx.showForecast(i);
+ assert.equal(forecastDialog.title,city);
+ const text=weatherText(forecastDialog.html);
+ assert.match(text,/50°F \/ 10°C.*Feels like 48°F \/ 9°C/);
+ assert.ok(text.includes('Wind '+wind));
+ const days=Array.from(forecastDialog.html.matchAll(/<li\b[^>]*>(.*?)<\/li>/gs),m=>weatherText(m[1]));
+ assert.equal(days.length,5);
+ expectedForecast.forEach(([hi,lo],n)=>{
+  assert.ok(days[n].includes('High '+hi),city+' day '+n+' high');
+  assert.ok(days[n].includes('Low '+lo),city+' day '+n+' low');
+ });
+}
+ctx.homeDialog=originalDialog;
+console.log('Both temperature units on city summaries, feels-like readings and all five forecast days passed');
 ctx.fetch=async()=>{throw Error('offline')};
 await ctx.refreshWeather(true);
 assert.match(nodes['#weather0'].innerHTML,/Last update/);
