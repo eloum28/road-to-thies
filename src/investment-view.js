@@ -5,7 +5,7 @@ function investmentTerm(years){
 function investmentLink(){
   const p=projectInvestment(s.investment);
   return `<a class="invLink" href="#invest"><i>${icon('shield',23)}</i>
-    <span><b>Investment plan</b><small>${money(p.principal)} invested for ${investmentTerm(p.years)} at ${p.growth}% per year</small></span>
+    <span><b>Investment plan</b><small>${money(p.principal)} invested for ${investmentTerm(p.years)} at ${p.growth}% per year${p.deductZakat?' · Zakat deducted annually':''}</small></span>
     <strong>Projected balance · ${money(p.value)}</strong>${icon('next')}</a>`;
 }
 
@@ -40,7 +40,10 @@ function investmentView(){
         ${field('years','Investment period','yrs')}
         ${field('growth','Annual return','%')}
         <div class="ivFixed">${icon('lock',16)}Annual Zakat <strong>2.5% fixed</strong></div>
-        <p>Zakat is paid separately. All gains stay invested.</p>
+        <label class="ivZakat" for="iv-deductZakat">Deduct from investment
+          <input id="iv-deductZakat" type="checkbox" role="switch" aria-label="Deduct Zakat from investment" aria-describedby="ivZakatNote" ${p.deductZakat?'checked':''}>
+        </label>
+        <p id="ivZakatNote"></p>
       </form>
       <div class="ivCard ivProjection">
         <div id="ivResults" aria-live="polite" aria-atomic="true"></div>
@@ -50,7 +53,7 @@ function investmentView(){
     <details class="ivCard ivAnnual">
       <summary>Year by year ${icon('down',17)}</summary>
       <div id="ivTable"></div>
-      <p>Zakat is estimated at 2.5% of each year’s closing balance. Actual returns can vary.</p>
+      <p>Zakat is estimated at 2.5% of the balance after each year’s return, before payment. Actual returns can vary.</p>
     </details>
   </section>`;
 }
@@ -73,14 +76,17 @@ function investmentChart(p){
 
 function investmentReport(){
   const p=projectInvestment(s.investment);
+  $('#ivZakatNote').textContent=p.deductZakat
+    ?'Each year’s Zakat reduces the balance that earns next year’s return.'
+    :'Zakat is paid separately. All gains stay invested.';
   $('#ivResults').innerHTML=`<div class="ivBalance">Projected balance after ${investmentTerm(p.years)}
       <strong>${precise(p.value)}</strong></div>
     <div class="ivFigures">
-      <div>${p.gain<0?'Total loss':'Total growth'}<strong class="${p.gain<0?'ivLoss':'ivGain'}">${p.gain>0?'+':''}${precise(p.gain)}</strong></div>
-      <div>Total Zakat<strong>${precise(p.zakat)}</strong></div>
+      <div>${p.deductZakat?'Net change':p.gain<0?'Total loss':'Total growth'}<strong class="${p.gain<0?'ivLoss':'ivGain'}">${p.gain>0?'+':''}${precise(p.gain)}</strong></div>
+      <div>${p.deductZakat?'Zakat deducted':'Total Zakat'}<strong>${precise(p.zakat)}</strong></div>
     </div>`;
   $('#ivChart').innerHTML=investmentChart(p);
-  $('#ivTable').innerHTML=table(['Year','Change','Balance','Zakat'],p.rows.map(r=>
+  $('#ivTable').innerHTML=table(['Year',p.deductZakat?'Net change':'Change','Balance','Zakat'],p.rows.map(r=>
     `<tr><td>${r.year}</td><td>${precise(r.gain)}</td><td>${precise(r.value)}</td><td>${precise(r.zakat)}</td></tr>`));
 }
 
@@ -94,7 +100,7 @@ function bindInvestment(){
     investmentReport();
   }
   $('#ivReset').onclick=()=>{
-    const {principal,years,growth,...legacy}=s.investment||{};
+    const {principal,years,growth,deductZakat,...legacy}=s.investment||{};
     save(legacy);
     render();
   };
@@ -105,6 +111,10 @@ function bindInvestment(){
   };
   form.oninput=e=>{
     const el=e.target, key=el.dataset.range||el.name;
+    if(el.id==='iv-deductZakat'){
+      save({...s.investment,deductZakat:el.checked});
+      return;
+    }
     const input=form.elements.namedItem(key);
     if(el.dataset.range)input.value=el.value;
     const error=$('#iv-error-'+key);

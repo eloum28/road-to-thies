@@ -16,6 +16,10 @@ function validateInvestment(raw){
       throw Error('Check the investment value for '+key+'.');
     clean[key]=n;
   }
+  if(Object.hasOwn(raw,'deductZakat')){
+    if(typeof raw.deductZakat!=='boolean')throw Error('Check the Zakat payment option.');
+    clean.deductZakat=raw.deductZakat;
+  }
   if(Object.hasOwn(raw,'method')){
     if(!['total','monthly'].includes(raw.method))throw Error('Choose a living cost method.');
     clean.method=raw.method;
@@ -27,19 +31,19 @@ function validateInvestment(raw){
   return clean;
 }
 
-// Only money already invested enters the projection. Work in cents and
-// tenths of a percent. Zakat is paid separately, so gains compound in full.
-function projectInvestment({principal=100000,years=5,growth=6}={}){
+// Work in cents and tenths of a percent. Older plans pay Zakat separately.
+function projectInvestment({principal=100000,years=5,growth=6,deductZakat=false}={}){
   const rows=[];
   const initial=Math.round(principal*100);
   const factor=1000+Math.round(growth*10);
   let balance=initial, totalZakat=0;
   for(let year=1;year<=years;year++){
     const opening=balance;
-    balance=Math.round(opening*factor/1000);
-    const due=Math.round(balance/40); // 2.5% of the year-end balance.
+    const beforeZakat=Math.round(opening*factor/1000);
+    const due=Math.round(beforeZakat/40); // 2.5% after this year's return.
+    balance=deductZakat?beforeZakat-due:beforeZakat;
     totalZakat+=due;
     rows.push({year,value:balance/100,gain:(balance-opening)/100,zakat:due/100});
   }
-  return {principal,years,growth,value:balance/100,gain:(balance-initial)/100,zakat:totalZakat/100,rows};
+  return {principal,years,growth,deductZakat,value:balance/100,gain:(balance-initial)/100,zakat:totalZakat/100,rows};
 }

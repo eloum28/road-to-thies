@@ -30,9 +30,9 @@ The hosted app requires an existing TM Home account. A signed-out browser shows 
 
 Choose **Road to Thiès → Investment plan** or open `#invest`. Enter the amount already invested, the number of years and the annual return. The defaults are $100,000, five years and 6%.
 
-The calculator reinvests all gains and estimates annual Zakat at 2.5% of each year’s closing balance, paid separately. Expand **Year by year** to see each year’s change, closing balance and Zakat. The calculation is independent of the rest of your financial plan.
+The calculator estimates Zakat at 2.5% of the balance after each year’s return. By default you pay it separately. Turn on **Deduct from investment** to subtract Zakat each year. The remaining balance earns the next year’s return. **Year by year** shows the change in the invested balance, the closing balance and Zakat. Reset restores the original defaults, including separate payment.
 
-The three inputs sync with your private plan and are included in JSON backups and desktop copies. Earlier budget settings remain in saved plans for compatibility and have no effect on this projection.
+The three inputs and your payment choice sync with your private plan and are included in JSON backups and desktop copies. Earlier budget settings remain in saved plans for compatibility and have no effect on this projection.
 
 ## Readiness calendar
 
