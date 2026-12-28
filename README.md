@@ -28,7 +28,11 @@ Events are included in private cloud sync, JSON backups and the desktop copy. Lo
 
 ## Dictate notes
 
-In the notebook, choose English or French, click Dictate, and allow microphone access. Use Stop to finish. Recognized text is appended and automatically saved just like typed notes. Speech recognition depends on browser support and microphone permissions (try Chrome or Edge). The browser may send audio to its recognition service; the app stores text only. If the browser feature is unavailable, click the note and use your operating system’s voice typing (Windows: Win + H).
+Tap **Dictate** in Notebook or the microphone next to **Event name** or **Notes** in Calendar. On supported browsers over HTTPS, **Auto · EN / FR** detects English or French for each phrase. Allow microphone access and wait for **Listening**. Pause for about a second when switching languages. Auto stops after two minutes of silence.
+
+Tap **Stop** and wait for the last phrase before changing topics, switching tabs or closing the editor. Leaving early cancels unprocessed speech. Notebook text autosaves. Review the calendar draft and tap **Save** to keep it.
+
+Auto processes audio on your device. The first use may ask to download about 66 MB of speech files shared with voice search. Dictated text follows your normal sync settings. You can also choose **English** or **Français** for both editors, independently of search. These manual modes use browser recognition, which may send audio to the browser’s speech service. If unavailable, use your device’s voice typing.
 
 ## Run locally
 
@@ -70,3 +74,4 @@ Open `#budget` or select **My Budget** in the sidebar. Use the same Road to Thi�
 In Android My Budget, select **Budget → Export**. In Chrome select **Import Android backup** and choose the exported JSON. Import replaces the current budget after confirmation. Export a backup first. Browser changes sync between signed-in devices. The standalone Android app remains offline and requires a manual JSON transfer. The plan backup and desktop snapshot do not include transactions. Use the budget's own Export button.
 
 The budget has its own per-account table and revision checks, independent of notebook topics, planner, and calendar. Apply `supabase/my_budget.sql` once to new environments. Conflicting edits pause sync until a copy is chosen. The app polls while the tab is active and syncs when back online.
+

@@ -48,7 +48,7 @@ function openCalendarEditor({event=null,duplicate=false,date,topic='',title='',n
    <button type="button" data-dismiss aria-label="Close">${icon('close',21)}</button></div>
   <div class="ce-body">
    <div class="ce-voice"><label for="calTitle">Event name</label>
-    <select id="calLanguage" aria-label="Dictation language"><option value="en-US">English</option><option value="fr-FR">Français</option></select>
+    <select id="calLanguage" aria-label="Dictation language">${dictationOptions()}</select>
     ${mic('calTitle','event name')}</div>
    <input type="text" id="calTitle" name="title" maxlength="160" placeholder="What needs doing?" required autofocus>
    <div id="calVoiceStatus" role="status"></div>
@@ -92,8 +92,7 @@ function openCalendarEditor({event=null,duplicate=false,date,topic='',title='',n
  fields.topic.onchange=()=>{fields.area.placeholder=fields.topic.value?fields.topic.selectedOptions[0].text:'General'};
  fields.topic.onchange();
  const lang=$('#calLanguage');
- lang.value=dictationLanguage;
- lang.onchange=()=>{setDictationLanguage(lang.value);if($('#dictationLanguage'))$('#dictationLanguage').value=lang.value};
+ lang.onchange=()=>setDictationLanguage(lang.value);
  for(const btn of form.querySelectorAll('[data-dictate]'))btn.onclick=()=>toggleDictation($('#'+btn.dataset.dictate));
  for(const btn of form.querySelectorAll('[data-dismiss]'))btn.onclick=closeCalendarEditor;
  dialog.oncancel=e=>{e.preventDefault();closeCalendarEditor()};
@@ -149,3 +148,4 @@ function openCalendarEditor({event=null,duplicate=false,date,topic='',title='',n
  fields.title.focus();
  dialog.scrollTop=0;
 }
+

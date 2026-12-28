@@ -91,7 +91,7 @@ async function prepare(){
   urls.forEach(url=>URL.revokeObjectURL(url));
  }
 }
-async function recognize(samples){
+async function recognize(samples,dictating=false){
  const {model,processor,tokenizer,LogitsProcessorList}=engine;
  const {input_features}=await processor(samples);
  // Whisper normally defaults to English in Transformers.js. Start with the
@@ -109,13 +109,13 @@ async function recognize(samples){
   return logits;
  });
  const tokens=await model.generate({inputs:input_features,decoder_input_ids:[cfg.decoder_start_token_id],
-  logits_processor:rule,forced_decoder_ids:null,max_new_tokens:40,do_sample:false});
+  logits_processor:rule,forced_decoder_ids:null,max_new_tokens:dictating?128:40,do_sample:false});
  const text=tokenizer.batch_decode(tokens,{skip_special_tokens:true})[0].trim();
  return {type:'result',text,language};
 }
 self.onmessage=async({data})=>{
  try{
   if(data.type==='init'){engine=await prepare();postMessage({type:'ready'})}
-  else if(data.type==='audio')postMessage(await recognize(data.samples));
+  else if(data.type==='audio')postMessage(await recognize(data.samples,data.dictating));
  }catch(error){console.warn('Voice engine unavailable',error.message);postMessage({type:'error'})}
 };
