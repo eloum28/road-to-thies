@@ -36,7 +36,7 @@ const ctx=vm.createContext({
  drawChart:noop,initCloud:noop,endDictation:noop,budgetView:noop,mountBudget:noop,
  overview:noop,projectsView:noop,debtsView:noop,notebookView:noop,noteCurrent:noop,saveNotebookText:noop
 });
-for(const name of ['model','ui','calendar-model','calendar','workspace-store','workspace','home-art','home-weather','home','events']){
+for(const name of ['model','ui','calendar-model','calendar','workspace-store','workspace','home-art','home-cities','home-weather','home','events']){
  const path='src/'+name+'.js';
  if(name==='workspace')ctx.document.addEventListener=(type,fn)=>{if(type==='click')ctx.menuClick=fn};
  vm.runInContext(readFileSync(path,'utf8'),ctx,{filename:path});
@@ -410,7 +410,52 @@ await ctx.refreshWeather(true);
 assert.match(nodes['#weather0'].innerHTML,/Last update/);
 console.log('City clocks, US daylight saving, overnight forecasts, stale weather and request deduplication passed');
 
-// The public endpoint should send only a fixed forecast query regardless of the visiting account.
+// Both positions are interchangeable, including before/after midnight and fractional offsets.
+ctx.URLSearchParams=URLSearchParams;
+const [shrewsbury,thies,newYork,casablanca]=vm.runInContext('homePlaces',ctx);
+assert.match(start,/data-choose-city="0"/);
+assert.match(start,/data-choose-city="1"/);
+assert.equal(ctx.homeForecastURL(),'/api/weather');
+const choose=(i,c)=>{ctx.setHomeCity(i,c);ctx.applyHomeCities()};
+let finishOld;
+ctx.fetch=async()=>new Promise(resolve=>{finishOld=resolve});
+const oldForecast=ctx.refreshWeather(true);
+choose(0,newYork);
+assert.equal(ctx.currentReadings()[0],null);
+assert.equal(ctx.currentReadings()[1].c.temperature_2m,10);
+choose(1,casablanca);
+const selectedURL=new URL(ctx.homeForecastURL(),'https://tm.gestionimo.com');
+assert.equal(selectedURL.pathname,'/api/weather');
+assert.deepEqual(Object.fromEntries(selectedURL.searchParams),{
+ latitude:'40.7128,33.5731',longitude:'-74.006,-7.5898',timezone:'America/New_York,Africa/Casablanca'
+});
+assert.match(ctx.homeTodayView(),/New York, NY.*Casablanca, Morocco/);
+assert.deepEqual(clocksAt('2026-01-05T16:48:00Z'),[
+ ['2026-01-05','11:48','AM','EST'],['2026-01-05','5:48','PM','+6h']]);
+const changedRows=cityRows.map((row,i)=>({...row,current:{...row.current,temperature_2m:i?20:4}}));
+ctx.fetch=async()=>({ok:true,json:async()=>changedRows});
+await ctx.refreshWeather();
+finishOld({ok:true,json:async()=>cityRows});
+await oldForecast;
+assert.match(nodes['#weather0'].innerHTML,/New York, NY.*39°F \/ 4°C/);
+assert.match(nodes['#weather1'].innerHTML,/Casablanca, Morocco.*68°F \/ 20°C/);
+ctx.homeDialog=(title,html)=>{forecastDialog={title,html}};
+ctx.showForecast(1);
+assert.equal(forecastDialog.title,'Casablanca, Morocco');
+assert.match(forecastDialog.html,/Wind 12 km\/h/);
+ctx.homeDialog=originalDialog;
+choose(0,casablanca);choose(1,newYork);
+assert.deepEqual(clocksAt('2026-01-05T00:15:00Z')[1],['2026-01-04','7:15','PM','−6h']);
+choose(0,shrewsbury);
+assert.equal(clocksAt('2026-01-05T16:48:00Z')[1][3],'Same time');
+choose(1,{name:'Kathmandu',country:'Nepal',code:'NP',lat:27.7,lon:85.3,zone:'Asia/Kathmandu'});
+assert.equal(clocksAt('2026-01-05T18:30:00Z')[1][3],'+10h 45m');
+choose(1,thies);
+assert.equal(ctx.homeForecastURL(),'/api/weather');
+assert.doesNotMatch(ctx.homeCityButton({...thies,name:'" onclick="x'},1),/" onclick=/);
+console.log('City changes, signed time differences and stale forecast isolation passed');
+
+// Older clients without a selected pair still use the original forecast query.
 const server={module:{},URL,URLSearchParams,AbortSignal};
 vm.runInNewContext(readFileSync('api/weather.js','utf8'),server);
 const res={headers:{},setHeader(k,v){this.headers[k]=v},status(code){this.code=code;return this},json(value){this.body=value},end(){}};

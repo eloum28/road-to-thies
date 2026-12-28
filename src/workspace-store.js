@@ -112,27 +112,52 @@ function removeHomeLink(id){
  if(!homeLinkId.test(id)||!homeState?.config[id]?.url)return;
  changeHomeRecord(id,{deleted:true});
 }
-function changeHomeRecord(key,item){
- const w=homeState;
- if(!w)throw Error('Wait for shortcuts to load.');
+// Only the two selected city records are saved. Search results and other
+// geocoding fields never become part of a workspace payload.
+function cleanHomeCity(item){
+ if(!item||typeof item!=='object')return null;
+ const {name,admin1='',country,code,lat,lon,zone}=item;
+ if([name,admin1,country].some(v=>typeof v!=='string'||v.length>160||/[<>\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/.test(v)))return null;
+ if(!name.trim()||!country.trim()||typeof code!=='string'||!/^[A-Z]{2}$/.test(code))return null;
+ if(!Number.isFinite(lat)||Math.abs(lat)>90||!Number.isFinite(lon)||Math.abs(lon)>180)return null;
+ if(typeof zone!=='string'||zone.length>64||!/^(?:UTC|GMT|[A-Za-z]+(?:\/[A-Za-z0-9_+.-]+){1,2})$/.test(zone))return null;
+ try{new Intl.DateTimeFormat('en-US',{timeZone:zone})}catch{return null}
+ return {name:name.trim(),admin1:admin1.trim(),country:country.trim(),code,lat,lon,zone};
+}
+function cleanHomeCities(data){
+ const out={};
+ for(const i of [0,1]){
+  const city=cleanHomeCity(data?.[i]);
+  if(city)out[i]=city;
+ }
+ return out;
+}
+function setHomeCity(i,item){
+ const city=cleanHomeCity(item);
+ if(![0,1,'0','1'].includes(i)||!city)throw Error('Choose a valid city.');
+ changeHomeRecord(i,city,cityState);
+}
+function changeHomeRecord(key,item,w=homeState){
+ if(!w)throw Error('Wait for home settings to load.');
  w.config[key]=item;
  if(w.id)w.pending[key]=item;
  workspaceCache(w);workspacePaint();void workspaceSyncRecord(w);
 }
-let workspaceState=null,homeState=null;
+let workspaceState=null,homeState=null,cityState=null;
+function workspaceRecords(){return [workspaceState,homeState,cityState]}
 function workspaceRecord(id,scope,clean){
  const key=storeKey+'.'+scope+'.'+(id||'guest');
  let cache;
  try{cache=JSON.parse(localStorage.getItem(key)||'null')}catch{}
  // App patches can contain only a pin or only a URL. Home changes replace one full entry.
- const pending=scope==='home-links'?clean(cache?.pending):cache?.pending||{};
+ const pending=scope==='workspace'?cache?.pending||{}:clean(cache?.pending);
  return {id,key,clean,config:clean(cache?.config),revision:cache?.revision||0,pending,
   api:id?workspaceTransport(cloudClient,id,scope):null};
 }
 function workspaceAccount(){
  const id=cloudUser?.id||'';
  if(workspaceState?.id===id)return;
- for(const record of [workspaceState,homeState]){
+ for(const record of workspaceRecords()){
   if(record?.id&&!Object.keys(record.pending).length){
    try{localStorage.removeItem(record.key)}catch{}
   }
@@ -140,6 +165,7 @@ function workspaceAccount(){
  if($('#workForm'))delete $('#workForm').dataset.dirty;
  workspaceState=workspaceRecord(id,'workspace',workspaceClean);
  homeState=workspaceRecord(id,'home-links',homeClean);
+ cityState=workspaceRecord(id,'home-cities',cleanHomeCities);
  workspacePaint();void workspaceSync();
 }
 function workspaceCache(w){
@@ -156,11 +182,11 @@ function changeShortcut(key,patch){
  workspaceCache(w);workspacePaint();void workspaceSyncRecord(w);
 }
 function workspaceSync(){
- return Promise.all([workspaceSyncRecord(workspaceState),workspaceSyncRecord(homeState)]);
+ return Promise.all(workspaceRecords().map(workspaceSyncRecord));
 }
 async function workspaceSyncRecord(w){
  if(!w?.api||w.busy)return;
- const current=()=>workspaceState===w||homeState===w;
+ const current=()=>workspaceRecords().includes(w);
  w.busy=true;w.error=false;
  try{
   for(let attempt=0;attempt<4;attempt++){
@@ -170,9 +196,9 @@ async function workspaceSyncRecord(w){
     // Only repeat explicit local changes, preserving other apps and fields.
     w.config=w.clean(row.payload);
     for(const [k,v] of Object.entries(w.pending)){
-     if(w!==homeState)w.config[k]={...w.config[k],...v};
+     if(w===workspaceState)w.config[k]={...w.config[k],...v};
      // A stale offline edit cannot revive a deleted bookmark.
-     else if(w.config[k]?.deleted)delete w.pending[k];
+     else if(w===homeState&&w.config[k]?.deleted)delete w.pending[k];
      else w.config[k]=v;
     }
     w.config=w.clean(w.config);w.revision=row.revision;

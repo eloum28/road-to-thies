@@ -33,10 +33,13 @@ function workspaceNav(){
  nav.scrollTop=scroll;
 }
 function workspaceStatus(){
- const node=$('#workStatus'),w=view==='home'?homeState:workspaceState;if(!node||!w)return;
- node.textContent=w.error?(w.noCache?'Shortcuts unsaved · retry':'Offline · shortcuts pending sync'):
- !w.id?(w.noCache?'Browser storage unavailable':'Shortcuts on this device · sign in to sync'):
- w.busy||Object.keys(w.pending).length?'Checking shortcuts…':'Shortcuts synced';
+ const node=$('#workStatus'),home=view==='home',w=home?homeState:workspaceState;
+ if(!node||!w)return;
+ const prefs=home?[w,cityState]:[w],name=home?'Home settings':'Shortcuts';
+ const noCache=prefs.some(p=>p.noCache);
+ node.textContent=prefs.some(p=>p.error)?(noCache?name+' unsaved · retry':'Offline · '+name.toLowerCase()+' pending sync'):
+ !w.id?(noCache?'Browser storage unavailable':name+' on this device · sign in to sync'):
+ prefs.some(p=>p.busy||Object.keys(p.pending).length)?'Checking '+name.toLowerCase()+'…':name+' synced';
 }
 function workRow(k,single){
  const [name,group,phase,desc,def]=workApps[k],prefs=workspaceState?.config[k]||{};

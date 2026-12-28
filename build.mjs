@@ -4,7 +4,7 @@ const get=f=>fs.readFileSync('src/'+f,'utf8');
 const rich=await build({entryPoints:['src/rich-editor.js'],bundle:true,minify:true,format:'iife',platform:'browser',target:['es2022'],write:false,legalComments:'eof'});
 let html=get('page.html')
  .replace('/*style*/',()=>fs.readFileSync('node_modules/quill/dist/quill.core.css','utf8')+'\n'+['style','calendar','calendar-editor','workspace','search','home'].map(n=>get(n+'.css')).join('\n'))
- .replace('/*logic*/',()=>rich.outputFiles[0].text+'\n;'+['model','ui','views','edit','calendar-model','roadmap','search-auto','dictation','cloud-engine','cloud-ui','calendar','calendar-editor','budget','workspace-store','workspace','home-art','home-weather','home','events','search'].map(f=>f==='budget'?get('budget.js').replace('/*budget-source*/',()=>JSON.stringify(get('budget.html')).replaceAll('<','\\u003c')):get(f+'.js')).join('\n'));
+ .replace('/*logic*/',()=>rich.outputFiles[0].text+'\n;'+['model','ui','views','edit','calendar-model','roadmap','search-auto','dictation','cloud-engine','cloud-ui','calendar','calendar-editor','budget','workspace-store','workspace','home-art','home-cities','home-weather','home','events','search'].map(f=>f==='budget'?get('budget.js').replace('/*budget-source*/',()=>JSON.stringify(get('budget.html')).replaceAll('<','\\u003c')):get(f+'.js')).join('\n'));
 fs.mkdirSync('dist',{recursive:true});fs.writeFileSync('dist/index.html',html);
 
 await build({entryPoints:['src/cloud-client.js'],bundle:true,minify:true,format:'iife',platform:'browser',target:['es2022'],outfile:'dist/cloud-client.js',legalComments:'eof'});
