@@ -208,7 +208,7 @@ function workspaceHeader(){
   '<button type="button" data-home-add="Banking">'+icon('plus',16)+'Add a bank</button></div>';
  header.innerHTML='<div class="tm-head"><a href="#home" aria-label="TM Home" class="tm-logo">TM</a><div class="tm-nav" role="navigation" aria-label="Main">'+
  '<div class="tm-routes">'+routeLinks+'</div><div class="tm-launch">'+launchLinks+banking+'</div></div>'+
- '<div class="tm-actions"><button id="homeCloud" data-home-cloud hidden></button><button class="tm-custom" data-home-manage>'+icon('slider',17)+'Customize</button></div></div>';
+ '<div class="tm-actions"><button id="homeCloud" data-home-cloud hidden></button><button data-home-lock aria-label="Lock TM Home" title="Lock TM Home" hidden>'+icon('lock',18)+'</button><button class="tm-custom" data-home-manage>'+icon('slider',17)+'Customize</button></div></div>';
  updateHomeCloud();
 }
 function homeView(){
@@ -221,9 +221,11 @@ function homeView(){
 function updateHomeCloud(){
  const button=$('#homeCloud');if(!button)return;
  button.hidden=!cloudClient;
+ const lock=$('[data-home-lock]');
+ if(lock)lock.hidden=!window.tmPin?.enabled;
  const ok=cloudText()==='Synced to cloud';
  button.innerHTML=icon('cloud',17)+'<span>'+(ok?'Synced':escapeHTML(cloudText()))+'</span>';
- button.title=cloudText();
+ button.title=cloudText();button.setAttribute('aria-label',ok?'Synced':cloudText());
  button.toggleAttribute('data-warning',!!(cloudEngine?.conflict||cloudEngine?.error));
  const empty=$('.tm-panel[data-group="Agenda"] .tm-empty');
  if(empty&&!cloudUser&&cloudClient&&!homeLinkHidden('agenda')&&!empty.querySelector('button'))
@@ -267,6 +269,11 @@ function homeList(group){
 function homeManage(){
  const entries=homeEntries(true);
  let html='<div class="tm-controls"><a href="#apps" data-home-close>Pin apps</a><button class="tm-action" data-home-add="Quick">'+icon('plus',16)+'Add shortcut</button></div>';
+ if(window.tmPin){
+  const label=!cloudUser?'Sign in to set a PIN':window.tmPin.enabled?'Change PIN':'Set up PIN';
+  html+='<div class="tm-edit-row"><div><strong>Account PIN</strong><small>Lock TM Home on all your devices</small></div>'+
+   '<button data-home-pin>'+icon('lock',17)+label+'</button></div>';
+ }
  for(const [service,{name}] of Object.entries(homeGoogleServices)){
   html+='<div class="tm-edit-row"><div><strong>'+name+' account</strong><small>'+escapeHTML(homeState?.config[service]?.address||'Choose when opening '+name)+'</small></div>'+
    '<button data-home-google="'+service+'" aria-label="Edit '+name+' account">'+icon('edit',17)+'Edit</button></div>';
@@ -356,6 +363,8 @@ document.addEventListener('click',e=>{
  if(el.closest('#homeDialog')&&!homeDialogCurrent())return;
  if('homeClose' in d)dlg.close();
  if('homeManage' in d)homeManage();
+ if('homePin' in d){dlg.close();window.tmPin?.settings()}
+ if('homeLock' in d)window.tmPin?.lock();
  if(d.homeGoogle)editHomeGoogle(d.homeGoogle);
  if(d.homeAll)homeList(d.homeAll);
  if(d.homeAdd)homeEditor(d.homeAdd);

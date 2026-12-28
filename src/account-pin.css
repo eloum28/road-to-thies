@@ -1,0 +1,37 @@
+/* Keep the current view and its scroll position intact behind the lock. */
+html[data-tm-locked],html[data-tm-locked] body{overflow:hidden;background:#edf4f0}
+html[data-tm-locked] body>:not(#pinDialog),
+html[data-tm-locked] body>:not(#pinDialog) *{visibility:hidden!important;pointer-events:none!important}
+html[data-tm-locked] dialog:not(#pinDialog)::backdrop{display:none!important}
+#pinDialog{width:min(440px,calc(100vw - 28px));max-height:calc(100dvh - 28px);margin:auto;background:white;color:#193832;border:1px solid #dbe6e1;border-radius:20px;box-shadow:0 16px 56px #153c3024;overscroll-behavior:contain}
+#pinDialog::backdrop{background:#122e295e}
+html[data-tm-locked] #pinDialog::backdrop{background:linear-gradient(155deg,#fbf5e9,#edf4f0 56%,#d9ebe4)}
+#pinForm{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:clamp(20px,6vw,32px)}
+#pinForm .pinBrand{display:flex;align-items:center;gap:10px;color:#194d43;font-size:1rem;font-weight:650}
+#pinForm .pinBrand span{display:grid;place-items:center;width:40px;height:40px;background:#194d43;border-radius:13px;color:white;font:700 19px 'Segoe UI',sans-serif;letter-spacing:-1px}
+#pinTitle{font-size:1.6rem;line-height:1.2;letter-spacing:-.03em;margin-top:4px;text-wrap:balance}
+#pinForm p{font-size:.96rem;color:#465f58}
+#pinTitle+p{margin-top:-6px}
+#pinForm label{display:grid;gap:6px;font-weight:600;font-size:.94rem}
+#pinForm input{width:100%;min-width:0;min-height:48px;border:1px solid #acbfb8;border-radius:9px;padding:9px 12px;font-size:1rem;letter-spacing:normal;background:white;color:#173e34}
+#pinForm input[inputmode=numeric]{font-size:1.15rem;letter-spacing:.22em}
+#pinForm input::placeholder{font-size:1rem;letter-spacing:normal;font-weight:400;color:#637870}
+#pinForm :focus-visible{outline-color:#147969}
+#pinForm .pinHint{font-size:.87rem;color:#536963}
+#pinForm .pinCode{padding:12px;border-radius:10px;background:#edf5f1;font:600 1.125rem/1.65 ui-monospace,Consolas,monospace;text-align:center;text-wrap:balance;overflow-wrap:anywhere;user-select:all}
+#pinMessage{font-size:.92rem;font-weight:550;color:#95352a;overflow-wrap:anywhere}
+#pinMessage:empty{display:none}
+#pinForm .pinActions{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#pinForm button{flex:1 1 auto;min-height:44px;color:#116656;padding:8px 12px;border-radius:9px;font-size:.95rem}
+#pinForm button:hover:enabled{background:#edf5f1}
+#pinForm .pinPrimary{flex-basis:100%;background:#185e50;color:white}
+#pinForm .pinPrimary:hover:enabled{background:#114c40}
+@media print{
+ html[data-tm-locked] body,#pinDialog{display:none!important}
+}
+#pinStorageWarning{position:fixed;z-index:10;left:0;right:0;bottom:0;padding:10px 18px;background:#fff1cf;color:#783c0a;text-align:center;font-size:14px}
+.tm-actions [data-home-lock]{flex:none;min-width:34px;border-radius:9px;color:#116656;background:#e1eee9}
+@media(min-width:1161px) and (max-width:1380px), (max-width:420px){
+ .tm-actions:has([data-home-lock]:not([hidden])) #homeCloud span{display:none}
+ .tm-actions:has([data-home-lock]:not([hidden])) #homeCloud{min-width:28px}
+}

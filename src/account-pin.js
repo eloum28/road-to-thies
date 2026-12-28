@@ -1,0 +1,261 @@
+// The server decides whether the signed-in account is protected. Nothing in
+// browser storage, the URL or an exported desktop copy can unlock an account.
+window.tmPin=(()=>{
+ const dialog=$('#pinDialog');
+ if(!dialog||!window.thiesCloudClient)return null;
+ const idle=15*60*1000, channel='tm-home-lock';
+ let account=null,blocked=true,mode='',busy=false,checkPending=false,checking=0;
+ function curtain(on){
+  document.documentElement.toggleAttribute('data-tm-locked',on);
+ }
+ curtain(true);
+ function dismiss(){
+  mode='';
+  if(dialog.open)dialog.close();
+  dialog.replaceChildren();
+ }
+ const input=(id,label,code=false)=>'<label>'+label+'<input type="password" id="'+id+'" autocomplete="off" autocapitalize="none" spellcheck="false" required '+
+  (code?'maxlength="64"':'inputmode="numeric" minlength="6" maxlength="12" pattern="[0-9]{6,12}" title="Use 6 to 12 digits"')+'></label>';
+ const button=(action,label)=>'<button type="button" data-pin="'+action+'">'+label+'</button>';
+ function show(next,code){
+  mode=next;
+  const current=input('pinCurrent',next==='unlock'?'PIN':'Current PIN');
+  const fields=input('pinNew','New PIN')+input('pinConfirm','Confirm new PIN');
+  const cancel=button('cancel','Cancel'),back=button('unlock','Back to unlock');
+  const info='<p class="pinHint">Use 6 to 12 digits. Keep this PIN separate from your banking PIN. Save the recovery code you’ll see next.</p>';
+  const signout=button('signout','Sign out');
+  const forms={
+   enable:['Set up your PIN','Protect your synced TM Home on every device. Unlock online when you open it or after 15 minutes of inactivity.',fields+info+
+    '<p class="pinHint">Guest data, exported copies and separate sites keep their own access settings.</p>','Turn on PIN',cancel],
+   unlock:['Unlock TM Home','Enter your account PIN to open your workspace.',current,'Unlock',button('recover','Forgot PIN?')+signout],
+   change:['Change your PIN','Your other devices will lock. This replaces your previous recovery code.',current+fields+info,'Change PIN',button('remove','Turn off PIN')+cancel],
+   remove:['Turn off your PIN?','This removes the PIN from every device. Your account will still require sign-in.',current,'Turn off PIN',cancel],
+   recover:['Reset your PIN','Enter your saved recovery code and choose a new PIN for every device.',input('pinCurrent','Recovery code',true)+fields+info,'Reset PIN',back],
+   saved:['Save your recovery code','Keep this code in a safe place outside TM Home. You’ll need it if you forget your PIN.',
+    '<div class="pinCode"></div><p class="pinHint">This code is shown only once. Any previous code has expired.</p>','I’ve saved my code',''],
+   retry:['TM Home is locked','Connect to the internet to check your account and unlock your workspace.','','Try again',signout],
+   cache:['Device copy unavailable','Your saved copy couldn’t be opened. It has been left in place. Try again or use another synced device.','','Try again',signout]
+  };
+  const [title,body,content,submit,other]=forms[next];
+  dialog.innerHTML='<form id="pinForm" autocomplete="off"><div class="pinBrand"><span aria-hidden="true">TM</span> TM Home</div>'+
+   '<h2 id="pinTitle">'+title+'</h2><p>'+body+'</p>'+content+'<div id="pinMessage" role="status"></div>'+
+   '<div class="pinActions"><button class="pinPrimary" type="submit">'+submit+'</button>'+other+'</div></form>';
+  if(code)dialog.querySelector('.pinCode').textContent=code.match(/.{8}/g).join(' ').toUpperCase();
+  if(!dialog.open)dialog.showModal();
+  dialog.scrollTop=0;
+  dialog.querySelector('input,button')?.focus({preventScroll:true});
+ }
+ function message(text){
+  const el=$('#pinMessage');if(el)el.textContent=text;
+ }
+ function conceal(next){
+  blocked=true;curtain(true);
+  if(account)account.lease=null;
+  endDictation(true);
+  $('#finder')?.close();
+  if(next)show(next);
+ }
+ function access(a,action,params={}){
+  return cloudClient.rpc('tm_home_pin',{p_owner:a.user.id,p_action:action,...params})
+   .abortSignal(AbortSignal.timeout(16000)).then(({data,error})=>{
+    if(error||!data||(!data.error&&typeof data.enabled!=='boolean'))throw Error('Account check failed.');
+    return data;
+   });
+ }
+ function notify(a){
+  try{localStorage.setItem(channel,JSON.stringify({id:a.user.id,at:Date.now()}))}catch{}
+ }
+ function lock(manual=false){
+  const a=account;
+  if(!a?.enabled||blocked)return;
+  const lease=a.lease;
+  conceal('unlock');
+  if(manual)notify(a);
+  // Manual lock also revokes other tabs sharing this browser session.
+  void access(a,'lock',{p_lease:manual?null:lease}).catch(()=>{});
+ }
+ function warn(){
+  const banner=$('#pinStorageWarning');
+  if(banner)banner.hidden=!pinCache.failed;
+ }
+ async function enter(a,data){
+  if(a!==account)return;
+  if(data.enabled&&(!data.unlocked||!data.lease||!data.cache))throw Error('Unlock required.');
+  a.enabled=data.enabled;
+  a.lease=data.lease||null;
+  const encrypted=!!data.cache;
+  if(!a.ready||a.encrypted!==encrypted){
+   curtain(true);
+   try{await pinCache.open(a.user.id,data.cache)}
+   catch{if(a===account)conceal('cache');return}
+   if(account!==a)return;
+   a.encrypted=encrypted;
+  }
+  a.last=Date.now();a.checked=a.last;
+  const resume=a.ready;
+  a.ready=true;blocked=false;
+  dismiss();curtain(false);warn();
+  if(data.recovery)show('saved',data.recovery);
+  if(!resume)await activateCloud({user:a.user});
+  else{
+   updateHomeCloud();
+   void tickCloud();void workspaceSync();void syncBudget();
+  }
+ }
+ async function check(a,initial=false){
+  if(!a||a!==account||(!initial&&(blocked||busy||checking)))return;
+  const ticket=++a.seq;
+  checking=ticket;
+  try{
+   const result=await access(a,a.lease?'renew':'status',{p_lease:a.lease});
+   if(a!==account||a.seq!==ticket||(!initial&&(blocked||busy)))return;
+   if(result.error)throw Error();
+   a.checked=Date.now();
+   if(result.enabled&&(!a.lease||!result.unlocked)){
+    a.enabled=true;conceal('unlock');return;
+   }
+   if(initial||a.enabled!==result.enabled)await enter(a,result);
+  }catch{
+   if(a===account&&a.seq===ticket&&(initial||(!blocked&&!busy))){
+    // Never fall back to a previously cached signed-in workspace when the
+    // account's current protection cannot be verified.
+    conceal(a.enabled?'unlock':'retry');
+   }
+  }finally{
+   if(account===a&&checking===ticket)checking=0;
+  }
+ }
+ async function auth(session){
+  const user=session?.user&&!session.user.is_anonymous?session.user:null;
+  if(user&&user.id===account?.user.id)return; // token refresh
+  const old=account;
+  const a=account=user?{user,seq:0,enabled:false,ready:false,lease:null}:null;
+  blocked=true;curtain(true);checking=0;busy=false;
+  dismiss();
+  if(old){
+   endDictation(true);
+   for(const el of document.querySelectorAll('dialog[open]'))el.close();
+   await activateCloud(null);
+   if(account!==a)return;
+   pinCache.close();warn();
+  }
+  if(!a){
+   blocked=false;curtain(false);cloudUpdate();return;
+  }
+  if(cloudDialog?.open)cloudDialog.close();
+  await check(a,true);
+ }
+ function failure(error,seconds){
+  if(error==='wait')return 'Too many attempts. Try again in '+Math.max(1,Math.ceil(seconds/60))+' min.';
+  if(error==='incorrect')return mode==='recover'?'That recovery code didn’t match.':'That PIN didn’t match. Try again.';
+  return 'Check your entries and try again.';
+ }
+ async function submit(event){
+  event.preventDefault();
+  const a=account;
+  if(!a||busy)return;
+  if(mode==='saved'){dismiss();return}
+  const next=$('#pinNew')?.value,confirm=$('#pinConfirm')?.value;
+  let current=$('#pinCurrent')?.value;
+  if(next!==confirm){message('The new PINs don’t match.');return}
+  if(mode==='recover'){
+   current=current.replace(/[\s-]/g,'').toLowerCase();
+   if(!/^[a-f0-9]{32}$/.test(current)){message('Enter all 32 characters of your recovery code.');return}
+  }
+  if(mode==='change'&&next===current){message('Choose a different new PIN.');return}
+  const action=mode;
+  const form=event.target;
+  busy=true;++a.seq;checking=0;
+  for(const el of form.elements)el.disabled=true;
+  try{
+   if(action==='retry'||action==='cache'){await check(a,true);return}
+   const data=await access(a,action,{p_current:current||null,p_new:next||null});
+   if(a!==account||action!==mode)return;
+   if(data.error==='changed'){await check(a,true);return}
+   if(data.error){
+    message(failure(data.error,data.seconds));
+    if($('#pinCurrent'))$('#pinCurrent').value='';
+    return;
+   }
+   if(action!=='unlock')notify(a);
+   await enter(a,data);
+   if(action==='remove'&&a===account)toast('PIN turned off on all devices.');
+  }catch{
+   if(a===account&&action===mode)message('Couldn’t confirm the change. Check your connection and try again.');
+  }finally{
+   if(a===account){
+    busy=false;
+    for(const el of form.elements)el.disabled=false;
+    if(dialog.open&&action===mode)$('#pinCurrent')?.focus();
+    if(checkPending){checkPending=false;void check(a)}
+   }
+  }
+ }
+ dialog.addEventListener('submit',submit);
+ dialog.addEventListener('keydown',e=>e.stopPropagation());
+ dialog.addEventListener('cancel',e=>{
+  e.preventDefault();
+  if(!busy&&!blocked&&mode!=='saved')dismiss();
+ });
+ dialog.addEventListener('click',async e=>{
+  const cmd=e.target.closest('[data-pin]')?.dataset.pin;
+  if(!cmd||busy)return;
+  if(cmd==='signout'){
+   busy=true;
+   try{
+    try{await pinCache.flush()}catch{
+     if(!window.confirm('Device storage failed. Signing out may lose unsynced changes. Continue?'))return;
+    }
+    const {error}=await cloudClient.auth.signOut({scope:'local'});
+    if(error)throw error;
+    await auth(null);
+   }catch{message('Couldn’t sign out. Reconnect and try again.')}
+   finally{busy=false}
+  }else if(cmd==='cancel')dismiss();
+  else show(cmd);
+ });
+ function activity(){
+  const a=account;
+  if(!a||blocked||document.hidden)return;
+  if(a.enabled&&Date.now()-a.last>=idle){lock();return}
+  a.last=Date.now();
+ }
+ function watch(target){
+  for(const type of ['keydown','pointerdown','pointermove','wheel','touchstart','input'])
+   target.addEventListener(type,activity,{capture:true,passive:true});
+ }
+ function poll(force=false){
+  const a=account;
+  if(!a||blocked)return;
+  if(a.enabled&&Date.now()-a.last>=idle){lock();return}
+  warn();
+  if(!document.hidden&&(force||Date.now()-a.checked>=30000))void check(a);
+ }
+ watch(window);
+ window.addEventListener('storage',e=>{
+  if(e.key!==channel||!account)return;
+  try{if(JSON.parse(e.newValue).id!==account.user.id)return}catch{return}
+  if(busy){checkPending=true;return}
+  if(!blocked){
+   conceal();
+   void check(account,true);
+  }
+ });
+ window.addEventListener('focus',()=>poll(true));
+ window.addEventListener('online',()=>{if(mode==='retry'&&!busy)void check(account,true);else poll(true)});
+ window.addEventListener('pagehide',()=>{if(account?.enabled&&!blocked)conceal('unlock')});
+ window.addEventListener('beforeunload',e=>{
+  if(pinCache.busy||pinCache.failed){e.preventDefault();e.returnValue=true}
+ });
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll(true)});
+ setInterval(poll,3000);
+ return {auth,watch,lock:()=>lock(true),
+  get locked(){return blocked},
+  get enabled(){return !!account?.enabled},
+  settings(){
+   if(blocked)return;
+   if(!account?.ready){openCloudDialog();return}
+   show(account.enabled?'change':'enable');
+  }
+ };
+})();

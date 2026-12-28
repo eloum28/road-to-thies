@@ -36,6 +36,7 @@ const ctx=vm.createContext({
  drawChart:noop,initCloud:noop,endDictation:noop,budgetView:noop,mountBudget:noop,
  overview:noop,projectsView:noop,debtsView:noop,notebookView:noop,noteCurrent:noop,saveNotebookText:noop
 });
+ctx.pinCache=ctx.localStorage;
 for(const name of ['model','ui','calendar-model','calendar','workspace-store','workspace','home-art','home-weather','home','events']){
  const path='src/'+name+'.js';
  if(name==='workspace')ctx.document.addEventListener=(type,fn)=>{if(type==='click')ctx.menuClick=fn};
