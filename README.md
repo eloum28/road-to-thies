@@ -66,7 +66,7 @@ The hosted app starts blank for each visitor. Signed-in users can only access th
 
 ## Account PIN
 
-Sign in and choose **Customize → Account PIN → Set up PIN**. Pick 6–12 digits and save the one-time recovery code outside TM Home. To change or turn off the PIN, open **Customize → Change PIN** and enter the current PIN. Use **Forgot PIN?** on the lock screen to reset it with the code. A change or reset replaces the recovery code and revokes previous unlocks.
+Sign in and choose **Customize → Account PIN → Set up PIN**. Pick 4–12 digits and save the one-time recovery code outside TM Home. To change or turn off the PIN, open **Customize → Change PIN** and enter the current PIN. Use **Forgot PIN?** on the lock screen to reset it with the code. A change or reset replaces the recovery code and revokes previous unlocks.
 
 The PIN is optional. It protects the synced workspace, including direct links, after sign-in. An internet connection is needed to check the account when opening TM Home. Use the padlock to lock immediately. The page also locks after 15 minutes of inactivity. Other open devices recheck at least every 30 seconds while active and when returning to the app. Refresh old tabs on each device to load the new version. Each browser upgrades its local synced copies after unlocking. Resolve any device storage warning before leaving. Guest data, exported files, separate sites and copies on devices still running an old version have independent access.
 

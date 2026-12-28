@@ -61,20 +61,36 @@ const submit=(old,next,confirmation=next)=>{
  if(next){fields['#pinNew'].value=next;fields['#pinConfirm'].value=confirmation}
  return dialog.listeners.submit({preventDefault:noop,target:{elements:[]}});
 };
-const first=String(randomInt(100000,1000000)),second='00'+first;
+// This VM submits forms directly, so also check the browser's actual constraints.
+function checkPinFields(count){
+ const inputs=dialog.markup.match(/<input\b[^>]*inputmode="numeric"[^>]*>/g)||[];
+ assert.equal(inputs.length,count);
+ for(const input of inputs){
+  assert.match(input,/minlength="4"/);
+  assert.match(input,/maxlength="12"/);
+  const pattern=new RegExp('^(?:'+input.match(/pattern="([^"]+)"/)[1]+')$');
+  for(let length=3;length<=13;length++)
+   assert.equal(pattern.test('0'.repeat(length)),length>=4&&length<=12);
+  assert.ok(!pattern.test('12a4')&&!pattern.test('123 4'));
+ }
+}
+const first='00'+randomInt(10,100),legacy=String(randomInt(100000,1000000)),second=legacy+legacy;
 assert.ok(mask);
 await controller.auth(null);
 assert.ok(!mask&&!controller.enabled);
 await controller.auth(session);
 assert.deepEqual(logs,['status','cache','activate']);
 controller.settings();assert.match(dialog.markup,/Set up your PIN/);
+checkPinFields(2);
 await submit(null,first,second);
 assert.ok(!current);assert.match(fields['#pinMessage'].textContent,/match/);
 await submit(null,first);
+assert.equal(current,first);
 assert.equal(fields.code.textContent.replaceAll(' ','').toLowerCase(),code);
 await submit();
 assert.ok(!dialog.open&&controller.enabled);
 controller.lock();assert.ok(mask&&dialog.open&&!lease);
+checkPinFields(1);
 let prevented=false;dialog.listeners.cancel({preventDefault(){prevented=true}});
 assert.ok(prevented&&mask);
 await controller.auth(session);
@@ -82,19 +98,23 @@ assert.ok(mask,'Auth refresh cannot open the workspace');
 await submit(second);
 assert.ok(mask);assert.match(fields['#pinMessage'].textContent,/match/);
 await submit(first);assert.ok(!mask&&lease);
-controller.settings();await submit(first,second);
+controller.settings();checkPinFields(3);await submit(first,legacy);await submit();
+controller.lock();await submit(legacy);assert.ok(!mask&&lease);
+controller.settings();await submit(legacy,second);
 assert.equal(current,second);await submit();
 now+=15*60000;poll();assert.ok(mask);
 await submit(second);assert.ok(!mask);
 lease=null;now+=31000;poll();await tick();
 assert.ok(mask,'Another device revoked access');
-await action('recover');await submit(code.toUpperCase(),first);await submit();
+await action('recover');checkPinFields(2);
+assert.match(dialog.markup,/<input[^>]*id="pinCurrent"[^>]*maxlength="64"/);
+await submit(code.toUpperCase(),first);await submit();
 assert.equal(current,first);assert.ok(!mask);
 await controller.auth(null);logs.length=0;
 await controller.auth(session);
 assert.ok(!read&&mask);assert.deepEqual(logs,['status']);
 await submit(first);assert.ok(read&&!mask);
-controller.settings();await action('remove');await submit(first);
+controller.settings();await action('remove');checkPinFields(1);await submit(first);
 assert.ok(!controller.enabled&&!mask);
 await controller.auth(null);offline=true;
 await controller.auth(session);

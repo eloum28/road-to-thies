@@ -87,7 +87,7 @@ begin
     return jsonb_build_object('error','changed');
   end if;
   if p_action in ('enable','change','recover') and
-     (p_new is null or p_new !~ '^[0-9]{6,12}$') then
+     (p_new is null or p_new !~ '^[0-9]{4,12}$') then
     return jsonb_build_object('error','invalid');
   end if;
   if enabled then
@@ -96,7 +96,7 @@ begin
     end if;
     if p_action='recover' then
       valid := p_current ~ '^[0-9a-f]{32}$' and extensions.digest(p_current,'sha256')=a.recovery_hash;
-    elsif p_current ~ '^[0-9]{6,12}$' then
+    elsif p_current ~ '^[0-9]{4,12}$' then
       valid := extensions.crypt(p_current,a.verifier)=a.verifier;
     end if;
     if valid is not true then

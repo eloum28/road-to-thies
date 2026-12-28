@@ -15,14 +15,14 @@ window.tmPin=(()=>{
   dialog.replaceChildren();
  }
  const input=(id,label,code=false)=>'<label>'+label+'<input type="password" id="'+id+'" autocomplete="off" autocapitalize="none" spellcheck="false" required '+
-  (code?'maxlength="64"':'inputmode="numeric" minlength="6" maxlength="12" pattern="[0-9]{6,12}" title="Use 6 to 12 digits"')+'></label>';
+  (code?'maxlength="64"':'inputmode="numeric" minlength="4" maxlength="12" pattern="[0-9]{4,12}" title="Use 4 to 12 digits"')+'></label>';
  const button=(action,label)=>'<button type="button" data-pin="'+action+'">'+label+'</button>';
  function show(next,code){
   mode=next;
   const current=input('pinCurrent',next==='unlock'?'PIN':'Current PIN');
   const fields=input('pinNew','New PIN')+input('pinConfirm','Confirm new PIN');
   const cancel=button('cancel','Cancel'),back=button('unlock','Back to unlock');
-  const info='<p class="pinHint">Use 6 to 12 digits. Keep this PIN separate from your banking PIN. Save the recovery code you’ll see next.</p>';
+  const info='<p class="pinHint">Use 4 to 12 digits. Keep this PIN separate from your banking PIN. Save the recovery code you’ll see next.</p>';
   const signout=button('signout','Sign out');
   const forms={
    enable:['Set up your PIN','Protect your synced TM Home on every device. Unlock online when you open it or after 15 minutes of inactivity.',fields+info+
