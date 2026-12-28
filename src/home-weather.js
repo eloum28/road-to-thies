@@ -3,8 +3,8 @@ const usFlag='<svg width="24" height="16" viewBox="0 0 24 16" aria-label="United
  '<rect width="24" height="16" fill="#fff"/><path stroke="#bb3f49" stroke-width="1.25" d="M0 .62H24M0 3.08H24M0 5.54H24M0 8H24M0 10.46H24M0 12.92H24M0 15.38H24"/>'+
  '<path fill="#344e7e" d="M0 0h11v8.6H0z"/><path stroke="#fff" stroke-dasharray="1 1" d="M1 1.5h9M2 3.4h7M1 5.3h9M2 7.2h7"/></svg>';
 const homeCities=[
- {label:'Shrewsbury, MA',zone:'America/New_York',unit:'F',flag:usFlag},
- {label:'Thiès, Senegal',zone:'Africa/Dakar',unit:'C',flag}
+ {label:'Shrewsbury, MA',zone:'America/New_York',windUnit:'mph',flag:usFlag},
+ {label:'Thiès, Senegal',zone:'Africa/Dakar',windUnit:'km/h',flag}
 ];
 const homeZoneFormats=homeCities.map(city=>new Intl.DateTimeFormat('en-US',{
  timeZone:city.zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZoneName:'short'
@@ -79,9 +79,14 @@ function weatherIcon(kind){
  const shape=kind==='sun'?sun:kind==='moon'?extra.moon:kind==='mixed'?'<g transform="translate(10 0) scale(.7)">'+sun+'</g><g transform="translate(0 5)">'+cloud+'</g>':cloud+(extra[kind]||'');
  return '<svg class="tm-weather-icon" width="30" height="30" viewBox="0 0 32 32" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+shape+'</svg>';
 }
-function homeDegrees(value,unit,short=false){
- if(!Number.isFinite(value))return '—';
- return Math.round(unit==='F'?value*9/5+32:value)+'°'+(short?'':unit);
+function homeDegrees(celsius){
+ if(!Number.isFinite(celsius))return '—';
+ // Convert the original reading before rounding either unit.
+ return Math.round(celsius*9/5+32)+'°F / '+Math.round(celsius)+'°C';
+}
+function homeRange(day){
+ return '<span class="tm-range"><span><b>High</b> '+homeDegrees(day.hi)+'</span>'+
+  '<span><b>Low</b> '+homeDegrees(day.lo)+'</span></span>';
 }
 function homePrecip(p){
  return Number.isFinite(p)&&p>=0&&p<=100?'<span class="tm-precip" title="Highest hourly chance of precipitation"><svg aria-hidden="true" width="13" height="15" viewBox="0 0 16 18"><path d="M8 1C6 5 2 8 2 11a6 6 0 0 0 12 0C14 8 10 5 8 1Z" fill="#97c5d9" stroke="#426d88" stroke-width="1.3"/></svg>'+Math.round(p)+'%</span>':'';
@@ -102,12 +107,12 @@ function homeReading(row,now,day){
  return {c,stamp,days,today:days.find(d=>d.date===day)};
 }
 function weatherSummary(reading,i,stale){
- const {c,today}=reading,city=homeCities[i],deg=v=>homeDegrees(v,city.unit,true);
+ const {c,today}=reading,city=homeCities[i];
  const [label,kind]=weatherKind(c.weather_code,c.is_day===0);
  return '<button type="button" data-forecast="'+i+'" aria-haspopup="dialog" title="View forecast for '+city.label+'">'+
-  '<span class="tm-conditions">'+weatherIcon(kind)+'<strong>'+homeDegrees(c.temperature_2m,city.unit)+'</strong><span>'+label+'</span>'+icon('next',14)+'</span>'+
-  '<span class="tm-outlook">'+(stale?'Last update '+calTime({time:c.time.slice(11)}):today?
-   '<span>H<span class="tm-wide">igh</span> '+deg(today.hi)+'</span><span>L<span class="tm-wide">ow</span> '+deg(today.lo)+'</span>'+homePrecip(today.precip):'View forecast')+'</span></button>';
+  '<span class="tm-conditions">'+weatherIcon(kind)+'<strong>'+homeDegrees(c.temperature_2m)+'</strong>'+icon('next',14)+'</span>'+
+  '<span class="tm-outlook">'+label+(today&&!stale?homePrecip(today.precip):'')+'</span>'+
+  (stale?'Last update '+calTime({time:c.time.slice(11)}):today?homeRange(today):'View forecast')+'</button>';
 }
 const homeWeather={rows:[],next:0,busy:false,failed:false};
 function currentReadings(){
@@ -146,17 +151,17 @@ async function refreshWeather(force=false){
 function showForecast(i){
  const city=homeCities[i],reading=currentReadings()[i];
  if(!reading){refreshWeather(true);return}
- const {c,days,today}=reading,imperial=city.unit==='F';
+ const {c,days,today}=reading;
  const [description,kind]=weatherKind(c.weather_code,c.is_day===0);
- const wind=Number.isFinite(c.wind_speed_10m)?Math.round(c.wind_speed_10m*(imperial?0.621371:1))+(imperial?' mph':' km/h'):'—';
+ const wind=Number.isFinite(c.wind_speed_10m)?Math.round(c.wind_speed_10m*(city.windUnit==='mph'?0.621371:1))+' '+city.windUnit:'—';
  const humidity=Number.isFinite(c.relative_humidity_2m)?Math.round(c.relative_humidity_2m)+'%':'—';
  const forecast=days.map(d=>{
   const [name,glyph]=weatherKind(d.code);
-  return '<li><b>'+(d===today?'Today':calFmt(d.date,{weekday:'short'}))+'</b><span>'+weatherIcon(glyph)+name+'</span>'+
-   homePrecip(d.precip)+'<strong>'+homeDegrees(d.hi,city.unit,true)+' / '+homeDegrees(d.lo,city.unit,true)+'</strong></li>';
+  return '<li><b>'+(d===today?'Today':calFmt(d.date,{weekday:'short'}))+'</b><span class="tm-sky">'+weatherIcon(glyph)+name+'</span>'+
+   homePrecip(d.precip)+homeRange(d)+'</li>';
  }).join('');
- homeDialog(city.label,'<div class="tm-forecast"><div class="tm-conditions">'+weatherIcon(kind)+'<strong>'+homeDegrees(c.temperature_2m,city.unit)+'</strong>'+description+'</div>'+
-  '<p>Feels like '+homeDegrees(c.apparent_temperature,city.unit)+' · Humidity '+humidity+' · Wind '+wind+'</p>'+
+ homeDialog(city.label,'<div class="tm-forecast"><div class="tm-conditions">'+weatherIcon(kind)+'<strong>'+homeDegrees(c.temperature_2m)+'</strong>'+description+'</div>'+
+  '<p>Feels like '+homeDegrees(c.apparent_temperature)+' · Humidity '+humidity+' · Wind '+wind+'</p>'+
   (today?'<p>Sunrise '+today.rise+' · Sunset '+today.set+'</p>':'')+
   '<ul>'+forecast+'</ul><div class="tm-forecast-foot"><span>Updated '+calTime({time:c.time.slice(11)})+' local time</span>'+weatherCredit()+'</div></div>');
 }

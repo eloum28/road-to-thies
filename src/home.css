@@ -52,28 +52,44 @@ body.atHome{display:block;background:#f6f8f7;color:#1a302f}
 .tm-city small{font-weight:550;color:#586d63;font-size:13px;letter-spacing:0}
 .tm-city time{display:flex;align-items:baseline;gap:7px;font:600 clamp(37px,3.3vw,49px)/1.1 "Segoe UI",Arial,sans-serif;letter-spacing:-.05em;font-variant-numeric:tabular-nums;color:#123e34;margin:4px 0 6px}
 .tm-city time span{font-size:.43em;letter-spacing:-.025em}
-.tm-weather{display:flex;align-items:center;min-height:56px;color:#51655f;font-size:14px}
-.tm-weather button{display:flex;align-items:flex-start;flex-direction:column;gap:3px;color:#26473e;text-align:left;font-weight:500;border-radius:8px}
+.tm-weather{container-type:inline-size;display:flex;align-items:flex-start;min-height:76px;color:#51655f;font-size:14px}
+.tm-weather button{display:flex;align-items:flex-start;flex-direction:column;gap:3px;max-width:100%;color:#26473e;text-align:left;font-weight:500;border-radius:8px}
 .tm-conditions,.tm-outlook,.tm-precip,.tm-forecast-foot{display:flex;align-items:center}
 .tm-conditions{gap:7px;font-size:15px;line-height:1.22}
-.tm-conditions strong{font-size:22px;font-weight:650;letter-spacing:-.035em}
+.tm-conditions strong{font-size:22px;font-weight:650;letter-spacing:-.035em;white-space:nowrap}
 .tm-conditions>svg:last-child{color:#50776a}
 .tm-weather button:hover .tm-conditions{color:#00705a}
 .tm-weather button:hover .tm-conditions strong{text-decoration:underline;text-underline-offset:3px}
-.tm-outlook{gap:15px;color:#435e54;font-size:14px}
+.tm-outlook{gap:2px 12px;color:#36584c;font-size:14px;flex-wrap:wrap}
+.tm-range{display:flex;gap:2px 15px;flex-wrap:wrap;color:#26473e;font-size:13px;font-weight:550}
+.tm-range>span{white-space:nowrap}
+.tm-range b{display:inline-block;min-width:2.3em;color:#51665e;font-weight:500}
+@container (max-width:270px){
+ .tm-weather .tm-range{flex-direction:column}
+ .tm-weather button{gap:4px}
+}
+@container (max-width:165px){
+ .tm-weather .tm-conditions{gap:4px}
+ .tm-weather .tm-conditions strong{font-size:clamp(16px,11.5cqi,19px)}
+ .tm-weather .tm-range{font-size:12px}
+}
+@container (max-width:145px){
+ .tm-weather .tm-conditions>svg:last-child{display:none}
+ .tm-weather .tm-conditions .tm-weather-icon{width:20px;height:20px}
+}
 .tm-precip{gap:4px;color:#325d79}
 .tm-weather-credit{display:inline-flex;align-items:center;gap:3px;font-size:12px}
 .tm-hero>.tm-weather-credit{position:absolute;right:16px;bottom:11px;color:#fffdf5;background:#103e36d9;border-radius:6px;padding:3px 7px}
 .tm-weather-credit:hover{text-decoration:underline!important}
 .tm-hero>.tm-weather-credit:hover{color:white}
-.tm-forecast .tm-conditions{margin:7px 0 12px;font-size:17px}
+.tm-forecast .tm-conditions{margin:7px 0 12px;font-size:17px;flex-wrap:wrap}
 .tm-forecast .tm-conditions strong{font-size:32px}
 .tm-forecast p{font-size:14px;color:#435e54;margin:6px 0}
 .tm-forecast ul{padding:0;margin:18px 0 12px;list-style:none}
-.tm-forecast li{display:grid;grid-template-columns:55px 1fr 55px 80px;align-items:center;gap:6px;padding:12px 0;border-top:1px solid #e1e7e4;font-size:14px}
-.tm-forecast li>span{display:flex;gap:6px;align-items:center}
+.tm-forecast li{display:grid;grid-template-columns:51px 1fr 60px 139px;align-items:center;gap:6px;padding:10px 0;border-top:1px solid #e1e7e4;font-size:14px}
+.tm-forecast .tm-sky{display:flex;gap:6px;align-items:center}
 .tm-forecast li svg.tm-weather-icon{width:23px;height:23px}
-.tm-forecast li strong{grid-column:4;text-align:right}
+.tm-forecast .tm-range{grid-column:4;flex-direction:column;font-size:14px}
 .tm-forecast-foot{justify-content:space-between;gap:8px;flex-wrap:wrap;color:#50665b;font-size:12px}
 .tm-query,#tmLocal,#tmWeb{display:flex;align-items:center}
 .tm-query{width:100%;height:52px;padding:4px 5px 4px 16px;gap:6px;background:white;border:1px solid #d9ded9;box-shadow:0 3px 10px #553a1410;border-radius:14px}
@@ -215,31 +231,30 @@ body.atHome{display:block;background:#f6f8f7;color:#1a302f}
  .tm-city h2 svg{width:19px}
  .tm-city+.tm-city{padding-left:12px}
  .tm-city time{font-size:clamp(31px,8.3vw,39px);margin:4px 0;gap:4px}
- .tm-weather{min-height:72px;align-items:flex-start}
- .tm-conditions{display:grid;grid-template-columns:auto auto 1fr;gap:2px 5px;font-size:13px}
- .tm-conditions>span{grid-row:2;grid-column:1/-1}
+ .tm-weather{min-height:90px}
+ .tm-conditions{gap:5px}
  .tm-conditions .tm-weather-icon{width:24px;height:24px}
- .tm-weather button{gap:5px}
- .tm-outlook{font-size:12px;gap:7px;flex-wrap:wrap}
- .tm-outlook .tm-precip{gap:1px}
- .tm-forecast .tm-conditions{display:flex}
- .tm-forecast li{grid-template-columns:42px 1fr 45px 63px;gap:4px;font-size:13px}
- .tm-forecast li>span{gap:3px}
+ .tm-outlook{font-size:13px;column-gap:7px}
+ .tm-outlook .tm-precip{gap:2px}
+ .tm-forecast .tm-conditions strong{font-size:26px}
+ .tm-forecast li{grid-template-columns:auto 1fr 132px;gap:4px 8px;font-size:13px}
+ .tm-forecast .tm-sky{grid-row:2;grid-column:1/3;gap:4px}
+ .tm-forecast .tm-precip{grid-row:1;grid-column:2}
+ .tm-forecast .tm-range{grid-row:1/3;grid-column:3;font-size:13px}
  #homeDialog:has(.tm-forecast){padding-inline:13px}
 }
 @media(max-width:470px){
  .tm-city h2{display:grid;grid-template-columns:auto 1fr;gap:3px 6px}
  .tm-city small{grid-column:1/-1;font-size:12px}
- .tm-outlook{column-gap:6px}
- .tm-outlook>span{white-space:nowrap}
 }
 @media(max-width:390px){
  .tm-city h2{font-size:13px}
  .tm-city+.tm-city{padding-left:8px}
  .tm-outlook{font-size:12px;column-gap:5px}
- .tm-outlook .tm-wide{display:none}
  .tm-outlook .tm-precip svg{width:10px}
- .tm-forecast li>span:not(.tm-precip) svg{display:none}
+ .tm-forecast li{grid-template-columns:auto 1fr 117px}
+ .tm-forecast .tm-range{font-size:12px}
+ .tm-forecast .tm-sky svg{display:none}
 }
 @media(max-width:640px){
  .tm-nav>div>a svg{height:19px;width:19px}.tm-nav a[aria-current]{background:#e5eeea}
