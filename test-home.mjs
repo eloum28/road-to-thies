@@ -53,6 +53,9 @@ function checkMenu(current,kind='page'){
  assert.match(bar,/data-home-manage/);
  assert.doesNotMatch(nodes['#page'].innerHTML||'',/class="tm-nav"/);
  assert.deepEqual(Array.from(bar.matchAll(/<a href="#([^"]+)"( aria-current="[^"]+")?>/g),m=>m[1]),['home','roadmap','calendar','budget','apps']);
+ const launches=Array.from(bar.matchAll(/<a data-launch="([^"]+)" href="([^"]+)" target="_blank" rel="noopener noreferrer"[^>]*>.*?<\/svg>([^<]+)<\/a>/g),m=>m.slice(1));
+ assert.deepEqual(launches.map(([id,,label])=>[id,label]),[['atlas','Morning Atlas'],['inbox','Gmail'],['drive','Google Drive']]);
+ for(const [id,url] of launches)assert.equal(url,ctx.homeEntries(true).find(l=>l.id===id).url.replaceAll('&','&amp;'));
  assert.doesNotMatch(nodes['#nav'].innerHTML,/href="#(home|roadmap|calendar|budget|apps)"/);
  assert.equal((bar.match(/aria-current=/g)||[]).length,current?1:0);
  if(current)assert.ok(bar.includes('href="#'+current+'" aria-current="'+kind+'"'));
@@ -95,6 +98,7 @@ assert.equal(driveURL.origin,'https://drive.google.com');
 assert.deepEqual(driveURL.searchParams.getAll('authuser'),[driveAddress]);
 assert.ok(ctx.homeShortcut(driveEntry()).includes('example%2Bfiles%40example.com'));
 assert.deepEqual(mailEntries().map(l=>l.url),mailTargets);
+checkMenu('home');
 ctx.changeHomeRecord('drive',{address:''});
 checkChooser(driveEntry(),'drive.google.com');
 assert.deepEqual(mailEntries().map(l=>l.url),mailTargets);
@@ -113,6 +117,8 @@ ctx.workspaceAccount();
 checkChooser(driveEntry(),'drive.google.com');
 for(const entry of mailEntries())checkChooser(entry,'mail.google.com');
 assert.doesNotMatch(nodes['#page'].innerHTML,/authuser=|example%2B(?:work|files)%40example\.com/);
+assert.doesNotMatch(nodes['#tmHeader'].innerHTML,/authuser=|example%2B(?:work|files)%40example\.com/);
+checkMenu('home');
 ctx.cloudUser=null;
 ctx.workspaceAccount();
 for(const e of entries){
@@ -172,15 +178,17 @@ location.hash='#budget';
 ctx.render();
 let prompts=0;
 ctx.window.confirm=()=>{prompts++;return false};
-function prevented(hash,ctrlKey=false){
+function prevented(hash,ctrlKey=false,target=''){
  let blocked=false;
- ctx.menuClick({target:{closest:sel=>sel.includes('#tmHeader')?{hash}:null},ctrlKey,button:0,preventDefault(){blocked=true}});
+ ctx.menuClick({target:{closest:sel=>sel.includes('#tmHeader')?{hash,target}:null},ctrlKey,button:0,preventDefault(){blocked=true}});
  return blocked;
 }
 ctx.budgetWindow=()=>({editingBudget:()=>true});
 assert.ok(prevented('#apps'));
 assert.ok(!prevented('#budget'));
 assert.ok(!prevented('#apps',true));
+assert.ok(!prevented('#inbox',false,'_blank'));
+assert.ok(!prevented('',false,'_blank'));
 ctx.budgetWindow=noop;
 nodes['#calQuick input']={value:'Unfinished event'};
 assert.ok(prevented('#roadmap'));
@@ -195,6 +203,34 @@ nodes['#homeDialog']={open:true,dataset:{owner:'previous-user'},close(){closed=t
 ctx.workspacePaint();
 assert.ok(closed);
 delete nodes['#homeDialog'];
+
+// Sync in place on a non-Home view, even when the corresponding Home tile is hidden.
+const header=nodes['#tmHeader'],destinations=new Map();
+header.firstElementChild={};
+header.querySelector=selector=>({
+ getAttribute:key=>destinations.get(selector),
+ setAttribute(key,value){assert.equal(key,'href');destinations.set(selector,value)}
+});
+const launch=id=>destinations.get('[data-launch="'+id+'"]');
+const budgetContent=nodes['#page'].innerHTML;
+ctx.setHomeLinkHidden('inbox',true);
+ctx.changeHomeRecord('gmail',{address:mailbox});
+ctx.changeHomeRecord('drive',{address:driveAddress});
+assert.equal(launch('inbox'),mailTargets[0]);
+assert.equal(launch('drive'),driveURL.href);
+assert.equal(launch('atlas'),edition);
+ctx.changeShortcut('atlas',{url:'https://morningatlas.vercel.app/'});
+assert.equal(launch('atlas'),'https://tmnews.gestionimo.com/');
+ctx.cloudUser={id:'new-session'};
+ctx.workspaceAccount();
+checkChooser({url:launch('inbox')},'mail.google.com');
+checkChooser({url:launch('drive')},'drive.google.com');
+assert.equal(nodes['#page'].innerHTML,budgetContent);
+ctx.cloudUser=null;
+ctx.workspaceAccount();
+delete header.firstElementChild;
+delete header.querySelector;
+console.log('Header shortcuts update on account and edition changes without leaving the editor');
 console.log('Shared menu, active section, edit protection and Customize privacy passed');
 
 // Leave guest drafts available at the old origin. Carry only allowlisted routes across domains.

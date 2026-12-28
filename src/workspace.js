@@ -59,7 +59,7 @@ function workspacePaint(){
  if(!$('#nav')||typeof view==='undefined')return;
  const dlg=$('#homeDialog');
  if(dlg?.open&&dlg.dataset.owner!==(cloudUser?.id||''))dlg.close();
- workspaceNav();
+ workspaceHeader();workspaceNav();
  if(view==='home'){paintHome();return}
  if(view==='apps'||Object.hasOwn(workApps,view)){
   const form=$('#workForm');
@@ -83,7 +83,7 @@ document.addEventListener('click',e=>{
  const pin=e.target.closest('[data-work-pin]');
  if(pin){const key=pin.dataset.workPin;changeShortcut(key,{pin:!workspaceState.config[key]?.pin})}
  const link=e.target.closest('#tmHeader a,#nav a,.workHome a[href^="#"],#homeDialog a[href^="#"]');
- if(!link||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
+ if(!link||link.target==='_blank'||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
  if(link.hash!=='#'+view&&(workspaceHasDraft()||dictationSession)&&
     !window.confirm('Leave this page? Unfinished edits or dictation may be lost.')){
   e.preventDefault();return;
