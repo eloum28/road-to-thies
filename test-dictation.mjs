@@ -72,3 +72,99 @@ assert.equal(pause.text.value,'First sentence. Next sentence.');
 pause.rec.onend();pause.run('toggleDictation()');
 assert.equal(pause.run('resume'),null);
 assert.equal(pause.run('dictationSession'),null);
+
+// Exercise both editor paths with the real queue and capture worklet.
+// Only the browser's audio devices and model inference are simulated.
+let captureClass;
+vm.runInNewContext(fs.readFileSync('src/voice-capture.js','utf8'),{
+ sampleRate:16000,AudioWorkletProcessor:class{constructor(){this.port={}}},
+ registerProcessor:(_,ctor)=>captureClass=ctor
+});
+const clips=[];
+const capture=new captureClass({processorOptions:{continuous:true}});
+capture.port.postMessage=chunk=>clips.push(chunk);
+function feed(n,level){
+ const block=new Float32Array(128).fill(level);
+ for(let i=0;i<n;i++)assert(capture.process([[block]]));
+}
+feed(45,.25);feed(115,0);feed(35,.5);capture.port.onmessage();
+assert.equal(clips.length,2);
+assert.equal(clips[0].final,false);
+assert.equal(clips[1].final,true);
+assert.equal(clips[0].samples[0],.25);
+assert.equal(clips[1].samples.at(-1),.5);
+// A long uninterrupted phrase must survive the hard split without dropping
+// the block that crosses the boundary, and Stop must not submit it twice.
+const long=new captureClass({processorOptions:{continuous:true}});
+let frames=0,finals=0;
+long.port.postMessage=({samples,final})=>{frames+=samples.length;if(final)finals++};
+for(let i=0;i<3000;i++)long.process([[new Float32Array(128).fill(.25)]]);
+long.port.onmessage();long.port.onmessage();
+assert.equal(frames,3000*128);assert.equal(finals,1);
+
+let worker,port,released=0;
+const sent=[],savedNotes=[],prefs=new Map();
+const node=(id,value='')=>({id,value,dataset:{},isConnected:true,setAttribute(k,v){this[k]=v}});
+const fields=Object.fromEntries(['personalNote','noteDictate','dictationStatus','dictationLanguage','calLanguage','calVoiceStatus','calTitle','calNote','calDialog'].map(k=>['#'+k,node(k)]));
+const ctx=vm.createContext({
+ window:{isSecureContext:true,AudioContext:true,AudioWorkletNode:true,Worker:true,WebAssembly:true,crypto:{subtle:true},confirm:()=>true},
+ navigator:{language:'en',mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){released++}}]})}},
+ location:{protocol:'https:'},document:{hidden:false,querySelectorAll:()=>[]},
+ localStorage:{getItem:k=>prefs.get(k),setItem:(k,v)=>prefs.set(k,v)},queueMicrotask,
+ setTimeout:()=>1,clearTimeout(){},$:sel=>fields[sel],icon:k=>k,button:()=>'',notebook:{selected:'one'},
+ noteCurrent:b=>({id:b.selected}),noteText:v=>v.slice(0,20000),saveNotebookText:v=>savedNotes.push(v),
+ Worker:class{constructor(){worker=this}postMessage(data){sent.push(data)}terminate(){this.dead=true}},
+ AudioContext:class{
+  audioWorklet={addModule:async()=>{}};
+  resume(){} async close(){} createMediaStreamSource(){return {connect(){}}}
+ },
+ AudioWorkletNode:class{
+  constructor(_,name,options){
+   assert(options.processorOptions.continuous);
+   port=this.port={postMessage:m=>{if(m==='finish')port.onmessage({data:clips[1]})}};
+  }
+  connect(){}disconnect(){}
+ }
+});
+vm.runInContext(fs.readFileSync('src/search-auto.js','utf8')+'\n'+code,ctx);
+const run=expr=>vm.runInContext(expr,ctx),tick=()=>new Promise(resolve=>setImmediate(resolve));
+const complete=(text,language)=>worker.onmessage({data:{type:'result',text,language}});
+assert.match(ctx.dictationOptions(),/value="auto" selected/);
+const note=fields['#personalNote'];
+note.value='Keep this.';
+ctx.toggleDictation();await tick();
+assert.equal(sent[0].type,'init');
+worker.onmessage({data:{type:'ready'}});await tick();
+port.onmessage({data:clips[0]});
+ctx.endDictation();
+assert.equal(released,1);
+assert.equal(sent.length,2);
+assert(run('dictationSession.stopping'));
+complete('Bonjour.','fr');
+assert.equal(sent.length,3);
+note.value+=' Typed.';
+complete('Find my notes.','en');
+assert.equal(savedNotes.at(-1),'Keep this.\n\nBonjour. Typed. Find my notes.');
+assert.equal(run('dictationSession'),null);
+fields['#calDialog'].open=true;
+const title=fields['#calTitle'],draft=fields['#calNote'];
+title.type='text';title.maxLength=160;title.value='Workshop';
+draft.maxLength=20000;
+ctx.toggleDictation(title);await tick();
+ctx.endDictation();complete('vendredi','fr');
+assert.equal(title.value,'Workshop vendredi');
+assert.equal(draft.value,'');
+ctx.toggleDictation(draft);await tick();
+port.onmessage({data:clips[0]});complete('Notes in English.','en');
+ctx.endDictation();const late=worker.onmessage;ctx.endDictation(true);
+late({data:{type:'result',text:'Canceled',language:'en'}});
+assert.equal(draft.value,'Notes in English.');
+assert.equal(savedNotes.length,2);
+assert.equal(released,3);
+assert(worker.dead);
+ctx.setDictationLanguage('fr-FR');
+assert.equal(fields['#dictationLanguage'].value,'fr-FR');
+ctx.setDictationLanguage('auto');
+assert.equal(fields['#calLanguage'].value,'auto');
+assert.equal(run('dictationLanguage'),'fr-FR');
+console.log('Auto dictation passed: bilingual queue, long speech, Stop, cancel, typing, notebook and calendar.');
