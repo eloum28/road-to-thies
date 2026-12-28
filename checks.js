@@ -134,55 +134,41 @@ assert.deepEqual(safeStyles({text:tableText,styles:tableStyles}),tableStyles);
 assert.deepEqual(safeStyles({text:tableText,styles:[[0,1,{table:'row-a'}],[1,2,{table:'<bad>'}]]}),[]);
 
 {
- const base={...mock,k:5000,cash:0,tax:10,reserve:180,reserveGoal:280,bridgeTotal:69,
-   ssDate:ym(month(mock.move)+3),ss:250,snIncome:10,rate:500};
- const scenario={principal:4000,years:2,growth:10};
- const run=(changes={},inputs={})=>{
-   const plan=validate({...base,...inputs,investment:{...scenario,...changes}});
-   return projectInvestment(plan,model(plan));
- };
- // Only the unprotected 1,000 is taxed. After debt, projects and reserve, 300 remains.
- const funded=run();
- assert.equal(funded.allowance,100);
- assert.equal(funded.opening,300);
- assert.deepEqual(funded.rows.map(r=>[r.value,r.zakat,r.cash]),[[4400,110,121],[4840,121,0]]);
- assert.equal(funded.zakat,231);
- assert.equal(funded.ready,true);
- assert.equal(run({bridge:69.01}).gap,.01);
- assert.equal(run({growth:-10}).value,3240);
- assert.equal(run({years:1,bridge:100,first:ym(month(base.move)+36)}).net,-33.33);
+ // The starting balance is already invested. Zakat is paid separately.
+ const defaults=projectInvestment();
+ assert.deepEqual([defaults.principal,defaults.years,defaults.growth],[100000,5,6]);
+ assert.deepEqual([defaults.value,defaults.gain,defaults.zakat],[133822.56,33822.56,14938.29]);
+ const inputs={principal:4000,years:2,growth:10};
+ const result=projectInvestment(inputs);
+ assert.deepEqual(result.rows.map(r=>[r.year,r.value,r.gain,r.zakat]),[[1,4400,400,110],[2,4840,440,121]]);
+ assert.deepEqual([result.value,result.gain,result.zakat],[4840,840,231]);
+ const flat=projectInvestment({...inputs,growth:0});
+ assert.deepEqual([flat.value,flat.gain,flat.zakat],[4000,0,200]);
+ const loss=projectInvestment({...inputs,growth:-10});
+ assert.deepEqual([loss.value,loss.gain,loss.zakat],[3240,-760,171]);
+ assert.equal(projectInvestment({years:30}).rows.length,30);
 
- // Later surpluses must not mask the three months before benefits start.
- const monthly={method:'monthly',years:1,growth:0,budget:100000,support:40,rent:50,delay:4};
- const late=run(monthly);
- assert.equal(late.before,3);
- assert.equal(late.net,450); // 3 × −150, then 9 × 100. The saved bridge is not deducted again.
- assert.equal(late.rent,400);
- assert.equal(late.cash,1050);
- assert.equal(late.shortAt,month(base.move)+2);
- assert.equal(late.gap,150);
- assert.equal(late.requiredMonthly,50);
- assert(!late.ready);
- assert(run({...monthly,extra:150}).ready);
- const upfront=run({fund:3900,bridge:0,after:900});
- assert.equal(upfront.topup,100);
- assert.equal(upfront.gap,700);
- assert(!run({method:'monthly',cash:10000}).ready);
- assert(!run({cash:10000},{projects:[projectShape]}).ready);
-
- // An older plan inherits defaults without storing a new object on load.
- const legacy=restorePlan(base);
+ // Older backups keep their settings, but budget fields never affect growth or Zakat.
+ const legacy=restorePlan(mock);
  assert(!Object.hasOwn(legacy,'investment'));
- const defaults=investmentInputs(legacy,model(legacy));
- assert.equal(defaults.years,5);
- assert.equal(defaults.principal,100000);
- const plan=validate({...base,investment:{...monthly,zakat:0}});
- assert(!Object.hasOwn(plan.investment,'zakat'));
+ assert.deepEqual(projectInvestment(legacy.investment),defaults);
+ const previous={...inputs,fund:0,tax:20,debt:8000,projects:5000,method:'monthly',
+   budget:100000,support:40,rent:50,delay:4,first:'2030-12'};
+ const plan=validate({...mock,investment:{...previous,zakat:0}});
+ assert.deepEqual(plan.investment,previous);
+ assert.deepEqual(projectInvestment(plan.investment),result);
+ const original=s;
+ s=plan;
+ const form=investmentView();
+ assert.equal((form.match(/<input[^>]+ name="/g)||[]).length,3);
+ assert(!/cash|shortfall|budget|debt|Social Security|401\(k\)/i.test(form+investmentLink()));
+ assert(investmentLink().includes('$4,840'));
+ s=original;
  const backup=JSON.parse(JSON.stringify(getSyncPayload(plan)));
- assert.deepEqual(restorePlan(backup.plan).investment,monthly);
- assert.deepEqual(cleanSyncPayload(backup).plan.investment,monthly);
+ assert.deepEqual(restorePlan(backup.plan).investment,previous);
+ assert.deepEqual(cleanSyncPayload(backup).plan.investment,previous);
  for(const investment of [null,[],{years:0},{years:1.5},{years:31},{growth:Infinity},{growth:-99},
    {principal:0},{fx:0},{delay:-1},{method:'both'},{first:'2030-13'}])
-   assert.throws(()=>validate({...base,investment}));
- console.log('Investment cash gaps, fixed Zakat, growth, monthly timing, validation and sync passed.');
+   assert.throws(()=>validate({...mock,investment}));
+ console.log('Investment growth, losses, fixed Zakat, budget independence, validation and sync passed.');
 }
