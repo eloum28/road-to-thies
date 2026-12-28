@@ -25,6 +25,15 @@
 .ivAxis,.ivFixed{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--dim);font-size:.8rem}
 .ivFixed{padding-top:15px;border-top:1px solid var(--keyline);font-weight:600;color:var(--iv);font-size:.92rem;margin:19px 0 5px}
 .ivFixed strong{margin-left:auto}
+.ivZakat{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-bottom:3px;cursor:pointer;font-size:.9rem;font-weight:600}
+.ivZakat input[type=checkbox]{appearance:none;flex:none;display:grid;align-items:center;width:44px;height:25px;border-radius:20px;background:#687980;padding:3px}
+.ivZakat input:before{content:"";display:block;width:19px;height:19px;background:white;border-radius:50%}
+.ivZakat input:checked{background:var(--iv)}
+.ivZakat input:checked:before{justify-self:end}
+@media(forced-colors:active){
+ .ivZakat input[type=checkbox]{appearance:auto;padding:0}
+ .ivZakat input:before{display:none}
+}
 .ivPage .ivField{margin-bottom:14px}
 .ivField label{font-size:.9rem;font-weight:600;display:block;margin-bottom:6px}
 .ivPage .inputbox{border-color:#c1cfcd;border-radius:8px;padding:0 11px;align-items:baseline}

@@ -134,8 +134,9 @@ assert.deepEqual(safeStyles({text:tableText,styles:tableStyles}),tableStyles);
 assert.deepEqual(safeStyles({text:tableText,styles:[[0,1,{table:'row-a'}],[1,2,{table:'<bad>'}]]}),[]);
 
 {
- // The starting balance is already invested. Zakat is paid separately.
+ // The default remains separate payment, including plans from before the switch.
  const defaults=projectInvestment();
+ assert.deepEqual(projectInvestment({deductZakat:false}),defaults);
  assert.deepEqual([defaults.principal,defaults.years,defaults.growth],[100000,5,6]);
  assert.deepEqual([defaults.value,defaults.gain,defaults.zakat],[133822.56,33822.56,14938.29]);
  const inputs={principal:4000,years:2,growth:10};
@@ -147,6 +148,18 @@ assert.deepEqual(safeStyles({text:tableText,styles:[[0,1,{table:'row-a'}],[1,2,{
  const loss=projectInvestment({...inputs,growth:-10});
  assert.deepEqual([loss.value,loss.gain,loss.zakat],[3240,-760,171]);
  assert.equal(projectInvestment({years:30}).rows.length,30);
+
+ // The second year starts with 4,290. Its 4,719 pre-payment balance
+ // incurs 117.975 of Zakat, rounded to 117.98 before deduction.
+ const deducted=projectInvestment({...inputs,deductZakat:true});
+ assert.deepEqual(deducted.rows.map(r=>[r.year,r.value,r.gain,r.zakat]),[[1,4290,290,110],[2,4601.02,311.02,117.98]]);
+ assert.deepEqual([deducted.value,deducted.gain,deducted.zakat],[4601.02,601.02,227.98]);
+ const five=projectInvestment({deductZakat:true});
+ assert.deepEqual([five.value,five.gain,five.zakat],[117910.47,17910.47,14168]);
+ const noGrowth=projectInvestment({...inputs,growth:0,deductZakat:true});
+ assert.deepEqual([noGrowth.value,noGrowth.gain,noGrowth.zakat],[3802.5,-197.5,197.5]);
+ const decline=projectInvestment({...inputs,growth:-10,deductZakat:true});
+ assert.deepEqual([decline.value,decline.gain,decline.zakat],[3080.02,-919.98,168.98]);
 
  // Older backups keep their settings, but budget fields never affect growth or Zakat.
  const legacy=restorePlan(mock);
@@ -160,15 +173,28 @@ assert.deepEqual(safeStyles({text:tableText,styles:[[0,1,{table:'row-a'}],[1,2,{
  const original=s;
  s=plan;
  const form=investmentView();
- assert.equal((form.match(/<input[^>]+ name="/g)||[]).length,3);
+ assert.equal((form.match(/<input[^>]+type="(?:text|number)"/g)||[]).length,3);
+ const checkbox=html=>html.match(/<input[^>]+id="iv-deductZakat"[^>]*>/)?.[0];
+ assert.match(checkbox(form),/type="checkbox"/);
+ assert.doesNotMatch(checkbox(form),/\bchecked\b/);
  assert(!/cash|shortfall|budget|debt|Social Security|401\(k\)/i.test(form+investmentLink()));
  assert(investmentLink().includes('$4,840'));
+ for(const deductZakat of [true,false]){
+   const investment={...previous,deductZakat};
+   s=validate({...mock,investment});
+   assert.equal(/\bchecked\b/.test(checkbox(investmentView())),deductZakat);
+   const saved=JSON.parse(JSON.stringify(getSyncPayload(s)));
+   assert.deepEqual(restorePlan(saved.plan).investment,investment);
+   assert.deepEqual(cleanSyncPayload(saved).plan.investment,investment);
+ }
  s=original;
+ for(const deductZakat of [null,0,1,'false','true',{}])
+   assert.throws(()=>validate({...mock,investment:{deductZakat}}));
  const backup=JSON.parse(JSON.stringify(getSyncPayload(plan)));
  assert.deepEqual(restorePlan(backup.plan).investment,previous);
  assert.deepEqual(cleanSyncPayload(backup).plan.investment,previous);
  for(const investment of [null,[],{years:0},{years:1.5},{years:31},{growth:Infinity},{growth:-99},
    {principal:0},{fx:0},{delay:-1},{method:'both'},{first:'2030-13'}])
    assert.throws(()=>validate({...mock,investment}));
- console.log('Investment growth, losses, fixed Zakat, budget independence, validation and sync passed.');
+ console.log('Investment growth, losses, separate and deducted Zakat, budget independence, validation and sync passed.');
 }
