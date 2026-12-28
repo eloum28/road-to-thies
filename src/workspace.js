@@ -9,7 +9,7 @@ const workApps={
  movement:['Office Move','Health',4,'Movement breaks and daily exercise routines.'],
  breathe:['Breathe Calm','Health',4,'Follow a guided breathing exercise.','https://breathe-calm.vercel.app/'],
  softbreath:['Soft Breath','Health',4,'Post-meal breathing reminders currently run in the Android app.'],
- atlas:['Morning Atlas','News',5,'Read the news in English or French. Use your preferred edition.','https://morningatlas.vercel.app/']
+ atlas:['Morning Atlas','News',5,'Read the news in English or French. Use your preferred edition.','https://tmnews.gestionimo.com/']
 };
 const appKeys=Object.keys(workApps);
 const workspaceGroups=[['Investments','bank'],['Retirement','clock'],['Health','shield'],['Road to Thiès','flag']];
@@ -40,8 +40,9 @@ function workspaceStatus(){
 }
 function workRow(k,single){
  const [name,group,phase,desc,def]=workApps[k],prefs=workspaceState?.config[k]||{};
- const url=workspaceURL(prefs.url)||def;
- return '<article class="workRow"><div><h3>'+escapeHTML(name)+'</h3><p>'+escapeHTML(desc)+'</p><small>Phase '+phase+' · '+(url?'Opens separately':'Integration pending')+'</small></div><div class="workActions">'+
+ const url=workspaceURL(prefs.url,k)||def;
+ const label=k==='atlas'?new URL(url).hostname:'Phase '+phase;
+ return '<article class="workRow"><div><h3>'+escapeHTML(name)+'</h3><p>'+escapeHTML(desc)+'</p><small>'+escapeHTML(label)+' · '+(url?'Opens separately':'Integration pending')+'</small></div><div class="workActions">'+
  (url?'<a class="primary" href="'+escapeHTML(url)+'" target="_blank" rel="noopener noreferrer">Open ↗</a>':'')+
  '<button class="outline" data-work-pin="'+k+'" aria-pressed="'+!!prefs.pin+'">'+(prefs.pin?'Unpin':'Pin')+'</button>'+
  (single?'':'<a href="#'+k+'">Details</a>')+'</div></article>';

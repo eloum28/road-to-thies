@@ -20,10 +20,12 @@ function workspaceTransport(client,userId,appId){
   }
  };
 }
-function workspaceURL(value){
+function workspaceURL(value,key){
  if(!value)return '';
  try{
   const u=new URL(value);
+  // Old Atlas shortcuts should follow the current default, including after cloud sync.
+  if(key==='atlas'&&u.hostname==='morningatlas.vercel.app')return '';
   return u.protocol==='https:'&&!u.username&&!u.password&&u.href.length<2048?u.href:'';
  }catch{return ''}
 }
@@ -31,7 +33,7 @@ function workspaceClean(data){
  const out={};
  for(const key of Object.keys(workApps)){
   const item=data?.[key];
-  if(item)out[key]={pin:item.pin===true,url:workspaceURL(item.url)};
+  if(item)out[key]={pin:item.pin===true,url:workspaceURL(item.url,key)};
  }
  return out;
 }
@@ -58,6 +60,7 @@ function workspaceCache(w){
 }
 function changeShortcut(key,patch){
  const w=workspaceState;
+ if(Object.hasOwn(patch,'url'))patch={...patch,url:workspaceURL(patch.url,key)};
  w.config[key]={...w.config[key],...patch};
  if(w.id)w.pending[key]={...w.pending[key],...patch};
  workspaceCache(w);workspacePaint();void workspaceSync();
