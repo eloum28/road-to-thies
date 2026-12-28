@@ -220,6 +220,14 @@ let closed=false;
 nodes['#homeDialog']={open:true,dataset:{owner:'previous-user'},close(){closed=true}};
 ctx.workspacePaint();
 assert.ok(closed);
+// Customize offers the synced duration only for accounts with a PIN.
+ctx.window.tmPin={enabled:false};
+ctx.homeManage();
+assert.doesNotMatch(nodes['#homeDialog'].innerHTML,/data-home-timeout/);
+ctx.window.tmPin={enabled:true,idleLabel:'37 minutes'};
+ctx.homeManage();
+assert.match(nodes['#homeDialog'].innerHTML,/Auto-lock.*37 minutes.*data-home-timeout/);
+delete ctx.window.tmPin;
 delete nodes['#homeDialog'];
 
 // Sync in place on a non-Home view, even when the corresponding Home tile is hidden.

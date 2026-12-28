@@ -16,6 +16,11 @@ html[data-tm-locked] #pinDialog::backdrop{background:linear-gradient(155deg,#fbf
 #pinForm label{display:grid;gap:6px;font-weight:600;font-size:.94rem}
 #pinForm input{width:100%;min-width:0;min-height:48px;border:1px solid #acbfb8;border-radius:9px;padding:9px 12px;font-size:1rem;letter-spacing:normal;background:white;color:#173e34}
 #pinForm input[inputmode=numeric]{font-size:1.15rem;letter-spacing:.22em}
+#pinForm #pinMinutes{letter-spacing:normal;font-variant-numeric:tabular-nums}
+#pinForm .pinPresets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#pinForm .pinPresets button{padding-inline:3px;background:#f4f8f6;border:1px solid #d7e4df;font-size:.9rem}
+#pinForm .pinPresets button:hover{border-color:#147969}
+#pinForm .pinPresets [aria-pressed="true"]{background:#dcefe7;color:#104b40;border-color:#116656;box-shadow:inset 0 0 0 1px #116656}
 #pinForm input::placeholder{font-size:1rem;letter-spacing:normal;font-weight:400;color:#637870}
 #pinForm :focus-visible{outline-color:#147969}
 #pinForm .pinHint{font-size:.87rem;color:#536963}
