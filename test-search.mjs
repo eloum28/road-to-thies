@@ -42,7 +42,7 @@ assert.equal(spokenQuery('x'.repeat(200)).length,120);
 let rec,painted=0,allow=false;
 const mic={setAttribute(){}},language={},hint={},input={addEventListener(){}};
 const dialog={open:true,querySelector:id=>({'#voiceToggle':mic,'#voiceLang':language,'#voiceHint':hint}[id]),addEventListener(){}};
-Object.assign(context,{dictationLanguage:'en-US',dictationSession:null,setTimeout,clearTimeout,
+Object.assign(context,{bilingualSearch:{supported:()=>false},dictationLanguage:'en-US',dictationSession:null,setTimeout,clearTimeout,
  window:{confirm:()=>allow,webkitSpeechRecognition:class {
   start(){rec=this;this.onstart()}
   abort(){this.stopped=true}
@@ -65,3 +65,46 @@ rec.onerror({error:'not-allowed'});
 assert.match(hint.textContent,/Allow microphone/);
 assert(rec.stopped);
 console.log('Voice consent, language, results, late callbacks and denied access passed.');
+
+// Automatic recognition must choose from the spoken audio for every utterance,
+// never from the UI locale or the previous query.
+const worker=vm.createContext({self:{},console});
+vm.runInContext(code('voice-worker')+'\nthis.install=mock=>{engine=mock}',worker);
+let scores;
+worker.install({
+ model:{
+  generation_config:{decoder_start_token_id:0,lang_to_id:{'<|en|>':1,'<|fr|>':2},task_to_id:{transcribe:3},no_timestamps_token_id:4},
+  async generate({decoder_input_ids,logits_processor}){
+   const ids=[...decoder_input_ids];
+   for(let step=1;step<=3;step++){
+    const logits={data:[...scores]};
+    logits_processor[0]([ids],logits);
+    ids.push(logits.data.indexOf(0));
+   }
+   assert.deepEqual(ids.slice(2),[3,4]);
+   return ids;
+  }
+ },
+ processor:async()=>({input_features:{}}),tokenizer:{batch_decode:ids=>[ids[1]===1?'Search for flights':'Cherchez les vols']},
+ LogitsProcessorList:Array
+});
+for(const [en,fr,lang,query] of [[3,9,'fr','vols'],[7,2,'en','flights']]){
+ scores=[0,en,fr,50,100];
+ const result=await worker.recognize(new Float32Array(100));
+ assert.equal(result.language,lang);
+ assert.equal(spokenQuery(result.text),query);
+}
+let Capture,clip;
+vm.runInNewContext(code('voice-capture'),{
+ sampleRate:16000,registerProcessor:(name,processor)=>{Capture=processor},
+ AudioWorkletProcessor:class{constructor(){this.port={postMessage:samples=>clip=samples}}}
+});
+const silence=new Float32Array(128);
+const quiet=new Capture();
+for(let i=0;i<800;i++)quiet.process([[silence]]);
+assert.equal(clip.length,0);
+const voiced=new Capture();
+for(let i=0;i<30;i++)voiced.process([[new Float32Array(128).fill(.08)]]);
+for(let i=0;i<130;i++)voiced.process([[silence]]);
+assert.equal(clip.length,30*128+4000);
+console.log('Automatic language choice, silent input and pause detection passed.');

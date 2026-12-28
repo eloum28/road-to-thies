@@ -2,6 +2,12 @@
 
 Open **My apps** at `#apps` to pin shortcuts and customize HTTPS addresses. Guest preferences stay in this browser and are separate from signed-in preferences. For cloud setup, apply `supabase/workspace.sql`. The workspace uses its own account-scoped record and reconciles pending fields against newer revisions. Linked apps still manage their own records. Road to Thiès remains available in the sidebar.
 
+## Voice search
+
+On the hosted workspace, tap the microphone beside **Search**. **Auto · EN / FR** detects one language per search. Allow the initial download (about 66 MB) and microphone access. If setup takes more than eight seconds, tap **Speak** once the model is ready. Wait for **Listening**, speak a short phrase, then pause. Select a match or edit the transcript. The language setting is independent of notebook dictation. Transcription does not translate notes.
+
+Auto downloads pinned, integrity-checked [Transformers.js 3.8.1](https://www.npmjs.com/package/@huggingface/transformers/v/3.8.1) runtime files from jsDelivr and [multilingual Whisper Tiny](https://huggingface.co/onnx-community/whisper-tiny) weights from Hugging Face. The browser caches these public assets when possible. Clearing site data or storage eviction may require downloading them again. Audio is processed locally in a worker. Search recordings and queries are never added to the plan. The regular English and French modes use browser speech recognition and may send audio to a speech service after consent. Those modes and typing remain available if Auto is unsupported.
+
 ## Road to Thiès
 
 A personal retirement notebook and transition calculator. Choose a topic, write freely, add your own topics, and use Rename beside the selected topic’s heading to change its name. The notebook stays free-form. Use Calendar for dated events and readiness progress.
