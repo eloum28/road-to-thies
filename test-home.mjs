@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+
+// Exercise the real router, calendar helpers, shortcut storage and home renderer.
+// Stub unrelated editors and persistence, and freeze the local day across a year boundary.
+class LocalDate extends Date {
+ constructor(...args){super(...(args.length?args:[2028,11,31,17,30]))}
+}
+const today='2028-12-31',tomorrow='2029-01-01';
+const book={topics:[{id:'work',title:'Private topic',text:'Private notebook text'}],calendar:[
+ {id:'old',date:'2028-12-10',title:'Old event'},
+ {id:'later',date:'2029-01-02',title:'Later event'},
+ {id:'done',date:today,time:'07:15',title:'Already done',done:true,follow:tomorrow},
+ {id:'pm',date:today,time:'15:20',title:'Afternoon',follow:today},
+ {id:'follow',date:'2028-12-25',title:'Follow this',follow:tomorrow},
+ {id:'am',date:today,time:'08:30',title:'Check <example> & confirm',note:'Private event note',
+  files:[{name:'Private file',data:'Private content'}],follow:'2029-01-03'}
+].map(e=>({time:'',follow:'',done:false,note:'',files:[],...e}))};
+const original=structuredClone(book);
+const noop=()=>{},nodes={
+ '#snapshot':{textContent:'{}'},'#page':{},'#nav':{querySelectorAll:()=>[]},'#navToggle':{},
+ '#files':{},'#filemenu':{},'#importer':{},'#storage':{},'#moveNotice':{hidden:true},
+ '#calDialog':{},'#calReview':{replaceChildren:noop},'#noteHost':{replaceChildren:noop}
+};
+const location={hostname:'tm.gestionimo.com',hash:'',search:''};
+const ctx=vm.createContext({
+ URL,crypto:webcrypto,Date:LocalDate,view:'overview',location,setInterval:noop,
+ document:{querySelector:selector=>nodes[selector]||null,addEventListener:noop,
+  fonts:{ready:{then:noop}},body:{classList:{toggle:noop}}},
+ window:{addEventListener:noop,mountNotebookEditor:noop},modal:{addEventListener:noop},
+ localStorage:{getItem:()=>null,setItem:noop},cloudClient:null,cloudUser:null,
+ validate:v=>v,migrateNotebook:()=>book,
+ drawChart:noop,initCloud:noop,endDictation:noop,budgetView:noop,mountBudget:noop,
+ overview:noop,projectsView:noop,debtsView:noop,notebookView:noop,noteCurrent:noop,saveNotebookText:noop
+});
+for(const name of ['model','ui','calendar-model','calendar','workspace-store','workspace','home-art','home','events']){
+ const path='src/'+name+'.js';
+ vm.runInContext(readFileSync(path,'utf8'),ctx,{filename:path});
+}
+
+assert.equal(ctx.view,'home');
+assert.equal(nodes['#moveNotice'].hidden,true);
+const start=nodes['#page'].innerHTML;
+for(const route of ['home','roadmap','calendar','budget','apps'])assert.ok(start.includes('href="#'+route+'"'));
+for(const group of ['News','Banking','Investing','Faith','Tools'])assert.ok(start.includes('data-group="'+group+'"'));
+assert.match(start,/href="https:\/\/tmnews\.gestionimo\.com\/"/);
+assert.doesNotMatch(start,/morningatlas\.vercel\.app|hybrid\.gestionimo\.com|Private (?:topic|notebook|event|file|content)/);
+assert.match(ctx.homePanel('Banking',[]),/data-home-add="Banking"/);
+const entries=ctx.homeEntries();
+assert.equal(new Set(entries.map(e=>e.id)).size,entries.length);
+for(const e of entries){
+ if(e.url.startsWith('#'))assert.doesNotMatch(ctx.homeHref(e.url),/target=/);
+ else{
+  assert.equal(new URL(e.url).protocol,'https:');
+  assert.match(ctx.homeHref(e.url),/target="_blank" rel="noopener noreferrer"/);
+ }
+}
+
+// App overrides are shared with My apps, while visibility and custom URLs are personal.
+const edition='https://tmnews.gestionimo.com/#edition-senegal';
+ctx.changeShortcut('atlas',{pin:true,url:edition});
+ctx.changeShortcut('movement',{pin:true});
+const quick=ctx.homeEntries().filter(l=>l.group==='Quick');
+assert.deepEqual(Array.from(quick.filter(l=>l.id==='atlas'),l=>l.url),[edition]);
+assert.ok(!quick.some(l=>l.id==='pin-atlas'));
+assert.ok(quick.some(l=>l.id==='pin-movement'&&l.url==='#movement'));
+ctx.setHomeLinkHidden('latest',true);
+assert.ok(!ctx.homeEntries().some(l=>l.id==='latest'));
+assert.ok(ctx.homeEntries(true).some(l=>l.id==='latest'&&l.hidden));
+const bankId=ctx.saveHomeLink({group:'Banking',label:'My <bank> & "savings"',url:'https://example.org/?a=1&b=2'});
+const bank=ctx.homeEntries().find(l=>l.id===bankId);
+assert.equal(bank.custom,true);
+assert.match(ctx.homeRow(bank),/My &lt;bank&gt; &amp; &quot;savings&quot;/);
+assert.match(ctx.homeRow(bank),/href="https:\/\/example\.org\/\?a=1&amp;b=2"/);
+ctx.saveHomeLink({group:'Quick',label:'<test-link>',url:'https://example.org/'});
+assert.match(ctx.homeBody(),/&lt;test-link&gt;/);
+assert.doesNotMatch(ctx.homeBody(),/<test-link>|<bank>/);
+ctx.removeHomeLink(bankId);
+assert.ok(!ctx.homeEntries(true).some(l=>l.id===bankId));
+
+// Sort by the displayed day, include follow-ups from past events, and skip done/duplicate dates.
+assert.deepEqual(Array.from(ctx.homeUpcoming(today),({day,e})=>[day,e.id]),[
+ [today,'am'],[today,'pm'],[tomorrow,'follow'],['2029-01-02','later'],['2029-01-03','am']
+]);
+const agenda=ctx.homeAgenda();
+assert.match(agenda,/Check &lt;example&gt; &amp; confirm/);
+assert.match(agenda,/Today · 8:30 AM/);
+assert.match(agenda,/Tomorrow · Follow-up/);
+assert.match(agenda,/data-home-event="follow" data-day="2029-01-01"/);
+assert.doesNotMatch(agenda,/Later event|Already done|Old event|Private/);
+ctx.setHomeLinkHidden('agenda',true);
+assert.doesNotMatch(ctx.homeView(),/data-home-event=|Follow this|Afternoon/);
+assert.match(ctx.homeAgenda(),/href="#calendar"/);
+assert.deepEqual(book,original);
+
+// Leave guest drafts available at the old origin. Carry only allowlisted routes across domains.
+location.hostname='hybrid.gestionimo.com';
+location.search='?code=private-code';
+for(const hash of ['#roadmap','#calendar','#budget','#apps','#atlas','#overview','#home','','#access_token=private-token','#constructor']){
+ location.hash=hash;
+ ctx.render();
+ const route=['#roadmap','#calendar','#budget','#apps','#atlas','#overview'].includes(hash)?hash:'';
+ assert.equal(ctx.view,route.slice(1)||'home');
+ const notice=nodes['#moveNotice'];
+ assert.equal(notice.hidden,false);
+ assert.ok(notice.innerHTML.includes('href="https://tm.gestionimo.com/'+route+'"'));
+ assert.doesNotMatch(notice.innerHTML,/private-code|private-token|constructor/);
+ assert.equal(location.hash,hash);
+}
+console.log('Home routes, destination links, privacy, agenda and domain migration passed');
+location.search='';
+let destination=null;
+location.replace=url=>{destination=url};
+ctx.localStorage.length=0;
+location.hash='#access_token=private-token';
+ctx.render();
+assert.equal(destination,null);
+location.hash='#calendar';
+ctx.render();
+assert.equal(destination,'https://tm.gestionimo.com/#calendar');
+destination=null;
+ctx.localStorage.length=1;
+ctx.render();
+assert.equal(destination,null);
+console.log('Legacy sessions stay on their origin and fresh visits move to the new domain.');

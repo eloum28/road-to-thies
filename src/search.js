@@ -21,6 +21,9 @@
    list.forEach((r,i)=>add('Plan',key,r.name,[r.note,r.due,r.from,r.done,r.balance,r.cost],i,tabs[key]));
   for(const [key,title] of Object.entries(tabs))add('Pages',key,title,key==='budget'?['budget expenses spending']:[]);
   for(const [key,[title,group,,desc]] of Object.entries(workApps))add('Apps',key,title,[desc],undefined,group);
+  if(typeof homeEntries==='function'){
+   for(const l of homeEntries())add('Links','home',l.label,[],l.id,homeGroups[l.group][0]);
+  }
   return items;
  }
  function rank(item,terms,phrase){
@@ -81,6 +84,14 @@
  function go(item,terms){
   const {key,id,kind}=item;
   setNav(false);
+  if(kind==='Links'){
+   const link=homeEntries().find(l=>l.id===id&&l.label===item.title);
+   if(!link){toast('That shortcut changed. Search again.');return}
+   if(id==='banks')homeList('Banking');
+   else if(link.url.startsWith('#'))location.hash=link.url;
+   else window.open(link.url,'_blank','noopener,noreferrer');
+   return;
+  }
   if(kind==='Notes')notebook.selected=id;
   if(kind==='Events'){cal.mode='today';calJump(calGet(id));window.scrollTo(0,0);return}
   function focus(){
@@ -235,7 +246,7 @@
    const phrase=fold(input.value.trim());
    terms=[...new Set(words(phrase))];
    const hits=source.map(item=>({item,score:rank(item,terms,phrase)})).filter(h=>h.score>=0).sort((a,b)=>b.score-a.score).map(h=>h.item);
-   filters.innerHTML=['All','Notes','Events','Plan','Apps','Pages'].map(k=>'<button aria-pressed="'+(kind===k)+'">'+k+'</button>').join('');
+   filters.innerHTML=['All','Notes','Events','Plan','Links','Apps','Pages'].map(k=>'<button aria-pressed="'+(kind===k)+'">'+k+'</button>').join('');
    rows=hits.filter(r=>kind==='All'||r.kind===kind);
    $('#findCount').textContent=rows.length?rows.length+' result'+(rows.length===1?'':'s'):'No matches. Try fewer words or select All.';
    list.innerHTML=rows.map((r,i)=>'<div role="option" id="find-'+i+'" data-index="'+i+'"><span>'+r.kind+'</span><div><strong>'+snippet(r.title,terms)+'</strong> <small>'+escapeHTML(r.meta)+'</small>'+(r.body?'<p>'+snippet(r.body,terms,true)+'</p>':'')+'</div></div>').join('');

@@ -79,6 +79,7 @@ function cloudUpdate(){
  btn.innerHTML=icon('cloud',17)+'<span>'+escapeHTML(cloudText()||'Cloud sync')+'</span>';
  btn.dataset.sync=cloudUser&&!cloudEngine?.dirty&&!cloudEngine?.error&&!cloudEngine?.conflict&&cloudEngine?.ready?'ok':cloudEngine?.conflict?'conflict':'';
  if(cloudEngine?.ready)saved=cloudEngine.localSaved||(!cloudEngine.dirty&&!cloudEngine.error);
+ if(typeof updateHomeCloud==='function')updateHomeCloud();
  updateStorageLabel();
  if(cloudDialog?.open&&cloudUser&&!cloudAuthBusy)drawCloudDialog();
 }

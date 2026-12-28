@@ -40,7 +40,7 @@ function icon(name,w=18){return '<svg aria-hidden="true" width="'+w+'" height="'
 function button(act,label,ico='',cls='outline',a=''){return '<button type="button" class="'+cls+'" data-act="'+act+'" '+a+'>'+(ico?icon(ico):'')+label+'</button>'}
 function iconButton(act,label,ico,cls='iconOnly'){return button(act,'',ico,cls,'aria-label="'+escapeHTML(label)+'" title="'+escapeHTML(label)+'"')}
 sym.roadmap=sym.folder;
-const tabs={apps:'My apps',roadmap:'Notebook',calendar:'Calendar',budget:'My Budget',overview:'Overview',projects:'Projects',debt:'Debt'};
+const tabs={home:'Home',apps:'My apps',roadmap:'Notebook',calendar:'Calendar',budget:'My Budget',overview:'Overview',projects:'Projects',debt:'Debt'};
 const settings={plan:'Timeline',bridge:'Before Social Security',fund:'401(k)',cash:'Cash & income',cost:'MA costs & income',benefits:'Benefits'};
 const flag='<svg class="flag" viewBox="0 0 30 20" width="24" height="16" aria-label="Senegal"><path fill="#079361" d="M0 0h10v20H0z"/><path fill="#ffce24" d="M10 0h10v20H10z"/><path fill="#e64544" d="M20 0h10v20H20z"/><path fill="#087550" d="m15 5.5 1 3.3h3.4l-2.7 2 1 3.3-2.7-2-2.7 2 1-3.3-2.7-2H14z"/></svg>';
 function caption(text){return '<span class="label">'+text+'</span>'}

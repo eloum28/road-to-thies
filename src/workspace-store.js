@@ -24,6 +24,7 @@ function workspaceURL(value,key){
  if(!value)return '';
  try{
   const u=new URL(value);
+  if(u.hostname==='hybrid.gestionimo.com')u.hostname='tm.gestionimo.com';
   // Old Atlas shortcuts should follow the current default, including after cloud sync.
   if(key==='atlas'&&u.hostname==='morningatlas.vercel.app')return '';
   return u.protocol==='https:'&&!u.username&&!u.password&&u.href.length<2048?u.href:'';
@@ -37,19 +38,98 @@ function workspaceClean(data){
  }
  return out;
 }
-let workspaceState=null;
+// Home links use their own account row. Older clients save only known app pins
+// and overrides, so their writes must never replace the new bookmarks.
+const homeLinkGroups=['Quick','Banking','News','Email','Investing','Faith','Tools','Personal'];
+const homeLinkId=/^link-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const hiddenLinkId=/^hidden-[a-z0-9][a-z0-9-]{0,63}$/;
+function homeLinkURL(value){
+ if(typeof value!=='string'||!/^\s*https:\/\//i.test(value))return '';
+ const safe=workspaceURL(value);
+ if(!safe)return '';
+ const u=new URL(safe);
+ if(u.hostname==='morningatlas.vercel.app')u.hostname='tmnews.gestionimo.com';
+ // Reject sign-in flows, including codes embedded in a fragment or return URL.
+ let route=u.pathname+u.search+u.hash;
+ try{
+  for(let i=0;i<2&&/%[a-f0-9]{2}/i.test(route);i++)route=decodeURIComponent(route);
+ }catch{return ''}
+ if(/^(?:login|signin|auth|oauth)\./i.test(u.hostname)||/https?:\/\/[^/?#\s]+@/i.test(route)||
+    /[\/#](?:log[-_]?in|sign[-_]?(?:in|on)|oauth2?|auth|authorize|callback|magic[-_]?link|reset[-_]?password|token)(?:[\/.?#;=]|$)/i.test(route)||
+    /[?&#;][^?&#;=]*(?:token|password|secret|signature|session|api[-_]?key)[^?&#;=]*=/i.test(route)||
+    /[?&#;](?:code|key|sig|state|auth|otp|ticket|jwt|sso|access|sid|pwd)=/i.test(route))return '';
+ return u.href;
+}
+function homeLinkData({label,url,group}){
+ label=typeof label==='string'?label.trim():'';
+ if(!label||label.length>64||/[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]/.test(label))
+  throw Error('Enter a name with 1 to 64 characters.');
+ if(!homeLinkGroups.includes(group))throw Error('Choose a link category.');
+ url=homeLinkURL(url);
+ if(!url)throw Error('Use a public HTTPS address without sign-in details or access codes.');
+ return {label,url,group};
+}
+function homeClean(data){
+ const out={};
+ for(const [key,item] of Object.entries(data||{})){
+  if(hiddenLinkId.test(key)&&typeof item?.hidden==='boolean')out[key]={hidden:item.hidden};
+  if(!homeLinkId.test(key)||!item)continue;
+  if(item.deleted===true)out[key]={deleted:true};
+  else try{out[key]=homeLinkData(item)}catch{/* Skip invalid links from storage. */}
+ }
+ return out;
+}
+function homeLinks(config=homeState?.config){
+ return Object.entries(homeClean(config)).filter(([,item])=>item.url)
+  .map(([id,item])=>({id,...item})).sort((a,b)=>a.label.localeCompare(b.label));
+}
+function homeLinkHidden(id){
+ return homeState?.config['hidden-'+id]?.hidden===true;
+}
+function setHomeLinkHidden(id,hidden){
+ const key='hidden-'+id;
+ if(!hiddenLinkId.test(key)||typeof hidden!=='boolean')throw Error('Invalid shortcut.');
+ changeHomeRecord(key,{hidden});
+}
+function saveHomeLink({id,...input}){
+ const item=homeLinkData(input);
+ if(id&&(!homeLinkId.test(id)||!homeState?.config[id]?.url))throw Error('This link is no longer available.');
+ id=id||'link-'+crypto.randomUUID();
+ changeHomeRecord(id,item);
+ return id;
+}
+function removeHomeLink(id){
+ if(!homeLinkId.test(id)||!homeState?.config[id]?.url)return;
+ changeHomeRecord(id,{deleted:true});
+}
+function changeHomeRecord(key,item){
+ const w=homeState;
+ if(!w)throw Error('Wait for shortcuts to load.');
+ w.config[key]=item;
+ if(w.id)w.pending[key]=item;
+ workspaceCache(w);workspacePaint();void workspaceSyncRecord(w);
+}
+let workspaceState=null,homeState=null;
+function workspaceRecord(id,scope,clean){
+ const key=storeKey+'.'+scope+'.'+(id||'guest');
+ let cache;
+ try{cache=JSON.parse(localStorage.getItem(key)||'null')}catch{}
+ // App patches can contain only a pin or only a URL. Home changes replace one full entry.
+ const pending=scope==='home-links'?clean(cache?.pending):cache?.pending||{};
+ return {id,key,clean,config:clean(cache?.config),revision:cache?.revision||0,pending,
+  api:id?workspaceTransport(cloudClient,id,scope):null};
+}
 function workspaceAccount(){
  const id=cloudUser?.id||'';
  if(workspaceState?.id===id)return;
- if(workspaceState?.id&&!Object.keys(workspaceState.pending).length){
-  try{localStorage.removeItem(workspaceState.key)}catch{}
+ for(const record of [workspaceState,homeState]){
+  if(record?.id&&!Object.keys(record.pending).length){
+   try{localStorage.removeItem(record.key)}catch{}
+  }
  }
  if($('#workForm'))delete $('#workForm').dataset.dirty;
- const key=storeKey+'.workspace.'+(id||'guest');
- let cache;
- try{cache=JSON.parse(localStorage.getItem(key)||'null')}catch{}
- workspaceState={id,key,config:workspaceClean(cache?.config),revision:cache?.revision||0,
-  pending:cache?.pending||{},api:id?workspaceTransport(cloudClient,id,'workspace'):null};
+ workspaceState=workspaceRecord(id,'workspace',workspaceClean);
+ homeState=workspaceRecord(id,'home-links',homeClean);
  workspacePaint();void workspaceSync();
 }
 function workspaceCache(w){
@@ -63,27 +143,35 @@ function changeShortcut(key,patch){
  if(Object.hasOwn(patch,'url'))patch={...patch,url:workspaceURL(patch.url,key)};
  w.config[key]={...w.config[key],...patch};
  if(w.id)w.pending[key]={...w.pending[key],...patch};
- workspaceCache(w);workspacePaint();void workspaceSync();
+ workspaceCache(w);workspacePaint();void workspaceSyncRecord(w);
 }
-async function workspaceSync(){
- const w=workspaceState;
+function workspaceSync(){
+ return Promise.all([workspaceSyncRecord(workspaceState),workspaceSyncRecord(homeState)]);
+}
+async function workspaceSyncRecord(w){
  if(!w?.api||w.busy)return;
+ const current=()=>workspaceState===w||homeState===w;
  w.busy=true;w.error=false;
  try{
   for(let attempt=0;attempt<4;attempt++){
    const row=await w.api.read(w.revision);
-   if(workspaceState!==w)return;
+   if(!current())return;
    if(row){
     // Only repeat explicit local changes, preserving other apps and fields.
-    w.config=workspaceClean(row.payload);
-    for(const [k,v] of Object.entries(w.pending))w.config[k]={...w.config[k],...v};
-    w.config=workspaceClean(w.config);w.revision=row.revision;
+    w.config=w.clean(row.payload);
+    for(const [k,v] of Object.entries(w.pending)){
+     if(w!==homeState)w.config[k]={...w.config[k],...v};
+     // A stale offline edit cannot revive a deleted bookmark.
+     else if(w.config[k]?.deleted)delete w.pending[k];
+     else w.config[k]=v;
+    }
+    w.config=w.clean(w.config);w.revision=row.revision;
     workspaceCache(w);workspacePaint();
    }
    if(!Object.keys(w.pending).length)break;
    const sent={...w.pending};
-   const saved=await w.api.write(workspaceClean(w.config),w.revision);
-   if(workspaceState!==w)return;
+   const saved=await w.api.write(w.clean(w.config),w.revision);
+   if(!current())return;
    if(!saved)continue;
    w.revision=saved.revision;
    for(const k of Object.keys(sent))if(sent[k]===w.pending[k])delete w.pending[k];
@@ -92,5 +180,5 @@ async function workspaceSync(){
   }
   w.error=!!Object.keys(w.pending).length;
  }catch{w.error=true}
- finally{w.busy=false;if(workspaceState===w)workspaceStatus()}
+ finally{w.busy=false;if(current())workspaceStatus()}
 }

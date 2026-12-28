@@ -1,4 +1,12 @@
-# My Workspace
+# TM Home
+
+[Open TM Home](https://tm.gestionimo.com/) for shortcuts, the daily agenda and workspace search. Direct links to [Notebook](https://tm.gestionimo.com/#roadmap), [Calendar](https://tm.gestionimo.com/#calendar), [My Budget](https://tm.gestionimo.com/#budget) and [My apps](https://tm.gestionimo.com/#apps) still work. Use **Web** for a separate Google search. Workspace queries stay in the app. Voice transcription depends on the chosen mode.
+
+Sign in with the same account on the new domain. Each domain has its own session and guest storage. The old domain provides a link to the corresponding section so you can sync or back up local edits before moving. The link never carries login parameters.
+
+Use **Customize** to choose shortcuts, add public HTTPS destinations and edit your own links. Select **Add several** to paste a list with one name and address per line. For banks, use the official public site and check the displayed domain before signing in. The eye beside **Up next** toggles calendar titles. No bank balances appear on Home.
+
+Signed-in links and visibility preferences use the separate `home-links` row of the existing account-scoped workspace table. Older app clients keep their original `workspace` row. Signed-out shortcuts stay in the current browser. They are separate from the plan and its JSON export.
 
 Open **My apps** at `#apps` to pin shortcuts and customize HTTPS addresses. Guest preferences stay in this browser and are separate from signed-in preferences. For cloud setup, apply `supabase/workspace.sql`. The workspace uses its own account-scoped record and reconciles pending fields against newer revisions. Linked apps still manage their own records. Road to Thiès remains available in the sidebar.
 
