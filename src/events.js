@@ -1,7 +1,7 @@
 const initial=JSON.parse($('#snapshot').textContent);
 const storeKey='TM.senegal.bridge.2.'+(initial?.id||'private');
 let s,notebook,tempNotebook,loadIssue=false,saved=true;
-try{const str=localStorage.getItem(storeKey),raw=str?JSON.parse(str):null;s=raw?restorePlan(raw):validate(initial?.plan||example);notebook=migrateNotebook(raw?.roadmap||initial?.roadmap,raw?.notebook||initial?.notebook)}
+try{const str=window.tmPin?null:localStorage.getItem(storeKey),raw=str?JSON.parse(str):null;s=raw?restorePlan(raw):validate(initial?.plan||example);notebook=migrateNotebook(raw?.roadmap||initial?.roadmap,raw?.notebook||initial?.notebook)}
 catch(e){s=validate(initial?.plan||example);notebook=migrateNotebook(initial?.roadmap,initial?.notebook);saved=false;loadIssue=true}
 let m=model(s),timer;
 function persist(){
@@ -40,6 +40,7 @@ function render(){
  document.body.classList.toggle('atHome',view==='home');
  document.title=view==='home'?'TM Home':(tabs[view]||workApps[view][0])+' · TM Home';
  updateHomeDomain();
+ if(window.tmPin&&!cloudUser)return; // No hosted guest routes, even for direct links.
  workspaceAccount();workspaceHeader();workspaceNav();
  if(view==='home'){paintHome();updateStorageLabel();return}
  if(view==='apps'||Object.hasOwn(workApps,view)){$('#page').innerHTML=workspaceView();workspaceStatus();updateStorageLabel();return}

@@ -4,15 +4,15 @@
 
 Select either city name on Home to change that clock and weather panel. Quick choices include Shrewsbury, Thiès, New York and Casablanca. Search by name for other cities and check the region and country before choosing. The date at the top follows your device. The right clock shows the time difference from the left, and each clock shows its local date when different from your device. Select a temperature for the five-day forecast, wind, humidity and daylight hours. The droplet shows the highest hourly chance of precipitation that day.
 
-City choices sync independently in the same PIN-protected Home settings as shortcuts. Reload older tabs before changing shortcuts so they preserve the new settings. Guest choices stay in this browser. The hosted app uses [Open-Meteo](https://open-meteo.com/) for city searches (GeoNames) and checks forecasts every 15 minutes while Home is visible. Only the city search term goes to the geocoder. The forecast uses city-centre coordinates and time zones. If the server returns a provider error, the browser retries the forecast directly with Open-Meteo without cookies or a referrer. No device location permission is needed. The desktop copy supports the offline quick choices and clocks.
+City choices sync independently in the same PIN-protected Home settings as shortcuts. Reload older tabs before changing shortcuts so they preserve the new settings. The hosted app uses [Open-Meteo](https://open-meteo.com/) for city searches (GeoNames) and checks forecasts every 15 minutes while Home is visible. Only the city search term goes to the geocoder. The forecast uses city-centre coordinates and time zones. If the server returns a provider error, the browser retries the forecast directly with Open-Meteo without cookies or a referrer. No device location permission is needed. The desktop copy supports the offline quick choices and clocks.
 
 Sign in with the same account on the new domain. Each domain has its own session and guest storage. The old domain provides a link to the corresponding section so you can sync or back up local edits before moving. The link never carries login parameters.
 
 Use **Customize** to choose shortcuts, add public HTTPS destinations and edit your own links. Select **Add several** to paste a list with one name and address per line. For banks, use the official public site and check the displayed domain before signing in. The eye beside **Up next** toggles calendar titles. No bank balances appear on Home.
 
-Signed-in links and visibility preferences use the separate `home-links` row of the existing account-scoped workspace table. Older app clients keep their original `workspace` row. Signed-out shortcuts stay in the current browser. They are separate from the plan and its JSON export.
+Signed-in links and visibility preferences use the separate `home-links` row of the existing account-scoped workspace table. Older app clients keep their original `workspace` row. Legacy guest shortcuts stay in the current browser. They are separate from the plan and its JSON export.
 
-Open **My apps** at `#apps` to pin shortcuts and customize HTTPS addresses. Guest preferences stay in this browser and are separate from signed-in preferences. For cloud setup, apply `supabase/workspace.sql`. The workspace uses its own account-scoped record and reconciles pending fields against newer revisions. Linked apps still manage their own records. Road to Thiès remains available in the sidebar.
+Open **My apps** at `#apps` to pin shortcuts and customize HTTPS addresses. Legacy guest preferences stay in this browser and are separate from signed-in preferences. For cloud setup, apply `supabase/workspace.sql`. The workspace uses its own account-scoped record and reconciles pending fields against newer revisions. Linked apps still manage their own records. Road to Thiès remains available in the sidebar.
 
 ## Voice search
 
@@ -24,7 +24,7 @@ Auto downloads pinned, integrity-checked [Transformers.js 3.8.1](https://www.npm
 
 A personal retirement notebook and transition calculator. Choose a topic, write freely, add your own topics, and use Rename beside the selected topic’s heading to change its name. The notebook stays free-form. Use Calendar for dated events and readiness progress.
 
-The public app starts with blank or zero personal balances, no personal project or debt records, and no personal notes. Without signing in, entered data stays in your current browser. Cloud sync is optional: sign in to save your plan and notebook to your private Supabase account record. No personal data is committed to GitHub.
+The hosted app requires an existing TM Home account. A signed-out browser shows sign-in before loading the workspace. Offline desktop copies continue to use local storage. No personal data is committed to GitHub.
 
 ## Readiness calendar
 
@@ -62,7 +62,7 @@ Open dist/index.html directly for offline use, or serve dist over HTTPS (localho
 
 Import this repository as a new project. Use branch main and the checked-in vercel.json with framework preset Other. The build command is `node build.mjs` and output directory is `dist`. No environment variables or secret keys are necessary: the checked-in configuration contains only the public Supabase project URL and publishable key.
 
-The hosted app starts blank for each visitor. Signed-in users can only access their own row in the dedicated road_to_thies_plans table. The app uses the existing Office Move Supabase project, with a separate RLS-protected table and no changes to Office Move tables or Auth configuration. The SQL is documented in supabase/road_to_thies_private_sync.sql (already applied to the connected database). Use a password or deployment protection if you want to restrict access to the app itself.
+Signed-in users can only access their own row in the dedicated road_to_thies_plans table. The app uses the existing Office Move Supabase project, with a separate RLS-protected table and no changes to Office Move tables or Auth configuration. The SQL is documented in supabase/road_to_thies_private_sync.sql (already applied to the connected database).
 
 ## Account PIN
 
@@ -74,12 +74,12 @@ For a fresh database, apply `supabase/account_pin.sql` once after the plan, budg
 
 ## Sync across devices
 
-1. Open the app on your primary device with your existing plan. Import your private JSON backup if needed.
-2. Click Sign in to sync. Use your existing Supabase email/password account or create an account. A new account may need email confirmation; the shared project’s existing Auth settings determine whether signup and confirmation mail are available.
+1. Open TM Home in the new browser and sign in with the same TM Home email and password you use on your primary device. Each browser profile keeps its own session.
+2. Enter your existing PIN when prompted. While signed in, opening the page again goes straight to the PIN prompt if one is set.
 3. Wait for Synced to cloud. On each other device, sign in with the same account. A blank device loads the cloud plan automatically.
 4. Changes save locally immediately and sync automatically online. The app checks for new versions every 15 seconds and when you return to it. If both devices edit the same plan before syncing, the app asks which version to retain rather than overwriting silently; download a device backup before resolving.
 
-Cloud copies are scoped to the authenticated account by database row-level security. Guest data and account recovery copies remain local to the browser. Sign-out returns to any pre-existing guest plan; protect your device accordingly. JSON backups are still supported.
+Cloud copies are scoped to the authenticated account by database row-level security. Signing out returns to the sign-in screen. Legacy browser drafts are preserved for the existing first-sync and conflict resolution flow. JSON backups are still supported.
 
 ## Transfer your existing private plan
 
