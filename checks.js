@@ -132,3 +132,57 @@ const tableText='A\nB\nC\nD\n';
 const tableStyles=[1,3,5,7].map(i=>[i,i+1,{table:i<4?'row-a':'row-b'}]);
 assert.deepEqual(safeStyles({text:tableText,styles:tableStyles}),tableStyles);
 assert.deepEqual(safeStyles({text:tableText,styles:[[0,1,{table:'row-a'}],[1,2,{table:'<bad>'}]]}),[]);
+
+{
+ const base={...mock,k:5000,cash:0,tax:10,reserve:180,reserveGoal:280,bridgeTotal:69,
+   ssDate:ym(month(mock.move)+3),ss:250,snIncome:10,rate:500};
+ const scenario={principal:4000,years:2,growth:10};
+ const run=(changes={},inputs={})=>{
+   const plan=validate({...base,...inputs,investment:{...scenario,...changes}});
+   return projectInvestment(plan,model(plan));
+ };
+ // Only the unprotected 1,000 is taxed. After debt, projects and reserve, 300 remains.
+ const funded=run();
+ assert.equal(funded.allowance,100);
+ assert.equal(funded.opening,300);
+ assert.deepEqual(funded.rows.map(r=>[r.value,r.zakat,r.cash]),[[4400,110,121],[4840,121,0]]);
+ assert.equal(funded.zakat,231);
+ assert.equal(funded.ready,true);
+ assert.equal(run({bridge:69.01}).gap,.01);
+ assert.equal(run({growth:-10}).value,3240);
+ assert.equal(run({years:1,bridge:100,first:ym(month(base.move)+36)}).net,-33.33);
+
+ // Later surpluses must not mask the three months before benefits start.
+ const monthly={method:'monthly',years:1,growth:0,budget:100000,support:40,rent:50,delay:4};
+ const late=run(monthly);
+ assert.equal(late.before,3);
+ assert.equal(late.net,450); // 3 × −150, then 9 × 100. The saved bridge is not deducted again.
+ assert.equal(late.rent,400);
+ assert.equal(late.cash,1050);
+ assert.equal(late.shortAt,month(base.move)+2);
+ assert.equal(late.gap,150);
+ assert.equal(late.requiredMonthly,50);
+ assert(!late.ready);
+ assert(run({...monthly,extra:150}).ready);
+ const upfront=run({fund:3900,bridge:0,after:900});
+ assert.equal(upfront.topup,100);
+ assert.equal(upfront.gap,700);
+ assert(!run({method:'monthly',cash:10000}).ready);
+ assert(!run({cash:10000},{projects:[projectShape]}).ready);
+
+ // An older plan inherits defaults without storing a new object on load.
+ const legacy=restorePlan(base);
+ assert(!Object.hasOwn(legacy,'investment'));
+ const defaults=investmentInputs(legacy,model(legacy));
+ assert.equal(defaults.years,5);
+ assert.equal(defaults.principal,100000);
+ const plan=validate({...base,investment:{...monthly,zakat:0}});
+ assert(!Object.hasOwn(plan.investment,'zakat'));
+ const backup=JSON.parse(JSON.stringify(getSyncPayload(plan)));
+ assert.deepEqual(restorePlan(backup.plan).investment,monthly);
+ assert.deepEqual(cleanSyncPayload(backup).plan.investment,monthly);
+ for(const investment of [null,[],{years:0},{years:1.5},{years:31},{growth:Infinity},{growth:-99},
+   {principal:0},{fx:0},{delay:-1},{method:'both'},{first:'2030-13'}])
+   assert.throws(()=>validate({...base,investment}));
+ console.log('Investment cash gaps, fixed Zakat, growth, monthly timing, validation and sync passed.');
+}

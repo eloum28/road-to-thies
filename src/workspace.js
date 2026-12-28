@@ -22,7 +22,7 @@ function workspaceNav(){
  if(pinned.length)html+='<small>Pinned</small>'+pinned.map(k=>link(k,'pin')).join('');
  html+='<small>Sections</small>';
  for(const [title,ico] of workspaceGroups){
-  const keys=ico==='flag'?['overview','projects','debt']:appKeys.filter(k=>workApps[k][1]===title);
+  const keys=ico==='flag'?['overview','invest','projects','debt']:appKeys.filter(k=>workApps[k][1]===title);
   if(ico==='flag'&&typeof solarLinked==='function'&&solarLinked())keys.push('solar');
   const open=workOpen.has(title)||keys.includes(view);
   html+='<details '+(open?'open':'')+'><summary>'+icon(ico,17)+title+icon('down',14)+'</summary>'+keys.map(k=>link(k)).join('')+'</details>';

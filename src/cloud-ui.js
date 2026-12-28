@@ -58,7 +58,7 @@ function cloudTransport(id){
 function cloudCanApply(){
  if(window.tmPin?.locked)return false;
  const rename=$('#renameTopicForm'),add=$('#newTopicForm');
- return !modal.open&&!$('#calDialog').open&&!$('#calReview').open&&!document.activeElement?.closest?.('#calQuick')&&!document.activeElement?.closest?.('#noteFormat')&&!dictationSession&&(!rename||rename.hidden)&&(!add||add.hidden)&&!['personalNote','newTopic','renameTopic'].includes(document.activeElement?.id);
+ return !modal.open&&!$('#calDialog').open&&!$('#calReview').open&&!document.activeElement?.closest?.('#investmentForm')&&!document.activeElement?.closest?.('#calQuick')&&!document.activeElement?.closest?.('#noteFormat')&&!dictationSession&&(!rename||rename.hidden)&&(!add||add.hidden)&&!['personalNote','newTopic','renameTopic'].includes(document.activeElement?.id);
 }
 function cloudText(){
  if(!cloudClient)return '';
@@ -112,7 +112,7 @@ async function activateCloud(session){
   cache:cache=>writeCloudCache(user.id,cache),
   changed:()=>{if(cloudEngine===engine)cloudUpdate()},
   apply:payload=>{if(cloudEngine===engine){if(modal.open)modal.close();applySyncPayload(payload);}},
-  blankPlan:({bridgeTotal,bridgeGap,...plan})=>cloudEqual({...plan,extend:false},blankSyncPayload().plan),
+  blankPlan:({bridgeTotal,bridgeGap,investment,...plan})=>cloudEqual({...plan,extend:false},blankSyncPayload().plan),
   blankNotes:book=>cloudEqual(book,blankSyncPayload().notebook),
   canApply:cloudCanApply
  });

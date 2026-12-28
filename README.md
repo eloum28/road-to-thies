@@ -26,6 +26,18 @@ A personal retirement notebook and transition calculator. Choose a topic, write 
 
 The hosted app requires an existing TM Home account. A signed-out browser shows sign-in before loading the workspace. Offline desktop copies continue to use local storage. No personal data is committed to GitHub.
 
+## Investment plan
+
+Choose **Road to Thiès → Investment plan** or open `#invest`. Set the investment, choose 1–30 years and try an annual return between −20% and +25%. The defaults are $100,000, five years and 6%. This is a projection. It has no trading or payment access.
+
+The scenario follows the saved move date, 401(k), cash, tax allowance, reserve shortfall, debt targets, remaining projects and benefit settings. You can substitute figures for the move and add proceeds, rent and a delay before rent starts. Use each source of money once. Changes stay in the scenario and leave Overview totals intact. **Reset scenario** restores the defaults and links to the latest figures.
+
+- **Overview total** spreads the amount needed before Social Security evenly until the first payment. Include family support in that amount. Enter the monthly surplus or shortage after benefits separately.
+- **Monthly budget** replaces that total. Enter living costs in CFA, the conversion rate, family support and other net income. Benefits start in the selected payment month.
+- Each year the scenario compounds the investment and charges a fixed 2.5% of the closing value to outside cash as an estimate for Zakat. The cash check uses the lowest balance over the full term. The required lump sum and the suggested monthly alternative cover the same shortage.
+
+The optional scenario is part of the existing private plan, desktop export and JSON backup. No new database table is needed. Refresh older open tabs before editing. Earlier versions can omit the scenario when saving. Importing a backup that predates this feature keeps the current scenario.
+
 ## Readiness calendar
 
 Open **Calendar** or use `#calendar` to go straight to Today. The calendar runs from December 24, 2026 through December 31, 2099, independently of the financial plan. Use the month and year selectors to jump directly to a period. The timeline shows the move through May 2027, then June through December 2027 and six months at a time thereafter. Dates and optional times follow the device’s local calendar.

@@ -26,6 +26,7 @@ assert.equal(find('inventory')[0],'Inventory');
 assert.equal(find('THIES January 2031')[0],'Packing');
 assert.equal(find('inventory.pdf')[0],'Packing');
 assert.equal(find('april 20 supplies')[0],'Pick up supplies');
+assert.equal(find('Zackat')[0],'Investment plan');
 assert.equal(find('Paint')[0],'Workshop');
 assert.equal(find('125')[0],'Card');
 assert.equal(find('headlines')[0],'Reader');

@@ -97,3 +97,47 @@ await singleValue.e.resolve(false);
 assert.equal(row.payload.plan.bridgeTotal,222);
 assert.equal(row.payload.plan.k,123);
 console.log('Bridge total sync, old cache recovery and notes preservation passed.');
+
+// Scenario-only edits must not replace an existing financial plan or notebook.
+const investment={years:7},scenarioOnly={...blank,plan:{k:0,investment}};
+row={payload:{...initial,plan:{k:123,bridgeTotal:200,itineraryVersion:2}},revision:20};
+const planner=guarded();await planner.start(scenarioOnly);
+assert.deepEqual(row.payload.plan,{k:123,bridgeTotal:200,investment,itineraryVersion:2});
+assert.deepEqual(row.payload.notebook,initial.notebook);
+const second=guarded();await second.start();
+assert.deepEqual(second.applied.plan.investment,investment);
+const conflicting=guarded();await conflicting.start({...blank,plan:{k:0,investment:{years:3}}});
+assert.ok(conflicting.e.conflict);
+await conflicting.e.resolve(true);
+assert.deepEqual(conflicting.applied.plan.investment,investment);
+
+// A filtered account cache may reconnect after a failed offline read.
+const old=clone(row);delete old.payload.plan.investment;
+old.payload.notebook.topics[0].text='Old device note';
+const returning=guarded();online=false;
+await returning.start(blank,{...old,dirty:true});
+online=true;await returning.e.cycle();
+assert.deepEqual(row.payload.plan.investment,investment);
+assert.equal(row.payload.notebook.topics[0].text,'Old device note');
+assert.equal(returning.e.dirty,false);
+
+// A legacy writer omitted the scenario. Restore it alongside calendar data,
+// but a newer device explicitly resetting to {} takes precedence.
+row.payload.notebook.calendar=[{id:'meeting'}];
+row.revision++;await planner.e.cycle();
+delete row.payload.plan.investment;delete row.payload.notebook.calendar;
+row.payload.plan.k=321;row.revision++;
+await planner.e.cycle();await planner.e.cycle();
+assert.deepEqual(row.payload.plan.investment,investment);
+assert.deepEqual(row.payload.notebook.calendar,[{id:'meeting'}]);
+assert.equal(row.payload.plan.k,321);
+const reset=clone(row.payload);reset.plan.investment={};
+planner.e.edit(reset);await planner.e.cycle();await second.e.cycle();
+assert.deepEqual(second.applied.plan.investment,{});
+assert.equal(second.e.dirty,false);
+// A conflict resolved in favor of older local notes still preserves an explicit reset.
+const outdatedNotes=guarded();await outdatedNotes.start(initial);
+assert.ok(outdatedNotes.e.conflict);await outdatedNotes.e.resolve(false);
+assert.deepEqual(row.payload.plan.investment,{});
+assert.deepEqual(row.payload.notebook.topics,initial.notebook.topics);
+console.log('Investment sync, blank-plan guard, offline recovery, old writes, conflict and reset passed.');

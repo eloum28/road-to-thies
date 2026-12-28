@@ -34,7 +34,7 @@ const ctx=vm.createContext({
  localStorage:{getItem:()=>null,setItem:noop},cloudClient:null,cloudUser:null,
  validate:v=>v,migrateNotebook:()=>book,budgetWindow:noop,dictationSession:null,
  drawChart:noop,initCloud:noop,endDictation:noop,budgetView:noop,mountBudget:noop,
- overview:noop,projectsView:noop,debtsView:noop,notebookView:noop,noteCurrent:noop,saveNotebookText:noop
+ overview:noop,investmentView:noop,bindInvestment:noop,projectsView:noop,debtsView:noop,notebookView:noop,noteCurrent:noop,saveNotebookText:noop
 });
 ctx.pinCache=ctx.localStorage;
 ctx.window.tmPin={locked:true};
@@ -46,7 +46,7 @@ for(const name of ['model','ui','calendar-model','calendar','workspace-store','w
 }
 
 // A new hosted profile must not mount a guest page before authentication.
-for(const route of ['','#roadmap','#budget','#calendar','#apps','#overview','#solar']){
+for(const route of ['','#roadmap','#budget','#calendar','#apps','#overview','#invest','#solar']){
  location.hash=route;ctx.render();
  assert.equal(nodes['#tmHeader'].innerHTML,undefined);
  assert.equal(nodes['#page'].innerHTML,undefined);
@@ -185,12 +185,12 @@ assert.match(ctx.homeAgenda(),/href="#calendar"/);
 assert.deepEqual(book,original);
 
 // A switch from any page must preserve the primary menu, including after a sync repaint.
-for(const route of ['apps','roadmap','calendar','budget','atlas','halal','overview','projects','debt','home']){
+for(const route of ['apps','roadmap','calendar','budget','atlas','halal','overview','invest','projects','debt','home']){
  location.hash='#'+route;
  ctx.render();
  ctx.workspacePaint();
  if(['atlas','halal'].includes(route))checkMenu('apps','location');
- else checkMenu(['overview','projects','debt'].includes(route)?null:route);
+ else checkMenu(['overview','invest','projects','debt'].includes(route)?null:route);
 }
 location.hash='#budget';
 ctx.render();
@@ -297,10 +297,10 @@ console.log('Shared menu, active section, edit protection and Customize privacy 
 // Leave guest drafts available at the old origin. Carry only allowlisted routes across domains.
 location.hostname='hybrid.gestionimo.com';
 location.search='?code=private-code';
-for(const hash of ['#roadmap','#calendar','#budget','#apps','#atlas','#overview','#home','','#access_token=private-token','#constructor']){
+for(const hash of ['#roadmap','#calendar','#budget','#apps','#atlas','#overview','#invest','#home','','#access_token=private-token','#constructor']){
  location.hash=hash;
  ctx.render();
- const route=['#roadmap','#calendar','#budget','#apps','#atlas','#overview'].includes(hash)?hash:'';
+ const route=['#roadmap','#calendar','#budget','#apps','#atlas','#overview','#invest'].includes(hash)?hash:'';
  assert.equal(ctx.view,route.slice(1)||'home');
  const notice=nodes['#moveNotice'];
  assert.equal(notice.hidden,false);

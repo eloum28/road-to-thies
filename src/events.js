@@ -50,8 +50,9 @@ function render(){
   solarResume();updateStorageLabel();return;
  }
  if(view==='budget'&&$('#budgetFrame')){budgetAccount();updateStorageLabel();return}
- $('#page').innerHTML=({budget:budgetView,roadmap:notebookView,calendar:calendarView,overview,projects:projectsView,debt:debtsView})[view]();
+ $('#page').innerHTML=({budget:budgetView,roadmap:notebookView,calendar:calendarView,overview,invest:investmentView,projects:projectsView,debt:debtsView})[view]();
  if(view==='budget')mountBudget();
+ if(view==='invest')bindInvestment();
  if(view==='roadmap'){const host=$('#noteHost');host.replaceChildren();window.mountNotebookEditor(host,noteCurrent(notebook),saveNotebookText,()=>JSON.stringify(getSyncPayload()).length)}
  if(view==='overview'&&!initial&&s.k===0&&s.cash===null&&s.projects.length===0&&s.debts.length===0){
    $('.hero').insertAdjacentHTML('afterend','<div class="notice"><span>Personal figures are blank. Load your private JSON backup or enter your own values.</span>'+button('import','Load backup','upload','link')+'</div>');
@@ -103,7 +104,9 @@ $('#importer').onchange=async e=>{
  try{
   if(file.size>12e6)throw Error('This file exceeds 12 MB.');
   const v=JSON.parse(await file.text());if(v.format!=='tm-senegal-1')throw Error('Choose a Road to Senegal JSON backup.');
-  temp=restorePlan(v.plan);tempNotebook=v.notebook||v.roadmap?importNotebook(v.roadmap,v.notebook,notebook):undefined;editing='import';confirmDialog('Load backup?',(temp.move!==v.plan.move?'The old move dates will be updated to August 2027 for both of you. ':'')+date(temp.asof)+' · '+temp.projects.length+' projects and '+temp.debts.length+' accounts. Loading this backup will replace your financial plan.'+(tempNotebook?' Notebook notes will also be replaced.':' Notebook notes will be retained.')+(v.notebook?.calendar!==undefined?' Calendar entries will also be replaced.':' Calendar entries will be retained.'),'Load backup');
+  temp=restorePlan(v.plan);
+  if(!Object.hasOwn(temp,'investment')&&s.investment)temp.investment=s.investment;
+  tempNotebook=v.notebook||v.roadmap?importNotebook(v.roadmap,v.notebook,notebook):undefined;editing='import';confirmDialog('Load backup?',(temp.move!==v.plan.move?'The old move dates will be updated to August 2027 for both of you. ':'')+date(temp.asof)+' · '+temp.projects.length+' projects and '+temp.debts.length+' accounts. Loading this backup will replace your financial plan.'+(tempNotebook?' Notebook notes will also be replaced.':' Notebook notes will be retained.')+(v.notebook?.calendar!==undefined?' Calendar entries will also be replaced.':' Calendar entries will be retained.'),'Load backup');
  }catch(err){toast('Backup not loaded. '+err.message)}
  e.target.value='';
 };
