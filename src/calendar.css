@@ -271,3 +271,11 @@
  #cloudToggle{max-width:96px;font-size:.7rem;padding-inline:5px}
  .tools{gap:4px}
 }
+
+.cal-period{flex-wrap:wrap}
+.cal-picker{display:flex;gap:6px}
+#cal .cal-picker select{width:auto;min-height:40px;padding:6px 10px;font:inherit;font-weight:600;color:var(--cal-ink);background:var(--paper);border:1px solid var(--edge);border-radius:7px}
+#cal .cal-axis span:first-child{display:block}
+#cal .cal-axis span{width:auto;white-space:nowrap}
+#cal .cal-summary time,#calReview .cal-summary time{flex:none;min-width:92px}
+@media(max-width:520px){#cal .cal-axis span{font-size:0}#cal .cal-axis span::first-letter{font-size:11px}}
