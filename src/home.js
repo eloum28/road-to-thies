@@ -212,10 +212,10 @@ function workspaceHeader(){
  updateHomeCloud();
 }
 function homeView(){
- return '<div class="tm"><div class="tm-hero">'+homeLandscape()+'<div class="tm-intro"><div id="homeClock"></div><h1 id="homeHello"></h1>'+
+ return '<div class="tm"><div class="tm-hero">'+homeLandscape()+'<div class="tm-intro">'+homeTodayView()+
  '<div class="tm-query"><div id="tmLocal"><button data-home-search>'+icon('search',20)+'<span>Search<span class="tm-long"> your workspace</span></span><kbd>Ctrl K</kbd></button><button aria-label="Voice search in English or French" data-home-voice>'+icon('mic',20)+'</button></div>'+
  '<form hidden id="tmWeb" action="https://www.google.com/search" method="get" target="_blank" rel="noopener noreferrer">'+icon('globe',20)+'<input name="q" aria-label="Search Google" type="search" placeholder="Search Google" required maxlength="500" autocomplete="off"><button aria-label="Search Google in a new tab">'+icon('external',20)+'</button></form>'+
- '<button type="button" data-home-mode>'+icon('globe',18)+'Web</button></div></div></div>'+
+ '<button type="button" data-home-mode>'+icon('globe',18)+'Web</button></div></div>'+weatherCredit()+'</div>'+
  '<div id="homeBody">'+homeBody()+'</div><div class="tm-foot"><span id="workStatus" role="status"></span><a href="#apps">Manage apps '+icon('next',14)+'</a></div></div>';
 }
 function updateHomeCloud(){
@@ -228,16 +228,6 @@ function updateHomeCloud(){
  const empty=$('.tm-panel[data-group="Agenda"] .tm-empty');
  if(empty&&!cloudUser&&cloudClient&&!homeLinkHidden('agenda')&&!empty.querySelector('button'))
   empty.closest('section').outerHTML=homeAgenda();
-}
-function refreshHomeClock(){
- const clock=$('#homeClock');if(!clock)return;
- const now=new Date(),hour=now.getHours(),day=calToday();
- const time={hour:'numeric',minute:'2-digit'};
- const label=now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
- clock.textContent=label+'  ·  '+now.toLocaleTimeString('en-US',time)+'  ·  Thiès '+now.toLocaleTimeString('en-US',{...time,timeZone:'Africa/Dakar'});
- $('#homeHello').textContent='Good '+(hour<12?'morning':hour<18?'afternoon':'evening')+', TM.';
- if(clock.dataset.day&&clock.dataset.day!==day)$('.tm-panel[data-group="Agenda"]').outerHTML=homeAgenda();
- clock.dataset.day=day;
 }
 function paintHome(){
  if(!$('#homeBody'))$('#page').innerHTML=homeView();
@@ -257,8 +247,7 @@ function updateHomeDomain(){
  n.hidden=false;
  n.innerHTML='<span>TM Home has moved. Sync or back up local changes here first.</span> <a href="'+url+'" target="_blank" rel="noopener noreferrer">Open tm.gestionimo.com ↗</a>';
 }
-setInterval(refreshHomeClock,30000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshHomeClock()});
+
 
 function homeDialog(title,body,focus){
  const dlg=$('#homeDialog');
