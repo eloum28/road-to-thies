@@ -160,6 +160,7 @@ function workspaceAccount(){
   }
  }
  if($('#workForm'))delete $('#workForm').dataset.dirty;
+ if(!id&&globalThis.window?.tmPin){workspaceState=homeState=null;return}
  workspaceState=workspaceRecord(id,'workspace',workspaceClean);
  homeState=workspaceRecord(id,'home-links',homeClean);
  workspacePaint();void workspaceSync();

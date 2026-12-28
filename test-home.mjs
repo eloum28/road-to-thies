@@ -37,6 +37,7 @@ const ctx=vm.createContext({
  overview:noop,projectsView:noop,debtsView:noop,notebookView:noop,noteCurrent:noop,saveNotebookText:noop
 });
 ctx.pinCache=ctx.localStorage;
+ctx.window.tmPin={locked:true};
 for(const name of ['model','ui','calendar-model','calendar','workspace-store','workspace','home-art','home-cities','home-weather','home','events']){
  const path='src/'+name+'.js';
  if(name==='workspace')ctx.document.addEventListener=(type,fn)=>{if(type==='click')ctx.menuClick=fn};
@@ -44,6 +45,16 @@ for(const name of ['model','ui','calendar-model','calendar','workspace-store','w
  ctx.document.addEventListener=noop;
 }
 
+// A new hosted profile must not mount a guest page before authentication.
+for(const route of ['','#roadmap','#budget','#calendar','#apps','#overview']){
+ location.hash=route;ctx.render();
+ assert.equal(nodes['#tmHeader'].innerHTML,undefined);
+ assert.equal(nodes['#page'].innerHTML,undefined);
+}
+console.log('Fresh hosted visits and direct routes wait for account access.');
+// Standalone copies retain the offline workspace.
+delete ctx.window.tmPin;
+location.hash='';ctx.render();
 assert.equal(ctx.view,'home');
 assert.equal(nodes['#moveNotice'].hidden,true);
 const start=nodes['#page'].innerHTML;

@@ -1,8 +1,8 @@
 // The existing guest plan remains separate from each account cache.
-let cloudClient=null,cloudEngine=null,cloudUser=null,cloudTimer=null,cloudDialog=null,cloudAuthBusy=false,cloudLoginMessage='',cloudSigningOut=false;
+let cloudClient=null,cloudEngine=null,cloudUser=null,cloudTimer=null,cloudDialog=null,cloudLoginMessage='',cloudSigningOut=false;
 const cloudCacheKey=id=>storeKey+'.account.'+id;
-function getSyncPayload(){
- return {plan:{...s,itineraryVersion:2},notebook:{topics:notebook.topics.map(t=>({...t})),...(notebook.calendar?{calendar:cleanCalendar(notebook.calendar)}:{})}};
+function getSyncPayload(plan=s,book=notebook){
+ return {plan:{...plan,itineraryVersion:2},notebook:{topics:book.topics.map(t=>({...t})),...(book.calendar?{calendar:cleanCalendar(book.calendar)}:{})}};
 }
 function cleanSyncPayload(raw){
  if(!raw||typeof raw!=='object'||!raw.plan||!raw.notebook||!Array.isArray(raw.notebook.topics))throw Error('Invalid cloud plan.');
@@ -18,16 +18,14 @@ function applySyncPayload(payload){
  notebook=migrateNotebook(undefined,{...payload.notebook,selected});
  m=model(s);saved=true;loadIssue=false;render();
 }
-function loadGuestPlan(){
+// Only consult an older browser draft during first sync, after account access.
+// Keep the stored draft intact for the existing conflict and recovery flow.
+function deviceSyncPayload(){
  try{
-  const str=pinCache.getItem(storeKey),raw=str?JSON.parse(str):null;
-  s=raw?restorePlan(raw):validate(initial?.plan||example);
-  notebook=migrateNotebook(raw?.roadmap||initial?.roadmap,raw?.notebook||initial?.notebook);
-  saved=true;loadIssue=false;
- }catch{
-  s=validate(initial?.plan||example);notebook=migrateNotebook(initial?.roadmap,initial?.notebook);saved=false;loadIssue=true;
- }
- m=model(s);render();
+  const raw=JSON.parse(pinCache.getItem(storeKey)||'null');
+  if(raw)return getSyncPayload(restorePlan(raw),migrateNotebook(raw.roadmap,raw.notebook));
+ }catch{/* Unreadable legacy storage must not block the cloud copy. */}
+ return blankSyncPayload();
 }
 function readCloudCache(id){
  try{
@@ -73,12 +71,13 @@ function cloudText(){
  return 'Synced to cloud';
 }
 function cloudUpdate(){
+ if(!cloudUser&&window.tmPin)return;
  if(typeof workspaceAccount==="function")workspaceAccount();
  if(typeof budgetAccount==='function')budgetAccount();
  if(cloudEngine?.ready)saved=cloudEngine.localSaved||(!cloudEngine.dirty&&!cloudEngine.error);
  if(typeof updateHomeCloud==='function')updateHomeCloud();
  updateStorageLabel();
- if(cloudDialog?.open&&cloudUser&&!cloudAuthBusy)drawCloudDialog();
+ if(cloudDialog?.open&&cloudUser)drawCloudDialog();
 }
 function scheduleCloudSave(){
  clearTimeout(cloudTimer);
@@ -96,12 +95,16 @@ async function activateCloud(session){
  if(!user||user.is_anonymous){
   if(cloudUser){
    cloudEngine?.stop();cloudEngine=null;cloudUser=null;clearTimeout(cloudTimer);
-   if(modal.open)modal.close();loadGuestPlan();
+   // Clear the previous account's rendered views before showing sign-in.
+   if(modal.open)modal.close();
+   for(const sel of ['#tmHeader','#page','#nav','#cloudDialog','#homeDialog','#snack'])$(sel).replaceChildren();
+   s=validate(example);notebook=migrateNotebook();m=model(s);
+   calendarBeforeRender();workspaceAccount();budgetAccount();
   }
   cloudUpdate();return;
  }
  if(cloudUser?.id===user.id)return;
- if(cloudUser){cloudEngine?.stop();cloudEngine=null;loadGuestPlan()}
+ if(cloudUser)await activateCloud(null);
  cloudUser=user;
  const engine=new PlanSync(cloudTransport(user.id),{
   restoreLater:restoreLaterCalendar,
@@ -113,7 +116,7 @@ async function activateCloud(session){
   canApply:cloudCanApply
  });
  cloudEngine=engine;
- await engine.start(readCloudCache(user.id),getSyncPayload,p=>cloudEqual(p,blankSyncPayload()));
+ await engine.start(readCloudCache(user.id),deviceSyncPayload,p=>cloudEqual(p,blankSyncPayload()));
  if(cloudEngine!==engine)return;
  if(engine.conflict){openCloudDialog();}
  else if(engine.ready&&!engine.error&&cloudDialog?.open)cloudDialog.close();
@@ -122,51 +125,24 @@ async function activateCloud(session){
 async function tickCloud(){
  if(window.tmPin?.locked)return;
  const e=cloudEngine;if(!e||e.closed)return;
- if(!e.ready)await e.start(readCloudCache(cloudUser.id),getSyncPayload,p=>cloudEqual(p,blankSyncPayload()));
+ if(!e.ready)await e.start(readCloudCache(cloudUser.id),deviceSyncPayload,p=>cloudEqual(p,blankSyncPayload()));
  else await e.cycle();
 }
 function drawCloudDialog(){
  if(!cloudDialog)return;
  const e=cloudEngine,user=cloudUser;
- if(!user){
-  cloudDialog.innerHTML='<div class="cloudHead"><h2>Cloud sync</h2><button type="button" data-cloud="close" aria-label="Close">'+icon('close')+'</button></div>'+
-  '<p>Sign in with the same email on all your devices. Your plan is private to your account.</p>'+
-  '<form id="cloudLogin"><label for="cloudEmail">Email</label><input id="cloudEmail" type="email" autocomplete="email" required><label for="cloudPassword">Password</label><input id="cloudPassword" type="password" autocomplete="current-password" required>'+
-  '<p class="cloudHint">The first sign-in copies this device’s plan to your account if there is no existing cloud plan.</p>'+
-  '<div class="cloudActions"><button class="primary" type="submit" value="signin">Sign in</button><button class="outline" type="submit" value="signup">Create account</button></div><div id="cloudMessage" role="status">'+escapeHTML(cloudLoginMessage)+'</div></form>';
- }else{
+ if(!user)return;
   cloudDialog.innerHTML='<div class="cloudHead"><h2>Cloud sync</h2><button type="button" data-cloud="close" aria-label="Close">'+icon('close')+'</button></div>'+
   '<p class="cloudEmail">'+escapeHTML(user.email||'Your account')+'</p><p role="status">'+escapeHTML(cloudText())+'</p>'+
-  (e?.conflict?'<div class="cloudConflict"><h3>Keep which version?</h3><p>This device and the cloud have different changes. Nothing has been overwritten. Download a backup before choosing.</p><div class="cloudActions"><button class="outline" data-cloud="backup">Download this device copy</button><button class="primary" data-cloud="remote">Use cloud copy</button><button class="outline" data-cloud="local">Use this device copy</button></div></div>':'<p class="cloudHint">Calendar events, notes and financial edits sync automatically while online. You can still save JSON backups. Signing out returns to any plan already stored on this device.</p>')+
+  (e?.conflict?'<div class="cloudConflict"><h3>Keep which version?</h3><p>This device and the cloud have different changes. Nothing has been overwritten. Download a backup before choosing.</p><div class="cloudActions"><button class="outline" data-cloud="backup">Download this device copy</button><button class="primary" data-cloud="remote">Use cloud copy</button><button class="outline" data-cloud="local">Use this device copy</button></div></div>':'<p class="cloudHint">Calendar events, notes and financial edits sync automatically while online. You can still save JSON backups. Signing out locks this browser and returns to the sign-in screen.</p>')+
   '<div class="cloudActions"><button class="outline" data-cloud="refresh">Sync now</button><button class="outline" data-cloud="signout">Sign out</button></div>'+
   '<div id="cloudMessage" role="status">'+escapeHTML(cloudLoginMessage)+'</div>';
- }
 }
 function openCloudDialog(){
  if(!cloudClient||!cloudDialog||window.tmPin?.locked)return;
  drawCloudDialog();if(!cloudDialog.open)cloudDialog.showModal();
 }
 function cloudMessage(text){cloudLoginMessage=text;const target=$('#cloudMessage');if(target)target.textContent=text}
-async function cloudLogin(e){
- if(e.target.id!=='cloudLogin')return;e.preventDefault();
- if(cloudAuthBusy)return;
- const email=$('#cloudEmail').value.trim(),password=$('#cloudPassword').value;
- const signup=e.submitter?.value==='signup';
- if(signup&&password.length<12){cloudMessage('Choose a password with at least 12 characters.');return}
- cloudAuthBusy=true;cloudMessage(signup?'Creating your account…':'Signing in…');
- for(const b of e.target.querySelectorAll('button'))b.disabled=true;
- try{
-  const result=signup?await cloudClient.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}}):await cloudClient.auth.signInWithPassword({email,password});
-  if(result.error)throw result.error;
-  if(result.data.session){cloudMessage('Loading your plan…');await window.tmPin.auth(result.data.session)}
-  else cloudMessage('Check your email for confirmation, then sign in here.');
- }catch(err){cloudMessage(err.message||'Unable to sign in. Check your connection.')}
- finally{
-  cloudAuthBusy=false;
-  for(const b of e.target.querySelectorAll('button'))b.disabled=false;
-  if(cloudUser&&cloudDialog.open)drawCloudDialog();
- }
-}
 async function cloudClick(e){
  const btn=e.target.closest('[data-cloud]');if(!btn)return;
  const action=btn.dataset.cloud,engine=cloudEngine;
@@ -202,7 +178,7 @@ function initCloud(){
  cloudClient=window.thiesCloudClient||null;
  cloudDialog=$('#cloudDialog');
  if(!cloudClient||!cloudDialog)return;
- cloudDialog.addEventListener('submit',cloudLogin);cloudDialog.addEventListener('click',cloudClick);
+ cloudDialog.addEventListener('click',cloudClick);
  cloudClient.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>window.tmPin.auth(session).catch(()=>cloudMessage('Could not load the cloud plan.')),0)});
  window.addEventListener('online',tickCloud);
  window.addEventListener('focus',tickCloud);

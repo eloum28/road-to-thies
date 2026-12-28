@@ -2,7 +2,8 @@
 // browser storage, the URL or an exported desktop copy can unlock an account.
 window.tmPin=(()=>{
  const dialog=$('#pinDialog');
- if(!dialog||!window.thiesCloudClient)return null;
+ // Standalone desktop exports and local files keep their offline behavior.
+ if(!dialog||location.protocol==='file:')return null;
  const idle=15*60*1000, channel='tm-home-lock';
  let account=null,blocked=true,mode='',busy=false,checkPending=false,checking=0;
  function curtain(on){
@@ -25,6 +26,11 @@ window.tmPin=(()=>{
   const info='<p class="pinHint">Use 4 to 12 digits. Keep this PIN separate from your banking PIN. Save the recovery code you’ll see next.</p>';
   const signout=button('signout','Sign out');
   const forms={
+   signin:['Sign in to TM Home','Use the same TM Home account you use on your other devices.',
+    '<label>Email<input type="email" id="tmEmail" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>'+
+    '<label>Password<input type="password" id="tmPassword" autocomplete="current-password" required></label>'+
+    '<p class="pinHint">If you have a PIN, you’ll enter it after signing in. This browser will remember your account until you sign out.</p>','Sign in',''],
+   unavailable:['TM Home is locked','Sign-in could not load. Check your connection and reload the page.','','Reload',''],
    enable:['Set up your PIN','Protect your synced TM Home on every device. Unlock online when you open it or after 15 minutes of inactivity.',fields+info+
     '<p class="pinHint">Guest data, exported copies and separate sites keep their own access settings.</p>','Turn on PIN',cancel],
    unlock:['Unlock TM Home','Enter your account PIN to open your workspace.',current,'Unlock',button('recover','Forgot PIN?')+signout],
@@ -37,7 +43,7 @@ window.tmPin=(()=>{
    cache:['Device copy unavailable','Your saved copy couldn’t be opened. It has been left in place. Try again or use another synced device.','','Try again',signout]
   };
   const [title,body,content,submit,other]=forms[next];
-  dialog.innerHTML='<form id="pinForm" autocomplete="off"><div class="pinBrand"><span aria-hidden="true">TM</span> TM Home</div>'+
+  dialog.innerHTML='<form id="pinForm" autocomplete="'+(next==='signin'?'on':'off')+'"><div class="pinBrand"><span aria-hidden="true">TM</span> TM Home</div>'+
    '<h2 id="pinTitle">'+title+'</h2><p>'+body+'</p>'+content+'<div id="pinMessage" role="status"></div>'+
    '<div class="pinActions"><button class="pinPrimary" type="submit">'+submit+'</button>'+other+'</div></form>';
   if(code)dialog.querySelector('.pinCode').textContent=code.match(/.{8}/g).join(' ').toUpperCase();
@@ -133,6 +139,7 @@ window.tmPin=(()=>{
  async function auth(session){
   const user=session?.user&&!session.user.is_anonymous?session.user:null;
   if(user&&user.id===account?.user.id)return; // token refresh
+  if(!user&&!account&&mode==='signin')return;
   const old=account;
   const a=account=user?{user,seq:0,enabled:false,ready:false,lease:null}:null;
   blocked=true;curtain(true);checking=0;busy=false;
@@ -145,7 +152,7 @@ window.tmPin=(()=>{
    pinCache.close();warn();
   }
   if(!a){
-   blocked=false;curtain(false);cloudUpdate();return;
+   show('signin');return;
   }
   if(cloudDialog?.open)cloudDialog.close();
   await check(a,true);
@@ -157,8 +164,36 @@ window.tmPin=(()=>{
  }
  async function submit(event){
   event.preventDefault();
+  if(busy)return;
+  if(mode==='unavailable'){location.reload();return}
+  if(mode==='signin'){
+   const form=event.target;
+   const email=$('#tmEmail').value.trim(),password=$('#tmPassword').value;
+   busy=true;
+   for(const el of form.elements)el.disabled=true;
+   message('Signing in…');
+   try{
+    const {data,error}=await cloudClient.auth.signInWithPassword({email,password});
+    // An auth event in this tab or another tab can arrive before the promise.
+    if(mode!=='signin'||account)return;
+    if(error||!data?.session?.user||data.session.user.is_anonymous)throw Error();
+    await auth(data.session);
+   }catch{
+    if(mode==='signin'){
+     $('#tmPassword').value='';
+     message('Couldn’t sign in. Check your TM Home email, password and connection.');
+    }
+   }finally{
+    if(mode==='signin'){
+     busy=false;
+     for(const el of form.elements)el.disabled=false;
+     $('#tmPassword').focus();
+    }
+   }
+   return;
+  }
   const a=account;
-  if(!a||busy)return;
+  if(!a)return;
   if(mode==='saved'){dismiss();return}
   const next=$('#pinNew')?.value,confirm=$('#pinConfirm')?.value;
   let current=$('#pinCurrent')?.value;
@@ -257,6 +292,7 @@ window.tmPin=(()=>{
   else poll(true);
  });
  setInterval(poll,3000);
+ if(!window.thiesCloudClient)show('unavailable');
  return {auth,watch,lock:()=>lock(true),
   get locked(){return blocked},
   get enabled(){return !!account?.enabled},

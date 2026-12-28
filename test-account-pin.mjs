@@ -43,7 +43,7 @@ function rpc(name,{p_owner,p_action,p_new,p_current,p_lease}){
  return {abortSignal:async()=>({data})};
 }
 const ui=vm.createContext({
- window:win,document,AbortSignal,Date:{now:()=>now},
+ window:win,document,location:{protocol:'https:'},AbortSignal,Date:{now:()=>now},
  setInterval:f=>{poll=f},$:k=>k==='#pinDialog'?dialog:fields[k],
  cloudClient:{rpc},cloudDialog:null,
  localStorage:{setItem:(k,v)=>assert.deepEqual(JSON.parse(v),{id:'test',at:now})},
@@ -74,11 +74,40 @@ function checkPinFields(count){
   assert.ok(!pattern.test('12a4')&&!pattern.test('123 4'));
  }
 }
+const password=random(14);
+let accepted=false;
+ui.cloudClient.auth={
+ async signInWithPassword(input){
+  assert.equal(input.email,'test@example.invalid');
+  if(!accepted)return {error:{message:'Rejected'}};
+  assert.equal(input.password,password);
+  return {data:{session}};
+ },
+ async signOut(){return {error:null}}
+};
+ui.pinCache.flush=async()=>{};
+async function login(){
+ fields['#tmEmail'].value='test@example.invalid';
+ fields['#tmPassword'].value=password;
+ await submit();
+}
 const first='00'+randomInt(10,100),legacy=String(randomInt(100000,1000000)),second=legacy+legacy;
 assert.ok(mask);
 await controller.auth(null);
-assert.ok(!mask&&!controller.enabled);
-await controller.auth(session);
+assert.ok(mask&&controller.locked&&dialog.open&&!controller.enabled);
+assert.match(dialog.markup,/Sign in to TM Home/);
+assert.doesNotMatch(dialog.markup,/guest|Create account|Cancel/i);
+let escaped=true;
+dialog.listeners.cancel({preventDefault(){escaped=false}});
+assert.ok(!escaped&&mask&&dialog.open);
+await controller.auth({user:{id:'guest',is_anonymous:true}});
+await login();
+assert.equal(fields['#tmPassword'].value,'');
+assert.ok(mask&&controller.locked&&!read);
+assert.deepEqual(logs,[]);
+accepted=true;
+await login();
+assert.ok(!mask&&read);
 assert.deepEqual(logs,['status','cache','activate']);
 controller.settings();assert.match(dialog.markup,/Set up your PIN/);
 checkPinFields(2);
@@ -111,6 +140,15 @@ assert.match(dialog.markup,/<input[^>]*id="pinCurrent"[^>]*maxlength="64"/);
 await submit(code.toUpperCase(),first);await submit();
 assert.equal(current,first);assert.ok(!mask);
 await controller.auth(null);logs.length=0;
+assert.ok(mask&&controller.locked&&!read);
+assert.match(dialog.markup,/Sign in to TM Home/);
+await login();
+assert.ok(!read&&mask);assert.deepEqual(logs,['status']);
+assert.match(dialog.markup,/Unlock TM Home/);
+await action('signout');
+assert.ok(!read&&mask);
+assert.match(dialog.markup,/Sign in to TM Home/);
+logs.length=0;
 await controller.auth(session);
 assert.ok(!read&&mask);assert.deepEqual(logs,['status']);
 await submit(first);assert.ok(read&&!mask);
@@ -121,4 +159,13 @@ await controller.auth(session);
 assert.ok(!read&&mask);assert.match(dialog.markup,/Try again/);
 offline=false;await submit();
 assert.ok(read&&!mask);
+// A missing sign-in client must keep hosted routes closed. File exports stay offline.
+const missing={...events()};
+vm.runInNewContext(source,{...ui,window:missing});
+assert.ok(missing.tmPin.locked&&mask);
+assert.match(dialog.markup,/Reload/);
+const local={};
+vm.runInNewContext(source,{window:local,location:{protocol:'file:'},$:()=>dialog});
+assert.equal(local.tmPin,null);
+console.log('Signed-out, anonymous, sign-in failure, second browser, sign-out, missing client and offline export tests passed.');
 console.log('Account PIN, startup ordering, lock, refresh, recovery, rotation, idle, revocation and network retry passed.');
