@@ -27,7 +27,7 @@ const homeDefaults=[
  ['inbox','Quick','Gmail','https://mail.google.com/mail/u/#inbox','gmail'],
  ['unread','Quick','Unread mail','https://mail.google.com/mail/u/#search/is%3Aunread','mail'],
  ['chatgpt','Quick','ChatGPT','https://chatgpt.com/','chat'],
- ['drive','Quick','Google Drive','https://drive.google.com/','drive'],
+ ['drive','Quick','Google Drive','https://drive.google.com/drive/','drive'],
  ['thies','Quick','Road to Thiès','#overview','flag'],
  ['portfolio','Quick','TM Portfolio','https://tmportfolio.gestionimo.com/','overview'],
  ['latest','News','Latest headlines',atlasOrigin+'latest'],
@@ -52,12 +52,16 @@ const homeDefaults=[
  ['solar','Tools','Off-grid solar','https://sol.gestionimo.com/'],
  ['woyofal','Tools','Woyofal Estimator','https://woyofal.gestionimo.com/']
 ];
+const homeGoogleServices={
+ gmail:{name:'Gmail',description:'Gmail and Unread mail will both open this account.'},
+ drive:{name:'Google Drive',description:'Google Drive will open this account. Your Gmail setting stays the same.'}
+};
 function homeEntries(includeHidden=false){
  const out=homeDefaults.map(([id,group,label,url,glyph])=>{
-  if(id==='inbox'||id==='unread'){
-   // The Google session index depends on sign-in order. Both links and search
-   // must use the same private preference, including after an account switch.
-   const address=gmailAddress(homeState?.config.gmail?.address);
+  const service=id==='drive'?'drive':id==='inbox'||id==='unread'?'gmail':null;
+  if(service){
+   // Select each service by address, independent of Google sign-in order.
+   const address=googleAccountAddress(homeState?.config[service]?.address);
    const target=new URL(url);
    if(address)target.searchParams.set('authuser',address);
    url=address?target.href:'https://accounts.google.com/AccountChooser?continue='+encodeURIComponent(url);
@@ -199,8 +203,10 @@ function homeList(group){
 function homeManage(){
  const entries=homeEntries(true);
  let html='<div class="tm-controls"><a href="#apps" data-home-close>Pin apps</a><button class="tm-action" data-home-add="Quick">'+icon('plus',16)+'Add shortcut</button></div>';
- html+='<div class="tm-edit-row"><div><strong>Gmail account</strong><small>'+escapeHTML(homeState?.config.gmail?.address||'Choose when opening Gmail')+'</small></div>'+
-  '<button data-home-gmail>'+icon('edit',17)+'Edit Gmail account</button></div>';
+ for(const [service,{name}] of Object.entries(homeGoogleServices)){
+  html+='<div class="tm-edit-row"><div><strong>'+name+' account</strong><small>'+escapeHTML(homeState?.config[service]?.address||'Choose when opening '+name)+'</small></div>'+
+   '<button data-home-google="'+service+'" aria-label="Edit '+name+' account">'+icon('edit',17)+'Edit</button></div>';
+ }
  for(const [g,[name]] of Object.entries(homeGroups)){
   const links=entries.filter(l=>l.group===g);
   html+='<div class="tm-heading"><h3>'+name+'</h3><button data-home-add="'+g+'" aria-label="Add link to '+name+'">'+icon('plus')+'</button></div>';
@@ -213,11 +219,12 @@ function homeManage(){
  }
  homeDialog('Customize home',html+'<div class="tm-controls"><button data-home-close class="tm-action">Done</button></div>');
 }
-function editHomeGmail(){
- const address=homeState?.config.gmail?.address||'';
- homeDialog('Gmail account','<form id="gmailEditor" autocomplete="off">'+
-  '<label>Gmail address<input name="address" type="email" maxlength="254" value="'+escapeHTML(address)+'" placeholder="name@example.com" spellcheck="false"></label>'+
-  '<p>Gmail and Unread mail will both open this account. Leave blank to choose each time.</p>'+
+function editHomeGoogle(service){
+ if(!Object.hasOwn(homeGoogleServices,service))return;
+ const {name,description}=homeGoogleServices[service],address=homeState?.config[service]?.address||'';
+ homeDialog(name+' account','<form id="googleEditor" data-service="'+service+'" autocomplete="off">'+
+  '<label>'+name+' address<input name="address" type="email" maxlength="254" value="'+escapeHTML(address)+'" placeholder="name@example.com" spellcheck="false"></label>'+
+  '<p>'+description+' Leave blank to choose each time.</p>'+
   '<p>'+(cloudUser?'This preference syncs with your private workspace.':'Signed out. This preference stays on this device.')+'</p>'+
   '<p role="alert" id="tmError"></p><div class="tm-controls"><button type="button" data-home-close>Cancel</button>'+
   '<button type="submit" class="tm-action">Save account</button></div></form>','input');
@@ -257,13 +264,16 @@ function homeDialogCurrent(){
  return true;
 }
 document.addEventListener('submit',e=>{
- if(e.target.id==='gmailEditor'){
+ if(e.target.id==='googleEditor'){
   e.preventDefault();if(!homeDialogCurrent())return;
-  const raw=e.target.elements.address.value.trim(),address=gmailAddress(raw);
+  const service=e.target.dataset.service;
+  if(!Object.hasOwn(homeGoogleServices,service))return;
+  const raw=e.target.elements.address.value.trim(),address=googleAccountAddress(raw);
   if(raw&&!address){$('#tmError').textContent='Enter a valid email address.';return}
-  changeHomeRecord('gmail',{address});
+  changeHomeRecord(service,{address});
   $('#homeDialog').close();
-  toast(address?'Gmail and Unread mail updated':'Choose an account when opening Gmail');
+  const name=homeGoogleServices[service].name;
+  toast(address?name+' account updated':'Choose an account when opening '+name);
   return;
  }
  if(e.target.id!=='homeEditor')return;
@@ -280,7 +290,7 @@ document.addEventListener('click',e=>{
  if(el.closest('#homeDialog')&&!homeDialogCurrent())return;
  if('homeClose' in d)dlg.close();
  if('homeManage' in d)homeManage();
- if('homeGmail' in d)editHomeGmail();
+ if(d.homeGoogle)editHomeGoogle(d.homeGoogle);
  if(d.homeAll)homeList(d.homeAll);
  if(d.homeAdd)homeEditor(d.homeAdd);
  if(d.homeEdit)homeEditor('',d.homeEdit);

@@ -51,7 +51,16 @@ assert.match(ctx.homePanel('Banking',[]),/data-home-add="Banking"/);
 const entries=ctx.homeEntries();
 assert.equal(new Set(entries.map(e=>e.id)).size,entries.length);
 const mailEntries=()=>ctx.homeEntries().filter(l=>l.id==='inbox'||l.id==='unread');
-assert.ok(mailEntries().every(l=>new URL(l.url).hostname==='accounts.google.com'));
+const driveEntry=()=>ctx.homeEntries().find(l=>l.id==='drive');
+function checkChooser(entry,host){
+ const chooser=new URL(entry.url);
+ assert.equal(chooser.origin+chooser.pathname,'https://accounts.google.com/AccountChooser');
+ const target=new URL(chooser.searchParams.get('continue'));
+ assert.equal(target.origin,'https://'+host);
+ assert.ok(!chooser.searchParams.has('authuser')&&!target.searchParams.has('authuser'));
+}
+for(const entry of mailEntries())checkChooser(entry,'mail.google.com');
+checkChooser(driveEntry(),'drive.google.com');
 const mailbox='example+work@example.com';
 ctx.changeHomeRecord('gmail',{address:mailbox});
 assert.equal(mailEntries().length,2);
@@ -62,9 +71,36 @@ for(const entry of mailEntries()){
  assert.equal(target.hash,entry.id==='inbox'?'#inbox':'#search/is%3Aunread');
  assert.ok(ctx.homeShortcut(entry).includes('authuser=example%2Bwork%40example.com#'));
 }
-assert.equal(ctx.homeEntries().find(l=>l.id==='drive').url,'https://drive.google.com/');
+// The two services can use different accounts. Clearing one never changes the other.
+checkChooser(driveEntry(),'drive.google.com');
+const mailTargets=mailEntries().map(l=>l.url);
+const driveAddress='example+files@example.com';
+ctx.changeHomeRecord('drive',{address:driveAddress});
+const driveURL=new URL(driveEntry().url);
+assert.equal(driveURL.origin,'https://drive.google.com');
+assert.deepEqual(driveURL.searchParams.getAll('authuser'),[driveAddress]);
+assert.ok(ctx.homeShortcut(driveEntry()).includes('example%2Bfiles%40example.com'));
+assert.deepEqual(mailEntries().map(l=>l.url),mailTargets);
+ctx.changeHomeRecord('drive',{address:''});
+checkChooser(driveEntry(),'drive.google.com');
+assert.deepEqual(mailEntries().map(l=>l.url),mailTargets);
+ctx.changeHomeRecord('drive',{address:driveAddress});
 ctx.changeHomeRecord('gmail',{address:''});
+for(const entry of mailEntries())checkChooser(entry,'mail.google.com');
+assert.equal(driveEntry().url,driveURL.href);
+ctx.changeHomeRecord('drive',{address:''});
+checkChooser(driveEntry(),'drive.google.com');
 assert.ok(!ctx.homeBody().includes('authuser='));
+// Repaint on account switch must remove both prior targets even before sync completes.
+ctx.changeHomeRecord('gmail',{address:mailbox});
+ctx.changeHomeRecord('drive',{address:driveAddress});
+ctx.cloudUser={id:'another-user'};
+ctx.workspaceAccount();
+checkChooser(driveEntry(),'drive.google.com');
+for(const entry of mailEntries())checkChooser(entry,'mail.google.com');
+assert.doesNotMatch(nodes['#page'].innerHTML,/authuser=|example%2B(?:work|files)%40example\.com/);
+ctx.cloudUser=null;
+ctx.workspaceAccount();
 for(const e of entries){
  if(e.url.startsWith('#'))assert.doesNotMatch(ctx.homeHref(e.url),/target=/);
  else{

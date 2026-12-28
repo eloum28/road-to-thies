@@ -69,7 +69,7 @@ function homeLinkData({label,url,group}){
  if(!url)throw Error('Use a public HTTPS address without sign-in details or access codes.');
  return {label,url,group};
 }
-function gmailAddress(value){
+function googleAccountAddress(value){
  if(typeof value!=='string')return '';
  const address=value.trim();
  return address.length<=254&&/^[a-z0-9._%+-]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(address)?address:'';
@@ -77,7 +77,11 @@ function gmailAddress(value){
 function homeClean(data){
  const out={};
  for(const [key,item] of Object.entries(data||{})){
-  if(key==='gmail'&&(item?.address===''||gmailAddress(item?.address)))out.gmail={address:gmailAddress(item.address)};
+  if(key==='gmail'||key==='drive'){
+   const address=googleAccountAddress(item?.address);
+   if(address||item?.address==='')out[key]={address};
+   continue;
+  }
   if(hiddenLinkId.test(key)&&typeof item?.hidden==='boolean')out[key]={hidden:item.hidden};
   if(!homeLinkId.test(key)||!item)continue;
   if(item.deleted===true)out[key]={deleted:true};
