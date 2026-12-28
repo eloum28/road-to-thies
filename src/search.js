@@ -19,11 +19,12 @@
   }
   for(const [key,list] of [['projects',s.projects],['debt',s.debts]])
    list.forEach((r,i)=>add('Plan',key,r.name,[r.note,r.due,r.from,r.done,r.balance,r.cost],i,tabs[key]));
-  for(const [key,title] of Object.entries(tabs))add('Pages',key,title,key==='budget'?['budget expenses spending']:[]);
+  for(const [key,title] of Object.entries(tabs))if(key!=='solar')add('Pages',key,title,key==='budget'?['budget expenses spending']:[]);
   for(const [key,[title,group,,desc]] of Object.entries(workApps))add('Apps',key,title,[desc],undefined,group);
-  if(typeof homeEntries==='function'){
-   for(const l of homeEntries())add('Links','home',l.label,[],l.id,homeGroups[l.group][0]);
-  }
+  const links=typeof homeEntries==='function'?homeEntries():[];
+  if(typeof solarLinked==='function'&&solarLinked())
+   add('Apps','solar',tabs.solar,[...links.filter(l=>l.url==='#solar').map(l=>l.label),'Panels and batteries','Énergie solaire'],undefined,'Road to Thiès');
+  for(const l of links)if(l.url!=='#solar')add('Links','home',l.label,[],l.id,homeGroups[l.group][0]);
   return items;
  }
  function rank(item,terms,phrase){
@@ -84,6 +85,7 @@
  function go(item,terms){
   const {key,id,kind}=item;
   setNav(false);
+  if(key==='solar'&&(typeof solarLinked!=='function'||!solarLinked())){toast('That shortcut changed. Search again.');return}
   if(kind==='Links'){
    const link=homeEntries().find(l=>l.id===id&&l.label===item.title);
    if(!link){toast('That shortcut changed. Search again.');return}

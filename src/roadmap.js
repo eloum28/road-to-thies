@@ -93,6 +93,7 @@ function notebookView(){
  return '<section class="notebookIntro"><h1>Notebook</h1><p>Move to Thiès <b>'+escapeHTML(date(s.move))+'</b></p></section>'+
  '<section class="panel notebookShell" aria-label="Personal notes">'+
  '<aside class="noteSidebar"><div class="noteSidebarHead"><h2>Topics</h2>'+button('note-add','Add topic','plus','noteAdd')+'</div>'+
+ '<a id="noteSolar" data-hosted href="#solar"'+(typeof solarLinked==='function'&&solarLinked()?'':' hidden')+'>'+icon('solar',20)+'Solar planner'+icon('next',16)+'</a>'+
  '<form id="newTopicForm" hidden><label for="newTopic">New topic</label><input id="newTopic" name="topic" maxlength="120" placeholder="Topic name" required><div class="newTopicActions">'+button('note-cancel','Cancel','','link')+'<button class="primary" type="submit">Add</button></div></form>'+
  '<div id="noteTopics" aria-label="Notebook topics">'+notebook.topics.map(t=>{
     return '<button type="button" class="noteTopic" data-act="note-select:'+t.id+'" aria-current="'+(t.id===topic.id)+'"><span>'+escapeHTML(t.title)+'</span><small class="notePreview" '+(t.text.trim()?'':'hidden')+'>'+escapeHTML(t.text.trim().replaceAll('\uFFFC',' [Attachment] ').replace(/\s+/g,' ').slice(0,90))+'</small></button>';

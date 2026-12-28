@@ -94,6 +94,7 @@ async function activateCloud(session){
  const user=session?.user;
  if(!user||user.is_anonymous){
   if(cloudUser){
+   if(typeof solarClose==='function')solarClose();
    cloudEngine?.stop();cloudEngine=null;cloudUser=null;clearTimeout(cloudTimer);
    // Clear the previous account's rendered views before showing sign-in.
    if(modal.open)modal.close();

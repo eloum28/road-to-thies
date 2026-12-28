@@ -23,6 +23,7 @@ function workspaceNav(){
  html+='<small>Sections</small>';
  for(const [title,ico] of workspaceGroups){
   const keys=ico==='flag'?['overview','projects','debt']:appKeys.filter(k=>workApps[k][1]===title);
+  if(ico==='flag'&&typeof solarLinked==='function'&&solarLinked())keys.push('solar');
   const open=workOpen.has(title)||keys.includes(view);
   html+='<details '+(open?'open':'')+'><summary>'+icon(ico,17)+title+icon('down',14)+'</summary>'+keys.map(k=>link(k)).join('')+'</details>';
  }
@@ -53,10 +54,11 @@ function workRow(k,single){
 function workspaceQuickLinks(){
  const links=typeof homeLinks==='function'?homeLinks().filter(l=>l.group==='Quick'):[];
  if(!links.length)return '';
- return '<h2>Quick access</h2><section>'+links.map(({label,url})=>
-  '<article class="workRow"><div><h3>'+escapeHTML(label)+'</h3><small>'+escapeHTML(new URL(url).hostname)+'</small></div>'+
-  '<div class="workActions"><a class="primary" '+homeHref(url)+' aria-label="Open '+escapeHTML(label)+' in a new tab">Open ↗</a></div></article>'
- ).join('')+'</section>';
+ return '<h2>Quick access</h2><section>'+links.map(({label,url})=>{
+  const dest=typeof solarURL==='function'?solarURL(url):url,internal=dest==='#solar';
+  return '<article class="workRow"><div><h3>'+escapeHTML(label)+'</h3><small>'+escapeHTML(internal?'Solar planner · TM Home':new URL(url).hostname)+'</small></div>'+
+   '<div class="workActions"><a class="primary" '+homeHref(dest)+' aria-label="Open '+escapeHTML(label)+(internal?'':' in a new tab')+'">Open'+(internal?'':' ↗')+'</a></div></article>';
+ }).join('')+'</section>';
 }
 function workspaceView(){
  const k=Object.hasOwn(workApps,view)?view:null;
@@ -71,6 +73,9 @@ function workspacePaint(){
  const dlg=$('#homeDialog');
  if(dlg?.open&&dlg.dataset.owner!==(cloudUser?.id||''))dlg.close();
  workspaceHeader();workspaceNav();
+ // The links can arrive after the notebook mounts. Keep the live editor and its selection.
+ const solar=$('#noteSolar');
+ if(solar)solar.hidden=typeof solarLinked!=='function'||!solarLinked();
  if(view==='home'){paintHome();return}
  if(view==='apps'||Object.hasOwn(workApps,view)){
   const form=$('#workForm');
@@ -87,13 +92,13 @@ document.addEventListener('submit',e=>{
  delete e.target.dataset.dirty;changeShortcut(view,{url});
 });
 function workspaceHasDraft(){
- return $('#workForm')?.dataset.dirty||budgetWindow()?.editingBudget?.()||$('#calQuick input')?.value.trim()||
+ return $('#workForm')?.dataset.dirty||budgetWindow()?.editingBudget?.()||(typeof solarEditing==='function'&&solarEditing())||$('#calQuick input')?.value.trim()||
   ['#renameTopicForm','#newTopicForm'].some(sel=>$(sel)&&!$(sel).hidden);
 }
 document.addEventListener('click',e=>{
  const pin=e.target.closest('[data-work-pin]');
  if(pin){const key=pin.dataset.workPin;changeShortcut(key,{pin:!workspaceState.config[key]?.pin})}
- const link=e.target.closest('#tmHeader a,#nav a,.workHome a[href^="#"],#homeDialog a[href^="#"]');
+ const link=e.target.closest('#tmHeader a,#nav a,.workHome a[href^="#"],#homeDialog a[href^="#"],#page a[href="#solar"]');
  if(!link||link.target==='_blank'||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
  if(link.hash!=='#'+view&&(workspaceHasDraft()||dictationSession)&&
     !window.confirm('Leave this page? Unfinished edits or dictation may be lost.')){

@@ -147,6 +147,7 @@ window.tmPin=(()=>{
  }
  function conceal(next){
   blocked=true;curtain(true);
+  if(typeof solarClose==='function')solarClose();
   if(account)account.lease=null;
   endDictation(true);
   $('#finder')?.close();
@@ -198,13 +199,14 @@ window.tmPin=(()=>{
   else{
    updateHomeCloud();
    void tickCloud();void workspaceSync();void syncBudget();
+   if(typeof solarResume==='function')solarResume();
   }
  }
  async function check(a,initial=false){
   if(!a||a!==account||(!initial&&(blocked||busy||checking)))return;
   // Returning to a suspended tab must not briefly reveal a revoked session.
   const stale=!initial&&!dialog.open&&Date.now()-a.checked>=30000&&a.away;
-  if(stale)curtain(true);
+  if(stale){curtain(true);if(typeof solarClose==='function')solarClose()}
   a.away=false;
   const ticket=++a.seq;
   checking=ticket;
@@ -226,7 +228,7 @@ window.tmPin=(()=>{
     if(Date.now()-a.last>=duration()){lock();return}
    }
    if(initial||a.enabled!==result.enabled)await enter(a,result);
-   else if(stale)curtain(false);
+   else if(stale){curtain(false);if(typeof solarResume==='function')solarResume()}
   }catch{
    if(a===account&&a.seq===ticket&&(initial||(!blocked&&!busy))){
     // Never fall back to a previously cached signed-in workspace when the
@@ -463,7 +465,7 @@ window.tmPin=(()=>{
  });
  setInterval(poll,3000);
  if(!window.thiesCloudClient)show('unavailable');
- return {auth,watch,lock:()=>lock(true),
+ return {auth,watch,activity,lock:()=>lock(true),
   get locked(){return blocked},
   get enabled(){return !!account?.enabled},
   get idleMinutes(){return minutes()},
