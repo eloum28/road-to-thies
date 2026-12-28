@@ -57,13 +57,13 @@ function workspaceQuickLinks(){
  return '<h2>Quick access</h2><section>'+links.map(({label,url})=>{
   const dest=typeof solarURL==='function'?solarURL(url):url,internal=dest==='#solar';
   return '<article class="workRow"><div><h3>'+escapeHTML(label)+'</h3><small>'+escapeHTML(internal?'Solar planner · TM Home':new URL(url).hostname)+'</small></div>'+
-   '<div class="workActions"><a class="primary" '+homeHref(dest)+' aria-label="Open '+escapeHTML(label)+(internal?'':' in a new tab')+'">Open'+(internal?'':' ↗')+'</a></div></article>';
+   '<div class="workActions"><a class="primary" '+homeHref(dest)+' aria-label="Open '+escapeHTML(label)+(internal?'':' in a new tab')+'">'+(internal?'Open planner':'Open ↗')+'</a></div></article>';
  }).join('')+'</section>';
 }
 function workspaceView(){
  const k=Object.hasOwn(workApps,view)?view:null;
  const title=k?workApps[k][1]:'My apps';
- const intro='<div class="workIntro"><div><h1>'+title+'</h1><p>Pin apps for quick access. Only pins and custom links sync here. Each separate app still manages its own data.</p></div><small id="workStatus" role="status"></small></div>';
+ const intro='<div class="workIntro"><div><h1>'+title+'</h1><p>Pin apps for quick access. Links marked ↗ open in a new tab.</p></div><small id="workStatus" role="status"></small></div>';
  if(!k)return '<div class="workHome">'+intro+workspaceQuickLinks()+['Investments','Retirement','Health','News'].map(group=>'<h2>'+group+'</h2><section>'+appKeys.filter(id=>workApps[id][1]===group).map(id=>workRow(id,false)).join('')+'</section>').join('')+'</div>';
  return '<div class="workHome"><a href="#apps">← My apps</a>'+intro+'<section>'+workRow(k,true)+'</section>'+
  '<form id="workForm"><label for="workURL">Personal shortcut</label><p>Use a regular HTTPS address without login codes or access tokens. Leave blank to restore the default.</p><input type="url" id="workURL" maxlength="2047" placeholder="https://…" value="'+escapeHTML(workspaceState?.config[k]?.url||'')+'"><button class="primary">Save shortcut</button></form></div>';
