@@ -110,3 +110,18 @@ for(const hash of ['#roadmap','#calendar','#budget','#apps','#atlas','#overview'
  assert.equal(location.hash,hash);
 }
 console.log('Home routes, destination links, privacy, agenda and domain migration passed');
+location.search='';
+let destination=null;
+location.replace=url=>{destination=url};
+ctx.localStorage.length=0;
+location.hash='#access_token=private-token';
+ctx.render();
+assert.equal(destination,null);
+location.hash='#calendar';
+ctx.render();
+assert.equal(destination,'https://tm.gestionimo.com/#calendar');
+destination=null;
+ctx.localStorage.length=1;
+ctx.render();
+assert.equal(destination,null);
+console.log('Legacy sessions stay on their origin and fresh visits move to the new domain.');

@@ -87,7 +87,8 @@
   if(kind==='Links'){
    const link=homeEntries().find(l=>l.id===id&&l.label===item.title);
    if(!link){toast('That shortcut changed. Search again.');return}
-   if(link.url.startsWith('#'))location.hash=link.url;
+   if(id==='banks')homeList('Banking');
+   else if(link.url.startsWith('#'))location.hash=link.url;
    else window.open(link.url,'_blank','noopener,noreferrer');
    return;
   }

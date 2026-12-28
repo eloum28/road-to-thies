@@ -23,6 +23,7 @@ const homeGroups={
 const atlasOrigin='https://tmnews.gestionimo.com/';
 const homeDefaults=[
  ['atlas','Quick','Morning Atlas',atlasOrigin,'sun'],
+ ['banks','Quick','Banking','#home','bank'],
  ['inbox','Quick','Gmail','https://mail.google.com/mail/u/0/#inbox','gmail'],
  ['unread','Quick','Unread mail','https://mail.google.com/mail/u/0/#search/is%3Aunread','mail'],
  ['chatgpt','Quick','ChatGPT','https://chatgpt.com/','chat'],
@@ -73,6 +74,7 @@ function homeMark(name){
  return icon(name,24);
 }
 function homeShortcut(l){
+ if(l.id==='banks')return '<button class="tm-tile" data-home-all="Banking"><i data-logo="bank">'+homeMark('bank')+'</i><span>Banking</span></button>';
  return '<a class="tm-tile" '+homeHref(l.url)+'><i data-logo="'+l.glyph+'">'+homeMark(l.glyph)+'</i><span>'+escapeHTML(l.label)+'</span></a>';
 }
 function homeRow(l){
@@ -123,7 +125,7 @@ function homeView(){
  return '<div class="tm"><div class="tm-head"><a href="#home" aria-label="TM Home" class="tm-logo">TM</a><div class="tm-nav" role="navigation" aria-label="Main">'+routeLinks+'</div>'+
  '<div class="tm-actions"><button id="homeCloud" data-home-cloud hidden></button><button class="tm-custom" data-home-manage>'+icon('slider',17)+'Customize</button></div></div>'+
  '<div class="tm-hero">'+homeLandscape()+'<div class="tm-intro"><div id="homeClock"></div><h1 id="homeHello"></h1>'+
- '<div class="tm-query"><div id="tmLocal"><button data-home-search>'+icon('search',20)+'<span>Search your workspace</span><kbd>Ctrl K</kbd></button><button aria-label="Voice search in English or French" data-home-voice>'+icon('mic',20)+'</button></div>'+
+ '<div class="tm-query"><div id="tmLocal"><button data-home-search>'+icon('search',20)+'<span>Search<span class="tm-long"> your workspace</span></span><kbd>Ctrl K</kbd></button><button aria-label="Voice search in English or French" data-home-voice>'+icon('mic',20)+'</button></div>'+
  '<form hidden id="tmWeb" action="https://www.google.com/search" method="get" target="_blank" rel="noopener noreferrer">'+icon('globe',20)+'<input name="q" aria-label="Search Google" type="search" placeholder="Search Google" required maxlength="500" autocomplete="off"><button aria-label="Search Google in a new tab">'+icon('external',20)+'</button></form>'+
  '<button type="button" data-home-mode>'+icon('globe',18)+'Web</button></div></div></div>'+
  '<div id="homeBody">'+homeBody()+'</div><div class="tm-foot"><span id="workStatus" role="status"></span><a href="#apps">Manage apps '+icon('next',14)+'</a></div></div>';
@@ -160,6 +162,11 @@ function updateHomeDomain(){
  // A different domain cannot see local drafts or the old browser session.
  // Keep those accessible and never send auth query strings or unknown fragments.
  const url='https://tm.gestionimo.com/'+(view==='home'?'':'#'+view);
+ // On an unused browser there is no old data to recover. Keep sessions on their
+ // origin whenever storage is occupied, disabled or a callback is in progress.
+ if(!location.search&&(!location.hash||location.hash==='#'+view)){
+  try{if(localStorage.length===0){location.replace(url);return}}catch{}
+ }
  n.hidden=false;
  n.innerHTML='<span>TM Home has moved. Sync or back up local changes here first.</span> <a href="'+url+'" target="_blank" rel="noopener noreferrer">Open tm.gestionimo.com ↗</a>';
 }
@@ -176,7 +183,9 @@ function homeDialog(title,body,focus){
 }
 function homeList(group){
  const links=homeEntries().filter(l=>l.group===group);
- homeDialog(homeGroups[group][0],'<div class="tm-list">'+links.map(homeRow).join('')+'</div>'+
+ const blank='<div class="tm-empty">Save your banks’ public websites here.'+
+  (!cloudUser&&cloudClient?'<button data-home-cloud data-home-close class="tm-action">Sign in to sync</button>':'')+'</div>';
+ homeDialog(homeGroups[group][0],'<div class="tm-list">'+(links.map(homeRow).join('')||blank)+'</div>'+
  '<div class="tm-controls"><button data-home-manage>Customize</button><button class="tm-action" data-home-add="'+group+'">'+icon('plus',17)+'Add link</button></div>');
 }
 function homeManage(){
