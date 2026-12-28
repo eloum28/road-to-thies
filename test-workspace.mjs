@@ -45,4 +45,30 @@ assert.equal(ctx.state().config.wealth,undefined);
 ctx.cloudUser=null;
 ctx.workspaceAccount();
 assert.equal(ctx.state().config.atlas.pin,true);
+
+// Both launch surfaces use the live edition. An old override must not reappear after sync.
+const legacy='https://morningatlas.vercel.app/';
+const current='https://tmnews.gestionimo.com/';
+const custom='https://tmnews.gestionimo.com/#edition-senegal';
+ctx.changeShortcut('atlas',{url:legacy});
+assert.equal(ctx.state().config.atlas.url,'');
+assert.equal(ctx.state().config.atlas.pin,true);
+const cleaned=ctx.workspaceClean({atlas:{url:legacy+'?from=bookmark',pin:true},wealth:{url:legacy}});
+assert.equal(cleaned.atlas.url,'');
+assert.equal(cleaned.atlas.pin,true);
+assert.equal(cleaned.wealth.url,legacy);
+const ui=vm.createContext({URL,document:{addEventListener(){}},window:{addEventListener(){}},
+ setInterval(){},$:()=>({}),escapeHTML:String,workspaceSync(){},workspaceURL:ctx.workspaceURL,
+ workspaceState:{config:{}}});
+vm.runInContext(readFileSync('src/workspace.js','utf8'),ui);
+for(const page of ['apps','atlas']){
+ ui.view=page;
+ for(const [url,expected] of [['',current],[legacy,current],[custom,custom]]){
+  ui.workspaceState.config.atlas={url};
+  const html=ui.workspaceView();
+  assert.ok(html.includes('href="'+expected+'"'));
+  assert.ok(html.includes('tmnews.gestionimo.com · Opens separately'));
+  assert.ok(!html.includes('href="'+legacy+'"'));
+ }
+}
 console.log('Workspace preference tests passed');
