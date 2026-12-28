@@ -274,6 +274,8 @@ function homeManage(){
   const label=!cloudUser?'Sign in to set a PIN':window.tmPin.enabled?'Change PIN':'Set up PIN';
   html+='<div class="tm-edit-row"><div><strong>Account PIN</strong><small>Lock TM Home on all your devices</small></div>'+
    '<button data-home-pin>'+icon('lock',17)+label+'</button></div>';
+  if(window.tmPin.enabled)html+='<div class="tm-edit-row"><div><strong>Auto-lock</strong><small>After <span id="tmIdleLabel">'+window.tmPin.idleLabel+'</span> of inactivity</small></div>'+
+   '<button data-home-timeout aria-label="Edit auto-lock">'+icon('clock',17)+'Edit</button></div>';
  }
  for(const [service,{name}] of Object.entries(homeGoogleServices)){
   html+='<div class="tm-edit-row"><div><strong>'+name+' account</strong><small>'+escapeHTML(homeState?.config[service]?.address||'Choose when opening '+name)+'</small></div>'+
@@ -365,6 +367,7 @@ document.addEventListener('click',e=>{
  if('homeClose' in d)dlg.close();
  if('homeManage' in d)homeManage();
  if('homePin' in d){dlg.close();window.tmPin?.settings()}
+ if('homeTimeout' in d){dlg.close();window.tmPin?.autoLock()}
  if('homeLock' in d)window.tmPin?.lock();
  if(d.homeGoogle)editHomeGoogle(d.homeGoogle);
  if(d.homeAll)homeList(d.homeAll);

@@ -4,8 +4,28 @@ window.tmPin=(()=>{
  const dialog=$('#pinDialog');
  // Standalone desktop exports and local files keep their offline behavior.
  if(!dialog||location.protocol==='file:')return null;
- const idle=15*60*1000, channel='tm-home-lock';
+ const defaultMinutes=15,channel='tm-home-lock';
  let account=null,blocked=true,mode='',busy=false,checkPending=false,checking=0;
+ const minutes=()=>account?.idleMinutes??defaultMinutes;
+ const duration=()=>minutes()*60000;
+ const intervalLabel=()=>minutes()+' minute'+(minutes()===1?'':'s');
+ const validMinutes=n=>Number.isInteger(n)&&n>=1&&n<=120;
+ function useTimeout(a,data){
+  if(!validMinutes(data.idle_minutes))return;
+  a.idleMinutes=data.idle_minutes;
+  const label=$('#tmIdleLabel');
+  if(label)label.textContent=intervalLabel();
+ }
+ function timeoutControls(){
+  return '<label>Minutes of inactivity<input type="number" id="pinMinutes" inputmode="numeric" min="1" max="120" step="1" required value="'+minutes()+'" aria-describedby="pinRange"></label>'+
+   '<div class="pinPresets" role="group" aria-label="Quick choices">'+[1,5,10,15,30,60].map(n=>
+    '<button type="button" data-minutes="'+n+'" aria-pressed="'+(minutes()===n)+'">'+n+' min</button>').join('')+'</div>'+
+   '<p class="pinHint" id="pinRange">Choose a shortcut or enter 1 to 120 minutes. The default is 15 minutes.</p>';
+ }
+ function markPreset(){
+  const value=Number($('#pinMinutes').value);
+  for(const el of dialog.querySelectorAll('[data-minutes]'))el.setAttribute('aria-pressed',String(Number(el.dataset.minutes)===value));
+ }
  function curtain(on){
   document.documentElement.toggleAttribute('data-tm-locked',on);
  }
@@ -32,10 +52,11 @@ window.tmPin=(()=>{
     '<label>Password<input type="password" id="tmPassword" autocomplete="current-password" required></label>'+
     '<p class="pinHint">If you have a PIN, you’ll enter it after signing in. This browser will remember your account until you sign out.</p>','Sign in',''],
    unavailable:['TM Home is locked','Sign-in could not load. Check your connection and reload the page.','','Reload',''],
-   enable:['Set up your PIN','Protect your synced TM Home on every device. Unlock online when you open it or after 15 minutes of inactivity.',fields+info+
+   enable:['Set up your PIN','Protect your synced TM Home on every device. Unlock online when you open it or after '+intervalLabel()+' of inactivity. You can adjust this under Customize.',fields+info+
     '<p class="pinHint">Guest data, exported copies and separate sites keep their own access settings.</p>','Turn on PIN',cancel],
    unlock:['Unlock TM Home','Enter your account PIN to open your workspace.',current,'Unlock',button('recover','Forgot PIN?')+signout],
    change:['Change your PIN','Your other devices will lock. This replaces your previous recovery code.',current+fields+info,'Change PIN',button('remove','Turn off PIN')+cancel],
+   timeout:['Auto-lock','Each device locks after you stop using TM Home on that device. This setting applies to your whole account.',(next==='timeout'?timeoutControls():'')+current,'Save auto-lock',cancel],
    remove:['Turn off your PIN?','This removes the PIN from every device. Your account will still require sign-in.',current,'Turn off PIN',cancel],
    recover:['Reset your PIN','Enter your saved recovery code and choose a new PIN for every device.',input('pinCurrent','Recovery code',true)+fields+info,'Reset PIN',back],
    saved:['Save your recovery code','Keep this code in a safe place outside TM Home. You’ll need it if you forget your PIN.',
@@ -89,6 +110,7 @@ window.tmPin=(()=>{
   if(a!==account)return;
   if(data.enabled&&(!data.unlocked||!data.lease||!data.cache))throw Error('Unlock required.');
   a.enabled=data.enabled;
+  useTimeout(a,data);
   a.lease=data.lease||null;
   const encrypted=!!data.cache;
   if(!a.ready||a.encrypted!==encrypted){
@@ -98,7 +120,7 @@ window.tmPin=(()=>{
    if(account!==a)return;
    a.encrypted=encrypted;
   }
-  a.last=Date.now();a.checked=a.last;
+  a.last=Date.now();a.checked=a.confirmed=a.last;
   const resume=a.ready;
   a.ready=true;blocked=false;
   dismiss();curtain(false);warn();
@@ -118,12 +140,21 @@ window.tmPin=(()=>{
   const ticket=++a.seq;
   checking=ticket;
   try{
-   const result=await access(a,a.lease?'renew':'status',{p_lease:a.lease});
+   // Renewal reports the age of actual input. A poll alone isn't activity.
+   const last=a.last;
+   const result=await access(a,a.lease?'renew':'status',{
+    p_lease:a.lease,p_new:a.lease?String(Math.max(0,Date.now()-last)):null
+   });
    if(a!==account||a.seq!==ticket||(!initial&&(blocked||busy)))return;
    if(result.error)throw Error();
    a.checked=Date.now();
+   useTimeout(a,result);
    if(result.enabled&&(!a.lease||!result.unlocked)){
     a.enabled=true;conceal('unlock');return;
+   }
+   if(a.lease){
+    a.confirmed=last;
+    if(Date.now()-a.last>=duration()){lock();return}
    }
    if(initial||a.enabled!==result.enabled)await enter(a,result);
    else if(stale)curtain(false);
@@ -197,6 +228,8 @@ window.tmPin=(()=>{
   if(!a)return;
   if(mode==='saved'){dismiss();return}
   const next=$('#pinNew')?.value,confirm=$('#pinConfirm')?.value;
+  const timeout=mode==='timeout'?Number($('#pinMinutes').value):null;
+  if(timeout!==null&&!validMinutes(timeout)){message('Enter a whole number from 1 to 120.');return}
   let current=$('#pinCurrent')?.value;
   if(next!==confirm){message('The new PINs don’t match.');return}
   if(mode==='recover'){
@@ -210,12 +243,21 @@ window.tmPin=(()=>{
   for(const el of form.elements)el.disabled=true;
   try{
    if(action==='retry'||action==='cache'){await check(a,true);return}
-   const data=await access(a,action,{p_current:current||null,p_new:next||null});
+   const data=await access(a,action,action==='timeout'?
+    {p_current:current,p_new:String(timeout),p_lease:a.lease}:{p_current:current||null,p_new:next||null});
    if(a!==account||action!==mode)return;
    if(data.error==='changed'){await check(a,true);return}
+   if(data.error==='locked'){conceal('unlock');return}
    if(data.error){
     message(failure(data.error,data.seconds));
     if($('#pinCurrent'))$('#pinCurrent').value='';
+    return;
+   }
+   if(action==='timeout'){
+    if(!data.enabled||!data.unlocked||data.idle_minutes!==timeout)throw Error();
+    useTimeout(a,data);
+    a.last=a.confirmed=a.checked=Date.now();
+    dismiss();toast('Auto-lock set to '+intervalLabel()+' on all devices.');
     return;
    }
    if(action!=='unlock')notify(a);
@@ -245,7 +287,12 @@ window.tmPin=(()=>{
  dialog.addEventListener('close',()=>{
   if(mode&&!dialog.open&&(blocked||busy||mode==='saved'))dialog.showModal();
  });
+ dialog.addEventListener('input',e=>{if(e.target.id==='pinMinutes')markPreset()});
  dialog.addEventListener('click',async e=>{
+  const preset=e.target.closest('[data-minutes]')?.dataset.minutes;
+  if(preset&&mode==='timeout'&&!busy){
+   $('#pinMinutes').value=preset;markPreset();return;
+  }
   const cmd=e.target.closest('[data-pin]')?.dataset.pin;
   if(!cmd||busy)return;
   if(cmd==='signout'){
@@ -265,8 +312,11 @@ window.tmPin=(()=>{
  function activity(){
   const a=account;
   if(!a||blocked||document.hidden)return;
-  if(a.enabled&&Date.now()-a.last>=idle){lock();return}
+  if(a.enabled&&Date.now()-a.last>=duration()){lock();return}
   a.last=Date.now();
+  // Send fresh input promptly if the previously reported activity is close
+  // to expiring. This matters for one-minute intervals and suspended tabs.
+  if(a.lease&&a.last-a.confirmed>=duration()-35000)void check(a);
  }
  function watch(target){
   for(const type of ['keydown','pointerdown','pointermove','wheel','touchstart','input'])
@@ -275,7 +325,7 @@ window.tmPin=(()=>{
  function poll(force=false){
   const a=account;
   if(!a||blocked)return;
-  if(a.enabled&&Date.now()-a.last>=idle){lock();return}
+  if(a.enabled&&Date.now()-a.last>=duration()){lock();return}
   warn();
   if(!document.hidden&&(force||Date.now()-a.checked>=30000))void check(a);
  }
@@ -304,6 +354,9 @@ window.tmPin=(()=>{
  return {auth,watch,lock:()=>lock(true),
   get locked(){return blocked},
   get enabled(){return !!account?.enabled},
+  get idleMinutes(){return minutes()},
+  get idleLabel(){return intervalLabel()},
+  autoLock(){if(!blocked&&account?.enabled&&account.lease)show('timeout')},
   settings(){
    if(blocked)return;
    if(!account?.ready){openCloudDialog();return}

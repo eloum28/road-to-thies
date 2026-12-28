@@ -9,6 +9,7 @@ create table tm_pin_private.accounts (
   verifier text,
   recovery_hash bytea,
   cache_key bytea not null default extensions.gen_random_bytes(32),
+  idle_minutes smallint not null default 15 check (idle_minutes between 1 and 120),
   failures integer not null default 0,
   retry_at timestamptz,
   check ((verifier is null) = (recovery_hash is null))
@@ -53,12 +54,15 @@ declare
   lease text;
   recovery text;
   retry integer;
+  minutes integer;
+  elapsed_ms bigint;
+  deadline timestamptz;
 begin
   if uid is null or uid is distinct from p_owner or sid is null
      or coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
      or not exists (select 1 from auth.sessions where id=sid and user_id=uid)
   then raise insufficient_privilege using message='Sign in again to use TM Home.'; end if;
-  if p_action is null or p_action not in ('status','renew','lock','enable','unlock','change','remove','recover')
+  if p_action is null or p_action not in ('status','renew','lock','enable','unlock','change','remove','recover','timeout')
      or length(p_current)>64 or length(p_new)>12 or length(p_lease)>64
   then return jsonb_build_object('error','invalid'); end if;
 
@@ -68,15 +72,23 @@ begin
   enabled := a.verifier is not null;
   if p_action in ('status','renew') then
     if not enabled then
-      return jsonb_build_object('enabled',false,'cache',encode(a.cache_key,'hex'));
+      return jsonb_build_object('enabled',false,'idle_minutes',coalesce(a.idle_minutes,15),'cache',encode(a.cache_key,'hex'));
     end if;
     if p_action='renew' and p_lease is not null then
-      update tm_pin_private.unlocks set expires_at=clock_timestamp()+interval '15 minutes'
+      -- On renewal p_new is the age of the last user action, in milliseconds.
+      -- A background check must not restart the entire inactivity period.
+      -- A missing value is supported for clients from before this setting.
+      if p_new is not null and p_new !~ '^[0-9]{1,12}$' then
+        return jsonb_build_object('error','invalid');
+      end if;
+      elapsed_ms := least(coalesce(p_new::bigint,0),7200000);
+      deadline := clock_timestamp()+make_interval(mins=>a.idle_minutes)-elapsed_ms*interval '1 millisecond';
+      update tm_pin_private.unlocks set expires_at=deadline
         where owner_id=uid and session_id=sid and expires_at>clock_timestamp()
           and lease_hash=extensions.digest(p_lease,'sha256');
-      valid := found;
+      valid := found and deadline>clock_timestamp();
     end if;
-    return jsonb_build_object('enabled',true,'unlocked',valid);
+    return jsonb_build_object('enabled',true,'unlocked',valid,'idle_minutes',a.idle_minutes);
   end if;
   if p_action='lock' then
     delete from tm_pin_private.unlocks where owner_id=uid and session_id=sid
@@ -85,6 +97,17 @@ begin
   end if;
   if (p_action='enable')=enabled then
     return jsonb_build_object('error','changed');
+  end if;
+  if p_action='timeout' then
+    if p_new is null or p_new !~ '^[1-9][0-9]{0,2}$' then
+      return jsonb_build_object('error','invalid');
+    end if;
+    minutes := p_new::integer;
+    if minutes>120 then return jsonb_build_object('error','invalid'); end if;
+    if not exists (select 1 from tm_pin_private.unlocks where owner_id=uid and session_id=sid
+                   and lease_hash=extensions.digest(p_lease,'sha256') and expires_at>clock_timestamp()) then
+      return jsonb_build_object('error','locked');
+    end if;
   end if;
   if p_action in ('enable','change','recover') and
      (p_new is null or p_new !~ '^[0-9]{4,12}$') then
@@ -109,12 +132,25 @@ begin
     update tm_pin_private.accounts set failures=0,retry_at=null where owner_id=uid;
   end if;
 
+  if p_action='timeout' then
+    -- Require both the active tab and the current PIN. Keep the same PIN,
+    -- recovery code, cache key and leases. Never reopen an expired device.
+    update tm_pin_private.unlocks set expires_at=clock_timestamp()+make_interval(mins=>minutes)
+      where owner_id=uid and session_id=sid and lease_hash=extensions.digest(p_lease,'sha256')
+        and expires_at>clock_timestamp();
+    if not found then return jsonb_build_object('error','locked'); end if;
+    update tm_pin_private.unlocks set expires_at=expires_at+make_interval(mins=>minutes-a.idle_minutes)
+      where owner_id=uid and expires_at>clock_timestamp()
+        and (session_id<>sid or lease_hash<>extensions.digest(p_lease,'sha256'));
+    update tm_pin_private.accounts set idle_minutes=minutes where owner_id=uid;
+    return jsonb_build_object('enabled',true,'unlocked',true,'idle_minutes',minutes);
+  end if;
   if p_action<>'unlock' then
     delete from tm_pin_private.unlocks where owner_id=uid;
     if p_action='remove' then
       -- Retain the cache key to keep encrypted pending edits recoverable.
       update tm_pin_private.accounts set verifier=null,recovery_hash=null where owner_id=uid;
-      return jsonb_build_object('enabled',false,'cache',encode(a.cache_key,'hex'));
+      return jsonb_build_object('enabled',false,'idle_minutes',a.idle_minutes,'cache',encode(a.cache_key,'hex'));
     end if;
     recovery := encode(extensions.gen_random_bytes(16),'hex');
     insert into tm_pin_private.accounts(owner_id,verifier,recovery_hash)
@@ -125,9 +161,9 @@ begin
   lease := encode(extensions.gen_random_bytes(32),'hex');
   delete from tm_pin_private.unlocks where owner_id=uid and expires_at<=clock_timestamp();
   insert into tm_pin_private.unlocks(owner_id,session_id,lease_hash,expires_at)
-    values(uid,sid,extensions.digest(lease,'sha256'),clock_timestamp()+interval '15 minutes');
+    values(uid,sid,extensions.digest(lease,'sha256'),clock_timestamp()+make_interval(mins=>a.idle_minutes));
   return jsonb_build_object('enabled',true,'unlocked',true,'lease',lease,
-    'cache',encode(a.cache_key,'hex'),'recovery',recovery);
+    'cache',encode(a.cache_key,'hex'),'recovery',recovery,'idle_minutes',a.idle_minutes);
 end $$;
 revoke all on function tm_pin_private.handle(uuid,text,text,text,text) from public,anon,authenticated;
 grant execute on function tm_pin_private.handle(uuid,text,text,text,text) to authenticated;
