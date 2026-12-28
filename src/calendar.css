@@ -261,16 +261,6 @@
  .cal-row .cal-preview{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:.92rem;margin:6px 0;line-height:1.45;color:var(--cal-ink)}
  .cal-area em{display:none}
 }
-@media(max-width:510px){
- #files span{display:none}
- #cloudToggle{max-width:124px}
- .top{padding-inline:12px;gap:8px}
-}
-@media(max-width:360px){
- .brand strong{font-size:1rem}
- #cloudToggle{max-width:96px;font-size:.7rem;padding-inline:5px}
- .tools{gap:4px}
-}
 
 .cal-period{flex-wrap:wrap}
 .cal-picker{display:flex;gap:6px}

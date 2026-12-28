@@ -20,7 +20,8 @@ const book={topics:[{id:'work',title:'Private topic',text:'Private notebook text
 ].map(e=>({time:'',follow:'',done:false,note:'',files:[],...e}))};
 const original=structuredClone(book);
 const noop=()=>{},nodes={
- '#snapshot':{textContent:'{}'},'#page':{},'#nav':{querySelectorAll:()=>[]},'#navToggle':{},
+ '#snapshot':{textContent:'{}'},'#page':{},'#tmHeader':{dataset:{}},
+ '#nav':{querySelectorAll:()=>[],classList:{toggle:noop}},'#navToggle':{setAttribute:noop},
  '#files':{},'#filemenu':{},'#importer':{},'#storage':{},'#moveNotice':{hidden:true},
  '#calDialog':{},'#calReview':{replaceChildren:noop},'#noteHost':{replaceChildren:noop}
 };
@@ -31,19 +32,32 @@ const ctx=vm.createContext({
   fonts:{ready:{then:noop}},body:{classList:{toggle:noop}}},
  window:{addEventListener:noop,mountNotebookEditor:noop},modal:{addEventListener:noop},
  localStorage:{getItem:()=>null,setItem:noop},cloudClient:null,cloudUser:null,
- validate:v=>v,migrateNotebook:()=>book,
+ validate:v=>v,migrateNotebook:()=>book,budgetWindow:noop,dictationSession:null,
  drawChart:noop,initCloud:noop,endDictation:noop,budgetView:noop,mountBudget:noop,
  overview:noop,projectsView:noop,debtsView:noop,notebookView:noop,noteCurrent:noop,saveNotebookText:noop
 });
 for(const name of ['model','ui','calendar-model','calendar','workspace-store','workspace','home-art','home','events']){
  const path='src/'+name+'.js';
+ if(name==='workspace')ctx.document.addEventListener=(type,fn)=>{if(type==='click')ctx.menuClick=fn};
  vm.runInContext(readFileSync(path,'utf8'),ctx,{filename:path});
+ ctx.document.addEventListener=noop;
 }
 
 assert.equal(ctx.view,'home');
 assert.equal(nodes['#moveNotice'].hidden,true);
 const start=nodes['#page'].innerHTML;
-for(const route of ['home','roadmap','calendar','budget','apps'])assert.ok(start.includes('href="#'+route+'"'));
+function checkMenu(current,kind='page'){
+ const bar=nodes['#tmHeader'].innerHTML;
+ assert.match(bar,/role="navigation" aria-label="Main"/);
+ assert.match(bar,/data-home-cloud/);
+ assert.match(bar,/data-home-manage/);
+ assert.doesNotMatch(nodes['#page'].innerHTML||'',/class="tm-nav"/);
+ assert.deepEqual(Array.from(bar.matchAll(/<a href="#([^"]+)"( aria-current="[^"]+")?>/g),m=>m[1]),['home','roadmap','calendar','budget','apps']);
+ assert.doesNotMatch(nodes['#nav'].innerHTML,/href="#(home|roadmap|calendar|budget|apps)"/);
+ assert.equal((bar.match(/aria-current=/g)||[]).length,current?1:0);
+ if(current)assert.ok(bar.includes('href="#'+current+'" aria-current="'+kind+'"'));
+}
+checkMenu('home');
 for(const group of ['News','Banking','Investing','Faith','Tools'])assert.ok(start.includes('data-group="'+group+'"'));
 assert.match(start,/href="https:\/\/tmnews\.gestionimo\.com\/"/);
 assert.doesNotMatch(start,/morningatlas\.vercel\.app|hybrid\.gestionimo\.com|Private (?:topic|notebook|event|file|content)/);
@@ -145,6 +159,43 @@ ctx.setHomeLinkHidden('agenda',true);
 assert.doesNotMatch(ctx.homeView(),/data-home-event=|Follow this|Afternoon/);
 assert.match(ctx.homeAgenda(),/href="#calendar"/);
 assert.deepEqual(book,original);
+
+// A switch from any page must preserve the primary menu, including after a sync repaint.
+for(const route of ['apps','roadmap','calendar','budget','atlas','halal','overview','projects','debt','home']){
+ location.hash='#'+route;
+ ctx.render();
+ ctx.workspacePaint();
+ if(['atlas','halal'].includes(route))checkMenu('apps','location');
+ else checkMenu(['overview','projects','debt'].includes(route)?null:route);
+}
+location.hash='#budget';
+ctx.render();
+let prompts=0;
+ctx.window.confirm=()=>{prompts++;return false};
+function prevented(hash,ctrlKey=false){
+ let blocked=false;
+ ctx.menuClick({target:{closest:sel=>sel.includes('#tmHeader')?{hash}:null},ctrlKey,button:0,preventDefault(){blocked=true}});
+ return blocked;
+}
+ctx.budgetWindow=()=>({editingBudget:()=>true});
+assert.ok(prevented('#apps'));
+assert.ok(!prevented('#budget'));
+assert.ok(!prevented('#apps',true));
+ctx.budgetWindow=noop;
+nodes['#calQuick input']={value:'Unfinished event'};
+assert.ok(prevented('#roadmap'));
+delete nodes['#calQuick input'];
+ctx.dictationSession={};
+assert.ok(prevented('#calendar'));
+ctx.dictationSession=null;
+assert.ok(!prevented('#home'));
+assert.equal(prompts,3);
+let closed=false;
+nodes['#homeDialog']={open:true,dataset:{owner:'previous-user'},close(){closed=true}};
+ctx.workspacePaint();
+assert.ok(closed);
+delete nodes['#homeDialog'];
+console.log('Shared menu, active section, edit protection and Customize privacy passed');
 
 // Leave guest drafts available at the old origin. Carry only allowlisted routes across domains.
 location.hostname='hybrid.gestionimo.com';

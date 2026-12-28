@@ -18,7 +18,7 @@ function workspaceNav(){
  const nav=$('#nav'),scroll=nav.scrollTop;
  const link=(k,ico)=>'<a href="#'+k+'" '+(view===k?'aria-current="page"':'')+'>'+(ico?icon(ico,17):'')+escapeHTML(tabs[k]||workApps[k][0])+'</a>';
  const pinned=appKeys.filter(k=>workspaceState?.config[k]?.pin);
- let html=['home','roadmap','calendar','budget'].map(k=>link(k,k)).join('')+link('apps','overview');
+ let html='';
  if(pinned.length)html+='<small>Pinned</small>'+pinned.map(k=>link(k,'pin')).join('');
  html+='<small>Sections</small>';
  for(const [title,ico] of workspaceGroups){
@@ -57,6 +57,8 @@ function workspaceView(){
 }
 function workspacePaint(){
  if(!$('#nav')||typeof view==='undefined')return;
+ const dlg=$('#homeDialog');
+ if(dlg?.open&&dlg.dataset.owner!==(cloudUser?.id||''))dlg.close();
  workspaceNav();
  if(view==='home'){paintHome();return}
  if(view==='apps'||Object.hasOwn(workApps,view)){
@@ -73,10 +75,20 @@ document.addEventListener('submit',e=>{
  if(raw&&!url)return toast('Enter a valid HTTPS address.');
  delete e.target.dataset.dirty;changeShortcut(view,{url});
 });
+function workspaceHasDraft(){
+ return $('#workForm')?.dataset.dirty||budgetWindow()?.editingBudget?.()||$('#calQuick input')?.value.trim()||
+  ['#renameTopicForm','#newTopicForm'].some(sel=>$(sel)&&!$(sel).hidden);
+}
 document.addEventListener('click',e=>{
  const pin=e.target.closest('[data-work-pin]');
  if(pin){const key=pin.dataset.workPin;changeShortcut(key,{pin:!workspaceState.config[key]?.pin})}
- if(e.target.closest('#nav a'))setNav(false);
+ const link=e.target.closest('#tmHeader a,#nav a,.workHome a[href^="#"],#homeDialog a[href^="#"]');
+ if(!link||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
+ if(link.hash!=='#'+view&&(workspaceHasDraft()||dictationSession)&&
+    !window.confirm('Leave this page? Unfinished edits or dictation may be lost.')){
+  e.preventDefault();return;
+ }
+ setNav(false);
 });
 function setNav(open){
  $('#nav').classList.toggle('expanded',open);

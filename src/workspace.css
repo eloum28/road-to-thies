@@ -1,6 +1,5 @@
 #navToggle{display:none}
 .workspaceRail .top{height:100%;min-height:0;gap:17px}
-.workspaceRail .brand{padding-block:4px}
 #nav{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#536176 transparent}
 #nav small{color:#aab9ce;font-size:11px;text-transform:uppercase;letter-spacing:1.35px;margin:15px 13px 4px}
 #nav summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 10px 12px 15px;color:var(--rail-text);cursor:pointer;font-size:.92rem;font-weight:500}
@@ -24,12 +23,10 @@
 #workForm{margin-top:18px;padding:20px}
 #workForm input{width:100%;display:block;margin:15px 0}
 @media(max-width:820px){
- .workspaceRail .top{padding:10px 12px;gap:9px;grid-template-columns:1fr auto;height:auto}
- .workspaceRail .brand{grid-row:1;grid-column:1}
+ .workspaceRail .top{padding:10px 12px;gap:9px;grid-template-columns:minmax(0,1fr) auto auto;height:auto}
  #navToggle{display:block;color:white;grid-row:1;grid-column:2;min-height:35px}
- .workspaceRail .tools{grid-row:2;grid-column:1/-1;justify-content:space-between}
- .workspaceRail #cloudToggle{margin:0;max-width:75%}
- .workspaceRail #nav{display:none;grid-row:3;flex-direction:column;max-height:55dvh}
+ .workspaceRail .tools{grid-row:1;grid-column:3}
+ .workspaceRail #nav{display:none;grid-row:2;flex-direction:column;max-height:55dvh}
  .workspaceRail #nav.expanded{display:flex}
  .workspaceRail #nav a{justify-content:flex-start;flex:none;border:0;border-left:3px solid transparent;padding-left:15px}
  .workspaceRail #nav a[aria-current]{border-left-color:#80a9ff}
@@ -37,4 +34,9 @@
  .workspaceRail #nav a svg{display:block}
  .workIntro,.workRow{flex-direction:column;align-items:flex-start;gap:9px}
  .workIntro small{text-align:left}
+}
+@media(max-width:520px){
+ .workspaceRail .top{gap:12px;padding:8px 12px}
+ #files span,#files svg:last-child{display:none}
+ #files{min-height:42px;min-width:42px;justify-content:center}
 }
