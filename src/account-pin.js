@@ -20,7 +20,7 @@ window.tmPin=(()=>{
   return '<label>Minutes of inactivity<input type="number" id="pinMinutes" inputmode="numeric" min="1" max="120" step="1" required value="'+minutes()+'" aria-describedby="pinRange"></label>'+
    '<div class="pinPresets" role="group" aria-label="Quick choices">'+[1,5,10,15,30,60].map(n=>
     '<button type="button" data-minutes="'+n+'" aria-pressed="'+(minutes()===n)+'">'+n+' min</button>').join('')+'</div>'+
-   '<p class="pinHint" id="pinRange">Choose a shortcut or enter 1 to 120 minutes. The default is 15 minutes.</p>';
+   '<p class="pinHint" id="pinRange">Pick a preset or enter 1 to 120 minutes. The default is 15 minutes.</p>';
  }
  function markPreset(){
   const value=Number($('#pinMinutes').value);
@@ -56,7 +56,7 @@ window.tmPin=(()=>{
     '<p class="pinHint">Guest data, exported copies and separate sites keep their own access settings.</p>','Turn on PIN',cancel],
    unlock:['Unlock TM Home','Enter your account PIN to open your workspace.',current,'Unlock',button('recover','Forgot PIN?')+signout],
    change:['Change your PIN','Your other devices will lock. This replaces your previous recovery code.',current+fields+info,'Change PIN',button('remove','Turn off PIN')+cancel],
-   timeout:['Auto-lock','Each device locks after you stop using TM Home on that device. This setting applies to your whole account.',(next==='timeout'?timeoutControls():'')+current,'Save auto-lock',cancel],
+   timeout:['Auto-lock','Choose one time for all your devices. Using TM Home on one device won’t keep it unlocked on another.',(next==='timeout'?timeoutControls():'')+current,'Save auto-lock',cancel],
    remove:['Turn off your PIN?','This removes the PIN from every device. Your account will still require sign-in.',current,'Turn off PIN',cancel],
    recover:['Reset your PIN','Enter your saved recovery code and choose a new PIN for every device.',input('pinCurrent','Recovery code',true)+fields+info,'Reset PIN',back],
    saved:['Save your recovery code','Keep this code in a safe place outside TM Home. You’ll need it if you forget your PIN.',
