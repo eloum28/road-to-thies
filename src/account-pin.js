@@ -104,6 +104,10 @@ window.tmPin=(()=>{
  }
  async function check(a,initial=false){
   if(!a||a!==account||(!initial&&(blocked||busy||checking)))return;
+  // Returning to a suspended tab must not briefly reveal a revoked session.
+  const stale=!initial&&!dialog.open&&Date.now()-a.checked>=30000&&a.away;
+  if(stale)curtain(true);
+  a.away=false;
   const ticket=++a.seq;
   checking=ticket;
   try{
@@ -115,6 +119,7 @@ window.tmPin=(()=>{
     a.enabled=true;conceal('unlock');return;
    }
    if(initial||a.enabled!==result.enabled)await enter(a,result);
+   else if(stale)curtain(false);
   }catch{
    if(a===account&&a.seq===ticket&&(initial||(!blocked&&!busy))){
     // Never fall back to a previously cached signed-in workspace when the
@@ -247,7 +252,10 @@ window.tmPin=(()=>{
  window.addEventListener('beforeunload',e=>{
   if(pinCache.busy||pinCache.failed){e.preventDefault();e.returnValue=true}
  });
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll(true)});
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(account)account.away=true}
+  else poll(true);
+ });
  setInterval(poll,3000);
  return {auth,watch,lock:()=>lock(true),
   get locked(){return blocked},

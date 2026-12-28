@@ -1,5 +1,6 @@
 /* Keep the current view and its scroll position intact behind the lock. */
 html[data-tm-locked],html[data-tm-locked] body{overflow:hidden;background:#edf4f0}
+html[data-tm-locked]:not(:has(#pinDialog[open]))::before{content:"Checking your TM Home account…";position:fixed;inset:0;display:grid;place-items:center;color:#194d43;font-weight:600;background:#edf4f0}
 html[data-tm-locked] body>:not(#pinDialog),
 html[data-tm-locked] body>:not(#pinDialog) *{visibility:hidden!important;pointer-events:none!important}
 html[data-tm-locked] dialog:not(#pinDialog)::backdrop{display:none!important}
