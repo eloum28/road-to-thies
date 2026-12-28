@@ -32,14 +32,14 @@ function sameHomePlace(a,b){
   a.name.localeCompare(b.name,'en',{sensitivity:'base'})===0;
 }
 function chooseHomeCity(button){
- const slot=Number(button.dataset.chooseCity),owner=cityState,current=homeCities[slot];
+ const slot=Number(button.dataset.chooseCity),owner=homeState,current=homeCities[slot];
  if(!current||!owner)return;
  homeDialog('Choose a city','<div class="tm-city-picker">'+
   '<label>'+icon('search',19)+'<input id="cityQuery" role="combobox" aria-label="Search cities worldwide" aria-autocomplete="list" aria-expanded="true" aria-controls="cityChoices" placeholder="Search cities worldwide" autocomplete="off" maxlength="100" spellcheck="false"></label>'+
   '<div role="status" id="cityMessage"></div><div id="cityChoices" role="listbox" aria-label="Cities"></div>'+
   '<a class="tm-weather-credit" '+homeHref('https://open-meteo.com/en/docs/geocoding-api')+'>Places by GeoNames via Open-Meteo '+icon('external',12)+'</a></div>');
  const dlg=$('#homeDialog'),input=$('#cityQuery'),list=$('#cityChoices'),message=$('#cityMessage');
- const active=()=>dlg.open&&input.isConnected&&owner===cityState;
+ const active=()=>dlg.open&&input.isConnected&&owner===homeState&&!window.tmPin?.locked;
  // Anchor under the chosen heading on desktop, keeping the results inside the viewport.
  function position(){
   const r=button.getBoundingClientRect(),vv=window.visualViewport;

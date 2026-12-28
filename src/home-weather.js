@@ -8,7 +8,7 @@ function homeZoneFormat(city){
 }
 let homeZoneFormats=homeCities.map(homeZoneFormat);
 function applyHomeCities(){
- const next=[0,1].map(i=>cityState?.config[i]||homePlaces[i]);
+ const next=[0,1].map(i=>homeState?.config['city-'+i]||homePlaces[i]);
  const changed=next.map((city,i)=>JSON.stringify(city)!==JSON.stringify(homeCities[i]));
  if(!changed.some(Boolean))return;
  // An in-flight request belongs to the old pair. Only retain readings for unchanged slots.
@@ -20,10 +20,24 @@ function applyHomeCities(){
   if(button&&changed[i])button.outerHTML=homeCityButton(city,i);
  });
 }
-function homeForecastURL(){
+function homeForecastParams(){
  const pair=key=>homeCities.map(city=>city[key]).join(',');
+ return new URLSearchParams({latitude:pair('lat'),longitude:pair('lon'),timezone:pair('zone')});
+}
+function homeForecastURL(){
  if([0,1].every(i=>['lat','lon','zone'].every(k=>homeCities[i][k]===homePlaces[i][k])))return '/api/weather';
- return '/api/weather?'+new URLSearchParams({latitude:pair('lat'),longitude:pair('lon'),timezone:pair('zone')});
+ return '/api/weather?'+homeForecastParams();
+}
+// A hosted request can fail even when the provider is reachable from the device.
+// Retry only the public city-centre forecast without any account, cookies or referrer.
+function directHomeForecast(){
+ const params=homeForecastParams();
+ params.set('current','temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,wind_speed_10m');
+ params.set('daily','weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset');
+ params.set('forecast_days','5');
+ return fetch('https://api.open-meteo.com/v1/forecast?'+params,{
+  credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(9000)
+ });
 }
 function homeTimes(now){
  const times=homeZoneFormats.map(fmt=>{
@@ -157,12 +171,14 @@ function paintWeather(){
  });
 }
 async function refreshWeather(force=false){
- if(!$('#homeClock')||document.hidden)return;
+ if(!$('#homeClock')||document.hidden||(homeState?.id&&window.tmPin?.locked))return;
  const w=homeWeather;
  if(location.protocol==='file:'||w.busy||(!force&&Date.now()<w.next)){paintWeather();return}
  w.busy=true;paintWeather();
  try{
-  const response=await fetch(homeForecastURL(),{signal:AbortSignal.timeout(12000)});
+  let response=await fetch(homeForecastURL(),{signal:AbortSignal.timeout(12000)});
+  if(response.status>=500&&w===homeWeather&&$('#homeClock')&&!document.hidden&&!window.tmPin?.locked)
+   response=await directHomeForecast();
   if(!response.ok)throw Error();
   const rows=await response.json();
   if(!Array.isArray(rows)||rows.length!==homeCities.length)throw Error();

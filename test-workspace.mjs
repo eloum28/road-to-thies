@@ -7,6 +7,7 @@ const storage=new Map();
 const ctx=vm.createContext({URL,crypto:webcrypto,workApps:{atlas:[],wealth:[]},storeKey:'demo',
  localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
  cloudUser:null,cloudClient:{},$:()=>null,workspacePaint(){},workspaceStatus(){}});
+ctx.pinCache=ctx.localStorage;
 vm.runInContext(readFileSync('src/workspace-store.js','utf8')+'\nthis.state=()=>workspaceState',ctx);
 assert.equal(ctx.workspaceURL('javascript:alert(1)'),'');
 assert.equal(ctx.workspaceURL('https://u:p@example.org'),'');
@@ -195,7 +196,7 @@ assert.equal(ctx.homeLinkHidden('news-brief'),true);
 assert.equal(ctx.state().config.atlas.pin,true);
 console.log('Home link validation, domain updates, isolation, offline conflicts and deletion passed');
 
-const cities=()=>vm.runInContext('cityState',ctx);
+
 const thies={name:'Thiès',admin1:'Thiès',country:'Senegal',code:'SN',lat:14.79,lon:-16.93,zone:'Africa/Dakar'};
 const casa={name:'Casablanca',country:'Morocco',code:'MA',lat:33.59,lon:-7.62,zone:'Africa/Casablanca'};
 const ny={name:'New York',admin1:'New York',country:'United States',code:'US',lat:40.71,lon:-74.01,zone:'America/New_York'};
@@ -207,40 +208,41 @@ assert.throws(()=>ctx.setHomeCity('__proto__',thies),/valid city/);
 assert.throws(()=>ctx.setHomeCity(2,thies),/valid city/);
 assert.throws(()=>ctx.setHomeCity(0,null),/valid city/);
 ctx.setHomeCity(1,{...thies,name:' Thiès ',query:'discard'});
-assert.deepEqual(JSON.parse(storage.get('demo.home-cities.guest')),{config:{1:thies},pending:{},revision:0});
-assert.equal(home().config[1],undefined);
-assert.equal(ctx.state().config[1],undefined);
+assert.deepEqual(JSON.parse(storage.get('demo.home-links.guest')).config['city-1'],thies);
+assert.equal(ctx.homeLinks().length,1);
+assert.equal(ctx.homeLinks()[0].id,guestId);
+assert.equal(ctx.state().config['city-1'],undefined);
 
 // Offline edits on one side survive a reload and a concurrent change on the other side.
 ctx.cloudUser={id:'traveler'};
 ctx.workspaceAccount();
 await settle();
-const key='demo.home-cities.traveler';
-assert.equal(cities().key,key);
-assert.equal(cities().config[1],undefined);
-cities().api.read=async()=>{throw Error('offline')};
-ctx.setHomeCity('1',casa);
+const key='demo.home-links.traveler';
+assert.equal(home().key,key);
+assert.equal(home().config['city-1'],undefined);
+home().api.read=async()=>{throw Error('offline')};
+ctx.setHomeCity(1,casa);
 await settle();
 const cached=JSON.parse(storage.get(key));
-assert.equal(cached.pending[1].admin1,'');
-assert.equal(cached.pending[1].name,'Casablanca');
-cached.pending[0]={...ny,zone:'not-a-zone'};
-cached.config[2]=cached.pending[2]=thies;
+assert.equal(cached.pending['city-1'].admin1,'');
+assert.equal(cached.pending['city-1'].name,'Casablanca');
+cached.pending['city-0']={...ny,zone:'not-a-zone'};
+cached.config['city-2']=cached.pending['city-2']=thies;
 storage.set(key,JSON.stringify(cached));
 ctx.cloudUser=null;
 ctx.workspaceAccount();
-assert.equal(cities().config[1].name,'Thiès');
+assert.equal(home().config['city-1'].name,'Thiès');
 ctx.cloudUser={id:'traveler'};
 ctx.workspaceAccount();
 await settle();
-assert.deepEqual(Object.keys(cities().pending),['1']);
-assert.deepEqual(Object.keys(cities().config),['1']);
+assert.deepEqual(Object.keys(home().pending),['city-1']);
+assert.deepEqual(Object.keys(home().config),['city-1']);
 let cityRemote=null;
-cities().api={
+home().api={
  async read(rev){return cityRemote?.revision>rev?cityRemote:null},
  async write(payload,rev){
   if(!cityRemote){
-   cityRemote={revision:1,payload:{0:ny,1:thies}};
+   cityRemote={revision:1,payload:{'city-0':ny,'city-1':thies,'hidden-papers':{hidden:true}}};
    return null;
   }
   assert.equal(rev,cityRemote.revision);
@@ -249,10 +251,10 @@ cities().api={
 };
 await ctx.workspaceSync();
 assert.equal(cityRemote.revision,2);
-assert.deepEqual(JSON.parse(JSON.stringify(cityRemote.payload)),{0:ny,1:{...casa,admin1:''}});
-assert.equal(Object.keys(cities().pending).length,0);
+assert.deepEqual(JSON.parse(JSON.stringify(cityRemote.payload)),{'city-0':ny,'city-1':{...casa,admin1:''},'hidden-papers':{hidden:true}});
+assert.equal(Object.keys(home().pending).length,0);
 ctx.cloudUser=null;
 ctx.workspaceAccount();
 assert.equal(storage.has(key),false);
-assert.equal(cities().config[1].name,'Thiès');
+assert.equal(home().config['city-1'].name,'Thiès');
 console.log('City validation, guest separation, offline restore and independent city sync passed');

@@ -4,7 +4,7 @@
 
 Select either city name on Home to change that clock and weather panel. Quick choices include Shrewsbury, Thiès, New York and Casablanca. Search by name for other cities and check the region and country before choosing. The date at the top follows your device. The right clock shows the time difference from the left, and each clock shows its local date when different from your device. Select a temperature for the five-day forecast, wind, humidity and daylight hours. The droplet shows the highest hourly chance of precipitation that day.
 
-City choices sync through the separate `home-cities` row in the existing workspace table. Guest choices stay in this browser. The hosted app uses [Open-Meteo](https://open-meteo.com/) for city searches (GeoNames) and checks forecasts every 15 minutes while Home is visible. Only the city search term goes to the geocoder. The forecast uses city-centre coordinates and time zones. No device location permission is needed. The desktop copy supports the offline quick choices and clocks.
+City choices sync independently in the same PIN-protected Home settings as shortcuts. Reload older tabs before changing shortcuts so they preserve the new settings. Guest choices stay in this browser. The hosted app uses [Open-Meteo](https://open-meteo.com/) for city searches (GeoNames) and checks forecasts every 15 minutes while Home is visible. Only the city search term goes to the geocoder. The forecast uses city-centre coordinates and time zones. If the server returns a provider error, the browser retries the forecast directly with Open-Meteo without cookies or a referrer. No device location permission is needed. The desktop copy supports the offline quick choices and clocks.
 
 Sign in with the same account on the new domain. Each domain has its own session and guest storage. The old domain provides a link to the corresponding section so you can sync or back up local edits before moving. The link never carries login parameters.
 
@@ -63,6 +63,14 @@ Open dist/index.html directly for offline use, or serve dist over HTTPS (localho
 Import this repository as a new project. Use branch main and the checked-in vercel.json with framework preset Other. The build command is `node build.mjs` and output directory is `dist`. No environment variables or secret keys are necessary: the checked-in configuration contains only the public Supabase project URL and publishable key.
 
 The hosted app starts blank for each visitor. Signed-in users can only access their own row in the dedicated road_to_thies_plans table. The app uses the existing Office Move Supabase project, with a separate RLS-protected table and no changes to Office Move tables or Auth configuration. The SQL is documented in supabase/road_to_thies_private_sync.sql (already applied to the connected database). Use a password or deployment protection if you want to restrict access to the app itself.
+
+## Account PIN
+
+Sign in and choose **Customize → Account PIN → Set up PIN**. Pick 6–12 digits and save the one-time recovery code outside TM Home. To change or turn off the PIN, open **Customize → Change PIN** and enter the current PIN. Use **Forgot PIN?** on the lock screen to reset it with the code. A change or reset replaces the recovery code and revokes previous unlocks.
+
+The PIN is optional. It protects the synced workspace, including direct links, after sign-in. An internet connection is needed to check the account when opening TM Home. Use the padlock to lock immediately. The page also locks after 15 minutes of inactivity. Other open devices recheck at least every 30 seconds while active and when returning to the app. Refresh old tabs on each device to load the new version. Each browser upgrades its local synced copies after unlocking. Resolve any device storage warning before leaving. Guest data, exported files, separate sites and copies on devices still running an old version have independent access.
+
+For a fresh database, apply `supabase/account_pin.sql` once after the plan, budget and workspace tables, before deploying this client. The API checks the authenticated user and session. Restrictive policies supplement existing owner checks for the plan, budget and the two TM Home shortcut rows. Unlocks expire on the server. Each tab needs an in-memory lease to renew. The recovery code is generated on the server. PIN and recovery verifiers are stored in a private schema. A separate random account key encrypts the four browser caches using AES-GCM. It is retained after PIN removal so that earlier pending edits remain recoverable. This local protection does not provide end-to-end encryption of the cloud database.
 
 ## Sync across devices
 

@@ -12,7 +12,7 @@ function mountBudget(){
  $('#budgetGuest').onclick=()=>{
   const e=ledgerSession;
   if(!e?.id||!e.checked||e.payload)return;
-  const guest=JSON.parse(localStorage.getItem(budgetKey(null))||'null');
+  const guest=JSON.parse(pinCache.getItem(budgetKey(null))||'null');
   if(guest?.payload)e.frame.restore(JSON.stringify(guest.payload));
  };
  $('#budgetImport').onclick=()=>budgetWindow().document.getElementById('pickBackup').click();
@@ -34,7 +34,7 @@ function budgetStatus(){
  $('#budgetRetry').textContent=cloudUser?'Sync now':'Sign in to sync';
  $('#budgetGuest').hidden=true;
  if(ready&&e.id&&e.checked&&!e.payload){
-  try{$('#budgetGuest').hidden=!localStorage.getItem(budgetKey(null))}catch{}
+  try{$('#budgetGuest').hidden=!pinCache.getItem(budgetKey(null))}catch{}
  }
  $('#budgetExport').disabled=!e?.payload;
  $('#budgetImport').disabled=!ready||!!e.conflict||(!e.checked&&!!e.id);
@@ -44,16 +44,17 @@ function budgetStatus(){
 function budgetCache(e){
  try{
   const {revision,payload,dirty}=e;
-  localStorage.setItem(budgetKey(e.id),JSON.stringify({revision,payload,dirty}));
+  pinCache.setItem(budgetKey(e.id),JSON.stringify({revision,payload,dirty}));
   return true
  }catch{return false}
 }
 function budgetReady(frame){
  if(frame!==budgetWindow())return;
+ window.tmPin?.watch(frame);
  const id=cloudUser?.id||null;
  const e=ledgerSession={frame,id,payload:null,revision:0,dirty:false,checked:false};
  try{
-  const saved=JSON.parse(localStorage.getItem(budgetKey(id))||'null');
+  const saved=JSON.parse(pinCache.getItem(budgetKey(id))||'null');
   if(saved){
    e.payload=saved.payload;
    if(!Number.isSafeInteger(saved.revision)||saved.revision<0||!frame.checkBudget(e.payload))throw Error();
@@ -66,7 +67,7 @@ function budgetReady(frame){
 function budgetAccount(){
  if(ledgerSession&&ledgerSession.id!==(cloudUser?.id||null)){
   const old=ledgerSession;ledgerSession=null;
-  if(old.id&&!old.dirty&&!old.blocked)try{localStorage.removeItem(budgetKey(old.id))}catch{}
+  if(old.id&&!old.dirty&&!old.blocked)try{pinCache.removeItem(budgetKey(old.id))}catch{}
   if($('#budgetFrame')){$('#page').innerHTML=budgetView();mountBudget()}
  }
 }
@@ -84,6 +85,7 @@ function setBudgetRemote(e,row){
  budgetCache(e);
 }
 async function syncBudget(){
+ if(window.tmPin?.locked)return;
  const e=ledgerSession;
  if(!e?.id||e.blocked||e.busy||e.conflict||e.id!==cloudUser?.id||(!e.dirty&&e.frame!==budgetWindow()))return;
  const table=()=>cloudClient.from('road_to_thies_budgets');

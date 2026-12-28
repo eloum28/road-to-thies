@@ -16,9 +16,11 @@
  <div class="tools"><button class="outline" id="files" aria-label="Plan files" title="Plan files" aria-expanded="false" aria-controls="filemenu"></button>
  <div class="menu" id="filemenu" hidden></div></div>
 </div></aside>
+<div data-hosted id="pinStorageWarning" role="alert" hidden>Couldn’t save a protected device copy. An older copy may remain unencrypted. Check cloud sync and back up any pending edits before leaving.</div>
 <div id="moveNotice" data-hosted hidden></div>
 <main id="page" class="frame"></main>
 <footer class="frame"><span id="storage"></span><button data-act="method">How the plan works</button></footer>
+<dialog data-hosted id="pinDialog" aria-labelledby="pinTitle"></dialog>
 <dialog id="cloudDialog" aria-label="Cloud synchronization"></dialog>
 <dialog id="calDialog" aria-labelledby="calEditorTitle"></dialog>
 <dialog id="calReview" aria-labelledby="calReviewTitle"></dialog>

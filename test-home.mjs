@@ -36,6 +36,7 @@ const ctx=vm.createContext({
  drawChart:noop,initCloud:noop,endDictation:noop,budgetView:noop,mountBudget:noop,
  overview:noop,projectsView:noop,debtsView:noop,notebookView:noop,noteCurrent:noop,saveNotebookText:noop
 });
+ctx.pinCache=ctx.localStorage;
 for(const name of ['model','ui','calendar-model','calendar','workspace-store','workspace','home-art','home-cities','home-weather','home','events']){
  const path='src/'+name+'.js';
  if(name==='workspace')ctx.document.addEventListener=(type,fn)=>{if(type==='click')ctx.menuClick=fn};
@@ -433,8 +434,20 @@ assert.match(ctx.homeTodayView(),/New York, NY.*Casablanca, Morocco/);
 assert.deepEqual(clocksAt('2026-01-05T16:48:00Z'),[
  ['2026-01-05','11:48','AM','EST'],['2026-01-05','5:48','PM','+6h']]);
 const changedRows=cityRows.map((row,i)=>({...row,current:{...row.current,temperature_2m:i?20:4}}));
-ctx.fetch=async()=>({ok:true,json:async()=>changedRows});
+let retried=false;
+ctx.fetch=async(url,opts)=>{
+ if(url===ctx.homeForecastURL())return {ok:false,status:503};
+ const direct=new URL(url);
+ assert.equal(direct.origin+direct.pathname,'https://api.open-meteo.com/v1/forecast');
+ for(const [k,v] of selectedURL.searchParams)assert.equal(direct.searchParams.get(k),v);
+ assert.equal(direct.searchParams.get('forecast_days'),'5');
+ assert.equal(opts.credentials,'omit');
+ assert.equal(opts.referrerPolicy,'no-referrer');
+ retried=true;
+ return {ok:true,json:async()=>changedRows};
+};
 await ctx.refreshWeather();
+assert.ok(retried);
 finishOld({ok:true,json:async()=>cityRows});
 await oldForecast;
 assert.match(nodes['#weather0'].innerHTML,/New York, NY.*39°F \/ 4°C/);
