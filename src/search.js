@@ -95,15 +95,91 @@
   if(location.hash==='#'+key){render();window.scrollTo(0,0);focus()}
   else {window.addEventListener('hashchange',focus,{once:true});location.hash=key}
  }
- function open(){
+ function spokenQuery(text){
+  const raw=text.trim().replace(/[.?!。]+$/u,'').trim();
+  return (raw.replace(/^(?:please\s+)?(?:find(?: me)?|search(?: for)?|show me|look up|cherche(?:r)?|recherche(?:r)?|trouve(?:r)?|montre-moi)\s+(?:(?:my|the|mon|ma|mes|le|la|les)\s+)?/i,'').trim()||raw).slice(0,120);
+ }
+ function setupVoice(dialog,input,paint,stale){
+  const mic=dialog.querySelector('#voiceToggle'),language=dialog.querySelector('#voiceLang'),hint=dialog.querySelector('#voiceHint');
+  let active=null,timeout;
+  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+  language.value=dictationLanguage;
+  try{
+   const pref=localStorage.getItem('workspace.searchLanguage');
+   if(voiceLanguages.includes(pref))language.value=pref;
+  }catch{}
+  language.onchange=()=>{try{localStorage.setItem('workspace.searchLanguage',language.value)}catch{}};
+  function status(message){
+   mic.innerHTML=icon(active?'stop':'mic',19)+(active?'Stop':'Speak');
+   mic.setAttribute('aria-pressed',String(!!active));
+   language.disabled=!!active;
+   hint.textContent=message;
+  }
+  function cancel(message=''){
+   const rec=active;active=null;clearTimeout(timeout);
+   if(rec)try{rec.abort()}catch{}
+   status(message);
+  }
+  function toggle(){
+   if(active){cancel();return}
+   if(!Speech){status('Voice unavailable here. Type or use your keyboard microphone.');input.focus();return}
+   if(dictationSession){status('Finish dictation before starting voice search.');return}
+   if(!consent){
+    if(!window.confirm('Your browser may send audio to its speech service. Voice search uses the words only for this search. Start listening?'))return;
+    consent=true;
+    try{localStorage.setItem('workspace.searchConsent','yes')}catch{}
+   }
+   let rec,heard=false;
+   const current=()=>active===rec&&dialog.open&&!stale()&&!document.hidden;
+   try{
+    rec=new Speech();active=rec;
+    rec.lang=language.value;rec.continuous=false;rec.interimResults=true;rec.maxAlternatives=1;
+    status('Starting microphone…');
+    rec.onstart=()=>{if(current())status('Listening…')};
+    rec.onresult=e=>{
+     if(!current())return;
+     const results=Array.from(e.results);
+     const query=spokenQuery(results.map(r=>r[0]?.transcript||'').join(' '));
+     if(!query)return;
+     heard=true;input.value=query;paint();
+     if(results.at(-1)?.isFinal)cancel('Select a result or speak again.');
+    };
+    rec.onerror=e=>{
+     if(!current())return;
+     const messages={'not-allowed':'Allow microphone access for this site or type your search.',
+      'service-not-allowed':'Speech service blocked. Try keyboard voice typing.',
+      'audio-capture':'Microphone unavailable. Check your microphone settings.',
+      'no-speech':'No speech detected. Tap Speak to retry.',
+      'network':'Speech service unavailable. Check your connection or type.',
+      'language-not-supported':'Try the other language or type your search.'};
+     cancel(messages[e.error]||'Voice search stopped. Try again or type.');
+    };
+    rec.onend=()=>{if(current())cancel(heard?'Select a result or speak again.':'No speech detected. Tap Speak to retry.')};
+    timeout=setTimeout(()=>cancel('Listening stopped. Tap Speak to retry.'),20000);
+    rec.start();
+   }catch{cancel('Microphone unavailable. Try keyboard voice typing.')}
+  }
+  function visibility(){if(document.hidden)cancel()}
+  document.addEventListener('visibilitychange',visibility);
+  dialog.addEventListener('close',()=>{document.removeEventListener('visibilitychange',visibility);cancel()},{once:true});
+  input.addEventListener('input',()=>cancel());
+  mic.onclick=toggle;status(Speech?'':'Use keyboard voice typing in this browser.');
+  return toggle;
+ }
+ let consent=false;
+ try{consent=localStorage.getItem('workspace.searchConsent')==='yes'}catch{}
+ $('#workspaceVoice').innerHTML=icon('mic',22);
+ $('#workspaceVoice').onclick=()=>open(true);
+ function open(voice=false){
   if($('dialog[open]'))return;
   if($('#workForm')?.dataset.dirty||budgetWindow()?.editingBudget?.()||$('#calQuick input')?.value.trim()||
     ['#renameTopicForm','#newTopicForm'].some(sel=>$(sel)&&!$(sel).hidden)){
    toast('Finish your current edit before searching.');return;
   }
+  if(dictationSession){toast('Stop dictation before searching.');return}
   const dialog=document.createElement('dialog');
   dialog.id='finder';dialog.setAttribute('aria-label','Search workspace');
-  dialog.innerHTML='<div class="findEntry">'+icon('search',22)+'<input id="findQuery" type="search" autofocus autocomplete="off" spellcheck="false" maxlength="120" aria-label="Search workspace" placeholder="Search by word, name or date…" role="combobox" aria-expanded="true" aria-controls="findList"><button aria-label="Close search">×</button></div><div class="findKinds"></div><div id="findCount" role="status"></div><div id="findList" role="listbox" aria-label="Search results"></div>';
+  dialog.innerHTML='<div class="findEntry">'+icon('search',22)+'<input id="findQuery" type="search" autofocus autocomplete="off" spellcheck="false" maxlength="120" aria-label="Search workspace" placeholder="Type or speak…" role="combobox" aria-expanded="true" aria-controls="findList"><button aria-label="Close search">×</button></div><div class="findVoice"><button type="button" id="voiceToggle"></button><select id="voiceLang" aria-label="Voice search language"><option value="en-US">English</option><option value="fr-FR">Français</option></select><span id="voiceHint" role="status"></span></div><div class="findKinds"></div><div id="findCount" role="status"></div><div id="findList" role="listbox" aria-label="Search results"></div>';
   document.body.append(dialog);
   const input=$('#findQuery'),list=$('#findList'),filters=$('.findKinds'),source=collect();
   const owner=cloudUser?.id,book=notebook,plan=s;
@@ -147,7 +223,11 @@
     e.preventDefault();select((active+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length);
    }
   };
-  dialog.showModal();paint();input.focus();
+  const speak=setupVoice(dialog,input,paint,stale);
+  if(voice===true)dialog.querySelector('#voiceToggle').autofocus=true;
+  input.autofocus=voice!==true;
+  dialog.showModal();paint();
+  if(voice===true)speak();else input.focus();
  }
  launch.onclick=open;
  document.addEventListener('keydown',e=>{
