@@ -343,6 +343,15 @@ assert.equal(ctx.homeReading(sampleRow,sampleTime,tomorrow).today.hi,14);
 assert.equal(ctx.homeReading(sampleRow,sampleTime+2*60*60000,today),null);
 assert.equal(ctx.homeReading({...sampleRow,current:{...sampleRow.current,temperature_2m:null}},sampleTime,today),null);
 const weatherText=html=>html.replace(/<[^>]*>/g,'').replace(/\s+/g,' ');
+// At midnight in Thiès, the same instant is still the previous evening in Massachusetts.
+const midnight=Date.parse(tomorrow+'T00:01Z');
+const overnight={...sampleRow,current:{...sampleRow.current,time:tomorrow+'T00:00'}};
+ctx.homeTimes(new Date(midnight)).forEach(({day},i)=>{
+ const local=ctx.homeReading(overnight,midnight,day);
+ assert.match(weatherText(ctx.weatherSummary(local,i,false)),i===0?/Sunset\s*5:00 PM/:/Sunset\s*5:01 PM/);
+});
+const missing=ctx.homeReading({...sampleRow,daily:{...sampleRow.daily,sunrise:[null],sunset:[tomorrow+'T17:01']}},sampleTime,today);
+assert.match(weatherText(ctx.weatherSummary(missing,0,false)),/Sunrise\s*—.*Sunset\s*—/);
 for(const i of [0,1]){
  const summary=weatherText(ctx.weatherSummary(reading,i,false));
  assert.match(summary,/50°F \/ 10°C.*Partly cloudy.*10%.*High 59°F \/ 15°C.*Low 39°F \/ 4°C/);
@@ -352,7 +361,10 @@ for(const key of ['homeClock','weather0','weather1'])nodes['#'+key]={dataset:{}}
 let calls=0;
 ctx.AbortSignal=AbortSignal;
 // Anchor each five-day fixture to the city's date, independent of the test machine's time zone.
-const cityRows=ctx.homeTimes(new LocalDate()).map(({day})=>({...sampleRow,daily:{...sampleRow.daily,
+const cityRows=ctx.homeTimes(new LocalDate()).map(({day},i)=>({...sampleRow,
+ utc_offset_seconds:i?0:-18000,
+ current:{...sampleRow.current,time:new Date(sampleTime-(i?0:5*3600000)).toISOString().slice(0,16)},
+ daily:{...sampleRow.daily,sunrise:[day+(i?'T07:31':'T07:15')],sunset:[day+(i?'T18:47':'T16:21')],
  time:Array.from({length:5},(_,n)=>new Date(Date.parse(day)+n*86400000).toISOString().slice(0,10)),
  temperature_2m_max:[15,14,10.4,0,-6.1],temperature_2m_min:[4,6,0,-6.1,-40]}}));
 ctx.fetch=async url=>{assert.equal(url,'/api/weather');calls++;return {ok:true,json:async()=>cityRows}};
@@ -375,10 +387,13 @@ const expectedForecast=[
  ['32°F / 0°C','21°F / -6°C'],['21°F / -6°C','-40°F / -40°C']
 ];
 for(const [i,city,wind] of [[0,'Shrewsbury, MA','7 mph'],[1,'Thiès, Senegal','12 km/h']]){
+ const daylight=i===0?/Sunrise\s*7:15 AM.*Sunset\s*4:21 PM/:/Sunrise\s*7:31 AM.*Sunset\s*6:47 PM/;
+ assert.match(weatherText(nodes['#weather'+i].innerHTML),daylight);
  assert.match(weatherText(nodes['#weather'+i].innerHTML),/50°F \/ 10°C/);
  ctx.showForecast(i);
  assert.equal(forecastDialog.title,city);
  const text=weatherText(forecastDialog.html);
+ assert.match(text,daylight);
  assert.match(text,/50°F \/ 10°C.*Feels like 48°F \/ 9°C/);
  assert.ok(text.includes('Wind '+wind));
  const days=Array.from(forecastDialog.html.matchAll(/<li\b[^>]*>(.*?)<\/li>/gs),m=>weatherText(m[1]));
@@ -404,6 +419,7 @@ server.fetch=async (url,options)=>{
  requestCount++;
  assert.equal(url.hostname,'api.open-meteo.com');
  assert.equal(url.searchParams.get('timezone'),'America/New_York,Africa/Dakar');
+ for(const field of ['sunrise','sunset'])assert.ok(url.searchParams.get('daily').split(',').includes(field));
  assert.equal(url.searchParams.get('forecast_days'),'5');
  assert.equal(url.searchParams.has('private'),false);
  assert.deepEqual(Object.keys(options),['signal']);
