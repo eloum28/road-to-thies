@@ -1,0 +1,124 @@
+.invLink,.ivCard,.ivBanner{border-radius:14px;background:white;border:1px solid #d6e0e0;min-width:0}
+.invLink{display:flex;align-items:center;gap:15px;padding:20px 23px;text-decoration:none;color:#16453f}
+.invLink:hover{background:#f8fdfc;border-color:#8dbcb2;color:#0a675b}
+.invLink i{display:grid;place-items:center;background:#e5f4ee;color:#137364;border-radius:13px;width:44px;height:44px;flex:none}
+.invLink small{display:block;color:#506565;margin-top:2px}.invLink strong{margin-left:auto;text-align:right;font-size:.95rem}
+.ivPage{--iv:#106753;--dim:#566c70;--keyline:#dde6e5;min-width:0;width:min(100%,1220px);margin:auto;color:#1b3436}
+.ivPage *{min-width:0}
+.ivPage p,.ivPage small{color:var(--dim);font-size:.84rem;line-height:1.48}
+.ivHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:20px}
+.ivHead a{font-size:.86rem;font-weight:600;text-decoration:none;color:var(--iv)}
+.ivHead h1{margin-top:5px}
+.ivPage button.outline{border-color:#c9d6d6;border-radius:9px;font-size:.86rem}
+.ivGrid{display:grid;grid-template-columns:minmax(325px,37%) minmax(0,1fr);grid-template-rows:auto 1fr;gap:18px 22px;align-items:start}
+#investmentForm{grid-row:1/3;grid-column:1}
+.ivBanner,.ivReports{grid-column:2}
+.ivBanner{display:flex;align-items:center;flex-wrap:wrap;gap:14px 22px;padding:21px 24px;background:#edf9f3;border-color:#bfdacc;color:#0d5b46}
+.ivBanner[data-tone="gap"]{background:#fff5ea;color:#914315;border-color:#edcfb6}
+.ivBanner[data-tone="missing"]{background:#eaf2fc;color:#235280;border-color:#c9dced}
+.ivBanner>div:first-child{flex:1 0 auto;max-width:100%}
+.ivBanner>div:nth-child(2){flex:2 1 205px}
+.ivBanner span,.ivBanner b,.ivChartHead{font-size:.86rem;font-weight:600}
+.ivBanner b{display:block}
+.ivBanner p{color:inherit;margin-top:4px}
+.ivBanner strong,.ivChartHead strong{display:block;font-size:clamp(1.65rem,2.45vw,2.25rem);letter-spacing:-.04em;line-height:1.14;margin:4px 0;font-weight:680;overflow-wrap:anywhere}
+.ivMini{display:none}
+.ivCard+.ivCard{margin-top:16px}
+.ivProjection,.ivSheet,.ivControls{padding:21px 24px}
+.ivChartHead{display:grid;grid-template-columns:1.18fr 1fr;gap:14px;color:var(--dim)}
+.ivChartHead>div+div{text-align:right}
+.ivChartHead strong{color:#143838;margin:6px 0 3px}
+.ivChartHead small{display:block;font-weight:500}
+.ivTrend{width:100%;height:128px;margin:20px 0 4px;overflow:visible}
+.ivAxis,.ivFixed{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--dim);font-size:.8rem}
+.ivFixed{padding-top:15px;border-top:1px solid var(--keyline);font-weight:600;color:var(--iv);font-size:.92rem;margin:19px 0 5px}
+.ivFixed strong{margin-left:auto}
+.ivPage .ivField{margin-bottom:14px}
+.ivField label{font-size:.9rem;font-weight:600;display:block;margin-bottom:6px}
+.ivPage .inputbox{border-color:#c1cfcd;border-radius:8px;padding:0 11px;align-items:baseline}
+.ivPage .inputbox span{flex:none}
+.ivPage .inputbox:focus-within{box-shadow:0 0 0 1px var(--iv);border-color:var(--iv)}
+.ivPage .inputbox input{min-height:41px;text-align:right;font-weight:600;color:#173336;width:100%;font-size:1rem}
+.ivPage #iv-principal{font-size:1.3rem}
+.ivPage .inputbox:has([aria-invalid=true]){border-color:#9d3426}
+.ivPage .ivError,.ivPage .ivNegative{color:#9d3426}
+.ivPage .ivError{grid-column:1/-1}
+.ivSlide{display:grid;grid-template-columns:1fr minmax(94px,33%);align-items:center;column-gap:7px}
+.ivSlide label{margin:0}
+.ivSlide .inputbox input{min-height:35px}
+.ivPage input[type=range]{grid-column:1/-1;margin:6px 0 0;accent-color:var(--iv);height:22px}
+.ivCosts h2{margin:20px 22px 5px}
+.ivCosts>p{margin:0 22px 16px}
+.ivPage summary{display:flex;align-items:center;gap:7px;padding:16px 22px;cursor:pointer;font-weight:600;list-style:none;line-height:1.3}
+.ivPage summary::-webkit-details-marker{display:none}
+.ivPage summary:hover{color:var(--iv)}
+.ivPage summary svg{margin-left:auto}
+.ivPage details[open]>summary svg{transform:rotate(180deg)}
+.ivGroup{border-top:1px solid var(--keyline)}
+.ivGroup summary{font-size:.93rem}
+.ivGroup summary span{margin-left:auto;text-align:right;color:var(--iv);font-size:.86rem;overflow-wrap:anywhere}
+.ivGroup summary svg{margin-left:0}
+.ivInner{padding:0 22px 16px}
+.ivInner p{margin:-5px 0 14px}
+.ivInner p:last-child{margin-bottom:1px}
+.ivSwitch{display:flex;background:#edf2f1;border-radius:9px;padding:4px;gap:3px;margin-bottom:15px}
+.ivSwitch button{flex:1;min-height:38px;font-size:.83rem;color:#47605f;border-radius:6px}
+.ivSwitch button[aria-pressed=true]{background:#fff;color:var(--iv);box-shadow:0 1px 4px #1438381c}
+.ivSources{margin:12px 5px}
+.ivSheet h2{margin-bottom:14px}
+.ivSheet .kv{font-size:.88rem;margin:8px 0;color:#455d60}
+.ivSheet strong{overflow-wrap:anywhere;color:#1b3436;font-weight:600}
+.ivSheet .ivTotal{padding-top:10px;margin:11px 0;border-top:1px solid var(--keyline);font-weight:600;color:#143838}
+.ivSheet .ivTotal strong{color:var(--iv)}
+.ivSheet .ivDeficit strong{color:#a13e36}
+.ivSheet p{margin-top:12px}
+#ivMonthly:not(:empty){background:#f0f6f5;padding:8px 12px;border-radius:8px;font-size:.86rem}
+#ivMonthly small{display:block;margin-top:7px}
+.ivAnnual{overflow:hidden}.ivAnnual summary{font-size:1.06rem}
+.ivPage .tablewrap{max-height:420px}.ivPage th{background:#edf3f2}
+.ivPage td,.ivPage th{padding:11px 12px}
+.ivFoot p{margin:0 22px 15px}
+@media(min-width:1061px){
+ .ivPage .ivBanner{position:sticky;top:calc(var(--tm-height) + 8px);z-index:2}
+}
+@media(max-width:1060px){
+ .ivPage{max-width:760px}
+ .ivGrid{display:flex;flex-direction:column;align-items:stretch;gap:14px}
+ .ivBanner{display:grid;grid-template-columns:1fr 1fr;gap:7px 15px;padding:15px 18px}
+ .ivBanner>div:nth-child(2){grid-column:1/-1;grid-row:2}
+ .ivMini{display:block;text-align:right;grid-row:1;grid-column:2}
+ .ivMini strong,.ivMini span{color:#194745}
+ .ivBanner b{display:none}
+ .ivBanner p{margin:0}
+ .ivBanner,.ivReports,#investmentForm{width:100%}
+}
+@media(max-width:650px){
+ .invLink{display:grid;grid-template-columns:auto 1fr auto;padding:16px;gap:8px 11px}
+ .invLink small{font-size:.79rem}
+ .invLink strong{grid-column:2;margin:0;text-align:left;font-size:.85rem}
+ .invLink>svg{grid-row:1/3;grid-column:3}
+ .ivHead{margin-bottom:14px}
+ .ivHead h1{font-size:1.42rem}
+ .ivHead button.outline{padding:7px 10px;font-size:.79rem;white-space:normal}
+ .ivProjection,.ivSheet,.ivControls{padding:16px}
+ .ivBanner{padding:12px 15px}
+ .ivBanner strong,.ivChartHead strong{font-size:clamp(1.16rem,5.35vw,1.55rem)}
+ .ivBanner span,.ivChartHead{font-size:.79rem}
+ .ivBanner p,.ivChartHead small{font-size:.78rem}
+ .ivPage summary{padding:16px}
+ .ivCosts h2,.ivCosts>p,.ivFoot p{margin-inline:16px}
+ .ivInner{padding-inline:16px}
+ .ivPage .ivCard+.ivCard{margin-top:13px}
+ .ivPage td,.ivPage th{padding:10px 8px;font-size:.8rem}
+}
+@media(max-width:1060px) and (min-height:600px){
+ .ivBanner{position:sticky;top:calc(var(--tm-height) + 5px);z-index:2}
+ .ivField,.ivGroup{scroll-margin-top:165px}
+}
+@media print{
+ .ivGrid{display:block}
+ .ivPage .ivBanner{position:static}
+ .ivPage .tablewrap{max-height:none;overflow:visible}
+ .ivPage .ivCard{margin:8px 0;break-inside:avoid}
+ .ivPage .ivAnnual{break-inside:auto}
+}

@@ -19,7 +19,7 @@
   }
   for(const [key,list] of [['projects',s.projects],['debt',s.debts]])
    list.forEach((r,i)=>add('Plan',key,r.name,[r.note,r.due,r.from,r.done,r.balance,r.cost],i,tabs[key]));
-  for(const [key,title] of Object.entries(tabs))if(key!=='solar')add('Pages',key,title,key==='budget'?['budget expenses spending']:[]);
+  for(const [key,title] of Object.entries(tabs))if(key!=='solar')add('Pages',key,title,key==='budget'?['budget expenses spending']:key==='invest'?['Road to Thiès · Halal · Zakat · Zackat · protect investments · years · return · placement · rendement']:[]);
   for(const [key,[title,group,,desc]] of Object.entries(workApps))add('Apps',key,title,[desc],undefined,group);
   const links=typeof homeEntries==='function'?homeEntries():[];
   if(typeof solarLinked==='function'&&solarLinked())
