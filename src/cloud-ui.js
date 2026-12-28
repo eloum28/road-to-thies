@@ -6,7 +6,7 @@ function getSyncPayload(){
 }
 function cleanSyncPayload(raw){
  if(!raw||typeof raw!=='object'||!raw.plan||!raw.notebook||!Array.isArray(raw.notebook.topics))throw Error('Invalid cloud plan.');
- const p=restorePlan(raw.plan),book=migrateNotebook(undefined,raw.notebook);
+ const p=restorePlan(raw.plan),book=migrateNotebook(undefined,unpackCalendar(raw.notebook));
  return {plan:{...p,itineraryVersion:2},notebook:{topics:book.topics,...(book.calendar?{calendar:book.calendar}:{})}};
 }
 function blankSyncPayload(){
@@ -33,11 +33,12 @@ function readCloudCache(id){
  try{
   const raw=JSON.parse(localStorage.getItem(cloudCacheKey(id))||'null');
   if(!raw||!Number.isSafeInteger(raw.revision)||raw.revision<0||typeof raw.dirty!=='boolean')return null;
-  return {payload:cleanSyncPayload(raw.payload),revision:raw.revision,dirty:raw.dirty};
+  return {payload:cleanSyncPayload(raw.payload),revision:raw.revision,dirty:raw.dirty,
+   legacyDates:raw.legacyDates===true||!Object.hasOwn(raw.payload.notebook,'calendarLater')};
  }catch{return null}
 }
 function writeCloudCache(id,cache){
- try{localStorage.setItem(cloudCacheKey(id),JSON.stringify(cache));return true}catch{return false}
+ try{localStorage.setItem(cloudCacheKey(id),JSON.stringify({...cache,payload:packCalendar(cache.payload)}));return true}catch{return false}
 }
 function cloudTransport(id){
  const table=()=>cloudClient.from('road_to_thies_plans');
@@ -48,7 +49,7 @@ function cloudTransport(id){
    if(error)throw error;return normalize(data);
   },
   async write(payload,revision){
-   const values={payload,revision:revision+1,updated_at:new Date().toISOString()};
+   const values={payload:packCalendar(payload),revision:revision+1,updated_at:new Date().toISOString()};
    const query=revision===0?table().insert({user_id:id,...values}):table().update(values).eq('user_id',id).eq('revision',revision);
    const {data,error}=await query.select('payload,revision').maybeSingle();
    if(error?.code==='23505')return null;
@@ -105,6 +106,7 @@ async function activateCloud(session){
  if(cloudUser){cloudEngine?.stop();cloudEngine=null;loadGuestPlan()}
  cloudUser=user;
  const engine=new PlanSync(cloudTransport(user.id),{
+  restoreLater:restoreLaterCalendar,
   cache:cache=>writeCloudCache(user.id,cache),
   changed:()=>{if(cloudEngine===engine)cloudUpdate()},
   apply:payload=>{if(cloudEngine===engine){if(modal.open)modal.close();applySyncPayload(payload);}},
