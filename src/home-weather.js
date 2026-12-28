@@ -88,6 +88,13 @@ function homeRange(day){
  return '<span class="tm-range"><span><b>High</b> '+homeDegrees(day.hi)+'</span>'+
   '<span><b>Low</b> '+homeDegrees(day.lo)+'</span></span>';
 }
+function homeDaylight(day){
+ if(!day)return '';
+ const event=(name,time,arrow)=>'<span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+
+  '<path d="M2 18h20M5 21h14M6 18a6 6 0 0 1 12 0M3 10l2 2m16-2-2 2M12 2v7'+arrow+'"/></svg>'+
+  name+' <strong>'+time+'</strong></span>';
+ return '<div class="tm-daylight">'+event('Sunrise',day.rise,'M9 5l3-3 3 3')+event('Sunset',day.set,'M9 6l3 3 3-3')+'</div>';
+}
 function homePrecip(p){
  return Number.isFinite(p)&&p>=0&&p<=100?'<span class="tm-precip" title="Highest hourly chance of precipitation"><svg aria-hidden="true" width="13" height="15" viewBox="0 0 16 18"><path d="M8 1C6 5 2 8 2 11a6 6 0 0 0 12 0C14 8 10 5 8 1Z" fill="#97c5d9" stroke="#426d88" stroke-width="1.3"/></svg>'+Math.round(p)+'%</span>':'';
 }
@@ -100,7 +107,8 @@ function homeReading(row,now,day){
  const days=[];
  if(Array.isArray(d?.time))d.time.slice(0,5).forEach((date,i)=>{
   if(typeof date!=='string'||!/^\d{4}-\d\d-\d\d$/.test(date)||date<day)return;
-  const localTime=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(v)?calTime({time:v.slice(11)}):'—';
+  // The daily timestamps are already local to the city, independent of the device.
+  const localTime=v=>typeof v==='string'&&v.startsWith(date+'T')&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v.slice(11))?calTime({time:v.slice(11)}):'—';
   days.push({date,code:d.weather_code?.[i],hi:d.temperature_2m_max?.[i],lo:d.temperature_2m_min?.[i],
    precip:d.precipitation_probability_max?.[i],rise:localTime(d.sunrise?.[i]),set:localTime(d.sunset?.[i])});
  });
@@ -112,7 +120,7 @@ function weatherSummary(reading,i,stale){
  return '<button type="button" data-forecast="'+i+'" aria-haspopup="dialog" title="View forecast for '+city.label+'">'+
   '<span class="tm-conditions">'+weatherIcon(kind)+'<strong>'+homeDegrees(c.temperature_2m)+'</strong>'+icon('next',14)+'</span>'+
   '<span class="tm-outlook">'+label+(today&&!stale?homePrecip(today.precip):'')+'</span>'+
-  (stale?'Last update '+calTime({time:c.time.slice(11)}):today?homeRange(today):'View forecast')+'</button>';
+  (stale?'Last update '+calTime({time:c.time.slice(11)}):today?homeRange(today):'View forecast')+'</button>'+homeDaylight(today);
 }
 const homeWeather={rows:[],next:0,busy:false,failed:false};
 function currentReadings(){
