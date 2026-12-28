@@ -216,8 +216,7 @@
  $('#workspaceVoice').onclick=()=>open(true);
  function open(voice=false){
   if($('dialog[open]'))return;
-  if($('#workForm')?.dataset.dirty||budgetWindow()?.editingBudget?.()||$('#calQuick input')?.value.trim()||
-    ['#renameTopicForm','#newTopicForm'].some(sel=>$(sel)&&!$(sel).hidden)){
+  if(workspaceHasDraft()){
    toast('Finish your current edit before searching.');return;
   }
   if(dictationSession){toast('Stop dictation before searching.');return}

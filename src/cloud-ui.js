@@ -74,10 +74,6 @@ function cloudText(){
 function cloudUpdate(){
  if(typeof workspaceAccount==="function")workspaceAccount();
  if(typeof budgetAccount==='function')budgetAccount();
- const btn=$('#cloudToggle');if(!btn)return;
- btn.hidden=!cloudClient;
- btn.innerHTML=icon('cloud',17)+'<span>'+escapeHTML(cloudText()||'Cloud sync')+'</span>';
- btn.dataset.sync=cloudUser&&!cloudEngine?.dirty&&!cloudEngine?.error&&!cloudEngine?.conflict&&cloudEngine?.ready?'ok':cloudEngine?.conflict?'conflict':'';
  if(cloudEngine?.ready)saved=cloudEngine.localSaved||(!cloudEngine.dirty&&!cloudEngine.error);
  if(typeof updateHomeCloud==='function')updateHomeCloud();
  updateStorageLabel();
@@ -201,7 +197,6 @@ function initCloud(){
  cloudClient=window.thiesCloudClient||null;
  cloudDialog=$('#cloudDialog');
  if(!cloudClient||!cloudDialog)return;
- $('#cloudToggle').addEventListener('click',openCloudDialog);
  cloudDialog.addEventListener('submit',cloudLogin);cloudDialog.addEventListener('click',cloudClick);
  cloudClient.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>activateCloud(session).catch(()=>cloudMessage('Could not load the cloud plan.')),0)});
  window.addEventListener('online',tickCloud);

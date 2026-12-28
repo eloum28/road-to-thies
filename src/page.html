@@ -8,14 +8,14 @@
 <style>/*style*/</style>
 </head>
 <body>
-<header class="workspaceRail"><div class="frame top">
- <a href="#home" class="brand" aria-label="TM Home"><strong>My Workspace</strong></a>
+<header id="tmHeader" class="tm"></header>
+<aside class="workspaceRail"><div class="frame top">
  <div class="searchPair"><button id="workspaceSearch" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" aria-label="Search workspace">Search</button><button type="button" id="workspaceVoice" title="Voice search" aria-label="Voice search" aria-haspopup="dialog"></button></div>
- <button id="navToggle" aria-expanded="false" aria-controls="nav">☰ Menu</button>
+ <button id="navToggle" aria-expanded="false" aria-controls="nav">☰ Sections</button>
  <nav id="nav" aria-label="Workspace sections"></nav>
- <div class="tools"><button id="cloudToggle" type="button" class="outline" hidden></button><button class="outline" id="files" aria-expanded="false" aria-controls="filemenu"></button>
+ <div class="tools"><button class="outline" id="files" aria-label="Plan files" title="Plan files" aria-expanded="false" aria-controls="filemenu"></button>
  <div class="menu" id="filemenu" hidden></div></div>
-</div></header>
+</div></aside>
 <div id="moveNotice" data-hosted hidden></div>
 <main id="page" class="frame"></main>
 <footer class="frame"><span id="storage"></span><button data-act="method">How the plan works</button></footer>

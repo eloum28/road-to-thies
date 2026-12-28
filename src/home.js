@@ -131,12 +131,28 @@ function homeBody(){
  (quick.length?'<div class="tm-tiles">'+quick.map(homeShortcut).join('')+'</div>':'')+'</div>'+
  '<div class="tm-grid">'+section('News')+section('Banking')+homeAgenda()+['Investing','Faith','Tools','Email','Personal'].map(section).join('')+'</div>';
 }
-function homeView(){
+// Adjust for the extra row on phones and long sync messages without rebuilding the editor.
+if(typeof ResizeObserver!=='undefined'){
+ new ResizeObserver(([entry])=>{
+  document.documentElement.style.setProperty('--tm-height',entry.target.offsetHeight+'px');
+ }).observe($('#tmHeader'));
+}
+function workspaceHeader(){
+ const header=$('#tmHeader');
+ if(header.firstElementChild&&header.dataset.view===view)return;
+ header.dataset.view=view;
  const routes=['home','roadmap','calendar','budget','apps'];
- const routeLinks=routes.map(id=>'<a href="#'+id+'" '+(id==='home'?'aria-current="page"':'')+'>'+icon(id==='apps'?'overview':id,18)+tabs[id]+'</a>').join('');
- return '<div class="tm"><div class="tm-head"><a href="#home" aria-label="TM Home" class="tm-logo">TM</a><div class="tm-nav" role="navigation" aria-label="Main">'+routeLinks+'</div>'+
- '<div class="tm-actions"><button id="homeCloud" data-home-cloud hidden></button><button class="tm-custom" data-home-manage>'+icon('slider',17)+'Customize</button></div></div>'+
- '<div class="tm-hero">'+homeLandscape()+'<div class="tm-intro"><div id="homeClock"></div><h1 id="homeHello"></h1>'+
+ const current=Object.hasOwn(workApps,view)?'apps':view;
+ const routeLinks=routes.map(id=>{
+  const active=id===current?' aria-current="'+(id===view?'page':'location')+'"':'';
+  return '<a href="#'+id+'"'+active+'>'+icon(id==='apps'?'overview':id,18)+tabs[id]+'</a>';
+ }).join('');
+ header.innerHTML='<div class="tm-head"><a href="#home" aria-label="TM Home" class="tm-logo">TM</a><div class="tm-nav" role="navigation" aria-label="Main">'+routeLinks+'</div>'+
+ '<div class="tm-actions"><button id="homeCloud" data-home-cloud hidden></button><button class="tm-custom" data-home-manage>'+icon('slider',17)+'Customize</button></div></div>';
+ updateHomeCloud();
+}
+function homeView(){
+ return '<div class="tm"><div class="tm-hero">'+homeLandscape()+'<div class="tm-intro"><div id="homeClock"></div><h1 id="homeHello"></h1>'+
  '<div class="tm-query"><div id="tmLocal"><button data-home-search>'+icon('search',20)+'<span>Search<span class="tm-long"> your workspace</span></span><kbd>Ctrl K</kbd></button><button aria-label="Voice search in English or French" data-home-voice>'+icon('mic',20)+'</button></div>'+
  '<form hidden id="tmWeb" action="https://www.google.com/search" method="get" target="_blank" rel="noopener noreferrer">'+icon('globe',20)+'<input name="q" aria-label="Search Google" type="search" placeholder="Search Google" required maxlength="500" autocomplete="off"><button aria-label="Search Google in a new tab">'+icon('external',20)+'</button></form>'+
  '<button type="button" data-home-mode>'+icon('globe',18)+'Web</button></div></div></div>'+
@@ -148,6 +164,7 @@ function updateHomeCloud(){
  const ok=cloudText()==='Synced to cloud';
  button.innerHTML=icon('cloud',17)+'<span>'+(ok?'Synced':escapeHTML(cloudText()))+'</span>';
  button.title=cloudText();
+ button.toggleAttribute('data-warning',!!(cloudEngine?.conflict||cloudEngine?.error));
  const empty=$('.tm-panel[data-group="Agenda"] .tm-empty');
  if(empty&&!cloudUser&&cloudClient&&!homeLinkHidden('agenda')&&!empty.querySelector('button'))
   empty.closest('section').outerHTML=homeAgenda();
@@ -163,8 +180,6 @@ function refreshHomeClock(){
  clock.dataset.day=day;
 }
 function paintHome(){
- const dlg=$('#homeDialog');
- if(dlg?.open&&dlg.dataset.owner!==(cloudUser?.id||''))dlg.close();
  if(!$('#homeBody'))$('#page').innerHTML=homeView();
  else $('#homeBody').innerHTML=homeBody();
  refreshHomeClock();updateHomeCloud();workspaceStatus();
