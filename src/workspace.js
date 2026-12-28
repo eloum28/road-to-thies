@@ -18,7 +18,7 @@ function workspaceNav(){
  const nav=$('#nav'),scroll=nav.scrollTop;
  const link=(k,ico)=>'<a href="#'+k+'" '+(view===k?'aria-current="page"':'')+'>'+(ico?icon(ico,17):'')+escapeHTML(tabs[k]||workApps[k][0])+'</a>';
  const pinned=appKeys.filter(k=>workspaceState?.config[k]?.pin);
- let html=['roadmap','calendar','budget'].map(k=>link(k,k)).join('')+link('apps','overview');
+ let html=['home','roadmap','calendar','budget'].map(k=>link(k,k)).join('')+link('apps','overview');
  if(pinned.length)html+='<small>Pinned</small>'+pinned.map(k=>link(k,'pin')).join('');
  html+='<small>Sections</small>';
  for(const [title,ico] of workspaceGroups){
@@ -33,7 +33,7 @@ function workspaceNav(){
  nav.scrollTop=scroll;
 }
 function workspaceStatus(){
- const node=$('#workStatus'),w=workspaceState;if(!node||!w)return;
+ const node=$('#workStatus'),w=view==='home'?homeState:workspaceState;if(!node||!w)return;
  node.textContent=w.error?(w.noCache?'Shortcuts unsaved · retry':'Offline · shortcuts pending sync'):
  !w.id?(w.noCache?'Browser storage unavailable':'Shortcuts on this device · sign in to sync'):
  w.busy||Object.keys(w.pending).length?'Checking shortcuts…':'Shortcuts synced';
@@ -58,6 +58,7 @@ function workspaceView(){
 function workspacePaint(){
  if(!$('#nav')||typeof view==='undefined')return;
  workspaceNav();
+ if(view==='home'){paintHome();return}
  if(view==='apps'||Object.hasOwn(workApps,view)){
   const form=$('#workForm');
   if(form?.dataset.dirty){workspaceStatus();return}

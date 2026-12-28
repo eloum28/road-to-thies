@@ -11,6 +11,7 @@ const context = vm.createContext({
  ]},
  s:{projects:[{name:'Workshop',note:'Paint'}],debts:[{name:'Card',balance:125}]},
  workApps:{reader:['Reader','News',1,'Morning headlines','https://example.com/privateURL']},
+ homeGroups:{Banking:['Banking','bank']},homeEntries:()=>[{label:'Example credit union',id:'link-test',url:'https://example.com/hiddenDestination',group:'Banking'}],
  calendarEntries:()=>[{id:'sample',title:'Pick up supplies',date:'2027-04-15',area:'Home',note:'Bring list',files:[],follow:'2027-04-20'}],
  calSort:()=>0,calWaiting:()=>false,calendarLabel:e=>e.area,calFmt:()=> 'Apr 15, 2027'
 });
@@ -28,6 +29,8 @@ assert.equal(find('april 20 supplies')[0],'Pick up supplies');
 assert.equal(find('Paint')[0],'Workshop');
 assert.equal(find('125')[0],'Card');
 assert.equal(find('headlines')[0],'Reader');
+assert.equal(find('banking')[0],'Example credit union');
+assert.equal(find('hiddenDestination').length,0);
 assert.equal(find('binarySecret').length+find('privateURL').length,0);
 assert.equal(snippet('Thiès <img>',words('thies')),'<mark>Thiès</mark> &lt;img&gt;');
 assert.equal(before,JSON.stringify([context.notebook,context.s]));

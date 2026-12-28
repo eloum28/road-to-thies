@@ -1,9 +1,10 @@
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
 
 const storage=new Map();
-const ctx=vm.createContext({URL,workApps:{atlas:[],wealth:[]},storeKey:'demo',
+const ctx=vm.createContext({URL,crypto:webcrypto,workApps:{atlas:[],wealth:[]},storeKey:'demo',
  localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
  cloudUser:null,cloudClient:{},$:()=>null,workspacePaint(){},workspaceStatus(){}});
 vm.runInContext(readFileSync('src/workspace-store.js','utf8')+'\nthis.state=()=>workspaceState',ctx);
@@ -72,3 +73,88 @@ for(const page of ['apps','atlas']){
  }
 }
 console.log('Workspace preference tests passed');
+
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+const home=()=>vm.runInContext('homeState',ctx);
+const bookmark={label:'  Daily brief ',group:'News',url:legacy};
+assert.equal(ctx.workspaceURL('https://hybrid.gestionimo.com/#calendar'),'https://tm.gestionimo.com/#calendar');
+assert.equal(ctx.homeLinkURL('https://mail.google.com/mail/u/0/#search/is%3Aunread'),
+ 'https://mail.google.com/mail/u/0/#search/is%3Aunread');
+for(const url of ['javascript:alert(1)','http://example.org','https://user:pass@example.org',
+ 'https://example.org/#access_token=secret','https://example.org/oauth/confirm',
+ 'https://example.org/?token_hash=secret','https://example.org/?next=https%3A%2F%2Fu%3Ap%40example.org',
+ 'https://example.org/sign-in','https://login.example.org','https://example.org/?%63ode=secret',
+ 'https://example.org/?url=%2Fwelcome%3Fapi_key%3Dsecret','https://example.org/'+'a'.repeat(2048)]){
+ assert.throws(()=>ctx.saveHomeLink({...bookmark,url}),/HTTPS/);
+}
+assert.throws(()=>ctx.saveHomeLink({...bookmark,label:' '}),/name/);
+assert.throws(()=>ctx.saveHomeLink({...bookmark,label:'a'.repeat(65)}),/name/);
+assert.throws(()=>ctx.saveHomeLink({...bookmark,group:'invalid'}),/category/);
+assert.throws(()=>ctx.saveHomeLink({...bookmark,id:'atlas'}),/available/);
+assert.throws(()=>ctx.setHomeLinkHidden('__proto__',true),/Invalid/);
+assert.equal(ctx.homeLinks().length,0);
+const guestId=ctx.saveHomeLink(bookmark);
+ctx.setHomeLinkHidden('news-brief',true);
+assert.equal(ctx.homeLinks()[0].url,current);
+assert.equal(ctx.homeLinks()[0].label,'Daily brief');
+assert.equal(ctx.homeLinkHidden('news-brief'),true);
+assert.equal(ctx.state().config[guestId],undefined);
+assert.equal(ctx.homeLinks({[guestId]:{...bookmark,url:'https://bad.invalid/?token=bad'}}).length,0);
+
+// A fresh signed-in home row is isolated from guest links and app shortcuts.
+ctx.cloudUser={id:'links'};
+ctx.workspaceAccount();
+await settle();
+assert.equal(ctx.homeLinks().length,0);
+assert.equal(ctx.homeLinkHidden('news-brief'),false);
+const h=home();
+assert.equal(h.key,'demo.home-links.links');
+assert.equal(ctx.state().key,'demo.workspace.links');
+let homeRemote=null;
+const readHome=async revision=>homeRemote?.revision>revision?homeRemote:null;
+h.api={read:readHome,async write(payload,revision){
+ if(!homeRemote){
+  homeRemote={revision:1,payload:{'hidden-papers':{hidden:true}}};
+  return null;
+ }
+ assert.equal(revision,homeRemote.revision);
+ return homeRemote={revision:revision+1,payload};
+}};
+const bank={label:'My bank',url:'https://example.org/',group:'Banking'};
+const bankId=ctx.saveHomeLink(bank);
+await settle();
+assert.equal(homeRemote.revision,2);
+assert.equal(homeRemote.payload[bankId].label,bank.label);
+assert.equal(ctx.homeLinkHidden('papers'),true);
+assert.equal(ctx.state().config[bankId],undefined);
+ctx.setHomeLinkHidden('papers',false);
+assert.equal(ctx.saveHomeLink({...bank,id:bankId,label:'Banking'}),bankId);
+await settle();
+assert.equal(homeRemote.payload[bankId].label,'Banking');
+assert.equal(homeRemote.payload['hidden-papers'].hidden,false);
+
+// A remote delete wins over an earlier offline edit. The new entry survives.
+h.api.read=async()=>{throw Error('offline')};
+ctx.saveHomeLink({...bank,id:bankId,label:'Offline change'});
+const secondId=ctx.saveHomeLink(bookmark);
+await settle();
+assert.equal(JSON.parse(storage.get(h.key)).pending[bankId].label,'Offline change');
+homeRemote={revision:homeRemote.revision+1,payload:{...homeRemote.payload,[bankId]:{deleted:true}}};
+h.api.read=readHome;
+await ctx.workspaceSync();
+assert.equal(ctx.homeLinks().length,1);
+assert.equal(ctx.homeLinks()[0].id,secondId);
+assert.equal(homeRemote.payload[bankId].deleted,true);
+assert.equal(homeRemote.payload[secondId].url,current);
+ctx.removeHomeLink(secondId);
+await settle();
+assert.equal(ctx.homeLinks().length,0);
+assert.equal(JSON.stringify(homeRemote.payload[secondId]),'{"deleted":true}');
+assert.equal(Object.keys(h.pending).length,0);
+assert.throws(()=>ctx.saveHomeLink({...bank,id:secondId}),/available/);
+ctx.cloudUser=null;
+ctx.workspaceAccount();
+assert.equal(ctx.homeLinks()[0].id,guestId);
+assert.equal(ctx.homeLinkHidden('news-brief'),true);
+assert.equal(ctx.state().config.atlas.pin,true);
+console.log('Home link validation, domain updates, isolation, offline conflicts and deletion passed');

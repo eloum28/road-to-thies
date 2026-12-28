@@ -17,7 +17,7 @@ function download(data,mime,name){
 function desktop(){
  const copy=document.documentElement.cloneNode(true);
  copy.querySelectorAll('script:not(#snapshot):not(#planner),iframe,base,link:not([rel="icon"]),[data-hosted]').forEach(el=>el.remove());
- for(const sel of ['#page','#nav','#filemenu','#modal','#calDialog','#calReview','#cloudDialog','#cloudToggle','#snack','#storage','#files'])copy.querySelector(sel).replaceChildren();
+ for(const sel of ['#page','#nav','#filemenu','#modal','#calDialog','#calReview','#homeDialog','#cloudDialog','#cloudToggle','#snack','#storage','#files'])copy.querySelector(sel).replaceChildren();
  for(const dialog of copy.querySelectorAll('dialog'))dialog.removeAttribute('open');
  copy.querySelector('#cloudToggle').hidden=true;copy.querySelector('#cloudDialog').removeAttribute('open');copy.querySelector('#snack').hidden=true;copy.querySelector('#modal').removeAttribute('open');copy.querySelector('#filemenu').hidden=true;
  copy.querySelector('#snapshot').textContent=JSON.stringify({id:Date.now(),plan:s,notebook}).replaceAll('<','\\u003c');
@@ -36,8 +36,12 @@ function updateStorageLabel(){
 function render(){
  endDictation(true);
  calendarBeforeRender();
- view=(Object.hasOwn(tabs,location.hash.slice(1))||Object.hasOwn(workApps,location.hash.slice(1)))?location.hash.slice(1):'roadmap';
+ view=(Object.hasOwn(tabs,location.hash.slice(1))||Object.hasOwn(workApps,location.hash.slice(1)))?location.hash.slice(1):'home';
+ document.body.classList.toggle('atHome',view==='home');
+ document.title=view==='home'?'TM Home':(tabs[view]||workApps[view][0])+' · TM Home';
+ updateHomeDomain();
  workspaceAccount();workspaceNav();
+ if(view==='home'){paintHome();updateStorageLabel();return}
  if(view==='apps'||Object.hasOwn(workApps,view)){$('#page').innerHTML=workspaceView();workspaceStatus();updateStorageLabel();return}
  if(view==='budget'&&$('#budgetFrame')){budgetAccount();updateStorageLabel();return}
  $('#page').innerHTML=({budget:budgetView,roadmap:notebookView,calendar:calendarView,overview,projects:projectsView,debt:debtsView})[view]();
