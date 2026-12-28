@@ -11,6 +11,7 @@ const key=random(32),session={user:{id:'test'}},logs=[];
 let current,lease,code,offline=false,now=0,poll,mask=false,read=false;
 const fields={},dialog={
  ...events(),open:false,showModal(){this.open=true},close(){this.open=false},
+ setAttribute(k,v){this[k]=v},
  replaceChildren(){this.innerHTML=''},
  querySelector(selector){return selector==='.pinCode'?fields.code:{focus:noop}},
  set innerHTML(html){
@@ -100,6 +101,11 @@ assert.doesNotMatch(dialog.markup,/guest|Create account|Cancel/i);
 let escaped=true;
 dialog.listeners.cancel({preventDefault(){escaped=false}});
 assert.ok(!escaped&&mask&&dialog.open);
+assert.equal(dialog.closedby,'none');
+let suppressed=false;
+dialog.listeners.keydown({key:'Escape',stopPropagation:noop,preventDefault(){suppressed=true}});
+assert.ok(suppressed);
+dialog.close();dialog.listeners.close();assert.ok(mask&&dialog.open);
 await controller.auth({user:{id:'guest',is_anonymous:true}});
 await login();
 assert.equal(fields['#tmPassword'].value,'');
@@ -110,6 +116,7 @@ await login();
 assert.ok(!mask&&read);
 assert.deepEqual(logs,['status','cache','activate']);
 controller.settings();assert.match(dialog.markup,/Set up your PIN/);
+assert.equal(dialog.closedby,'closerequest');
 checkPinFields(2);
 await submit(null,first,second);
 assert.ok(!current);assert.match(fields['#pinMessage'].textContent,/match/);

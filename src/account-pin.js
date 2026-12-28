@@ -20,6 +20,7 @@ window.tmPin=(()=>{
  const button=(action,label)=>'<button type="button" data-pin="'+action+'">'+label+'</button>';
  function show(next,code){
   mode=next;
+  dialog.setAttribute('closedby',blocked||mode==='saved'?'none':'closerequest');
   const current=input('pinCurrent',next==='unlock'?'PIN':'Current PIN');
   const fields=input('pinNew','New PIN')+input('pinConfirm','Confirm new PIN');
   const cancel=button('cancel','Cancel'),back=button('unlock','Back to unlock');
@@ -232,10 +233,17 @@ window.tmPin=(()=>{
   }
  }
  dialog.addEventListener('submit',submit);
- dialog.addEventListener('keydown',e=>e.stopPropagation());
+ dialog.addEventListener('keydown',e=>{
+  e.stopPropagation();
+  if(e.key==='Escape'&&(blocked||busy||mode==='saved'))e.preventDefault();
+ });
  dialog.addEventListener('cancel',e=>{
   e.preventDefault();
   if(!busy&&!blocked&&mode!=='saved')dismiss();
+ });
+ // A native close request can be non-cancelable, including on mobile.
+ dialog.addEventListener('close',()=>{
+  if(mode&&!dialog.open&&(blocked||busy||mode==='saved'))dialog.showModal();
  });
  dialog.addEventListener('click',async e=>{
   const cmd=e.target.closest('[data-pin]')?.dataset.pin;
