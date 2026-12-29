@@ -65,3 +65,41 @@ assert.deepEqual(structuredClone(reset.topics[0].board),board);
 assert.equal(snapshot.notebook.topics[0].appearance.emoji,'🎯');
 assert.equal(noteExcerpt(reset.topics[0]),noteExcerpt(payload.notebook.topics[0]));
 console.log('Topic color and emoji validation, snapshots, old backup import and reset passed.');
+
+// Removing a notebook topic keeps independent calendar data, selection and other notes.
+const {withoutNotebookTopic,noteCurrent,cleanCalendar,packCalendar}=c;
+assert.equal(topicLabel('⭐ Sample',{emoji:'⭐'}),'⭐ Sample');
+const original=migrateNotebook(null,snapshot.notebook);
+const [starter,neighbor]=original.topics;
+original.calendar=cleanCalendar([
+ {id:'one',topic:starter.id,title:'Sample event',date:'2028-02-10',note:'Keep this',files:[{name:picture.name,data:picture.data}]},
+ {id:'two',topic:neighbor.id,title:'Other event',date:'2028-02-11',after:'one'}
+]);
+assert.equal(withoutNotebookTopic(original,'missing'),null);
+const removed=withoutNotebookTopic(original,starter.id);
+assert.equal(noteCurrent(removed),neighbor);
+assert.equal(original.calendar[0].topic,starter.id);
+assert.deepEqual({...removed.calendar[0]},{...original.calendar[0],topic:''});
+assert.equal(removed.calendar[1],original.calendar[1]);
+assert.deepEqual(removed.topics,original.topics.slice(1));
+assert.deepEqual(structuredClone(removed.removedDefaults),[starter.id]);
+const restored=importNotebook(null,structuredClone(removed),original);
+assert.deepEqual(structuredClone(restored),structuredClone(removed));
+restored.selected=custom.id;
+let remaining=withoutNotebookTopic(restored,custom.id);
+assert.equal(noteCurrent(remaining).id,remaining.topics.at(-1).id);
+assert.deepEqual(remaining.removedDefaults,removed.removedDefaults);
+for(const t of [...remaining.topics].reverse())remaining=withoutNotebookTopic(remaining,t.id);
+assert.equal(remaining.selected,'');
+assert.equal(noteCurrent(remaining),undefined);
+assert.equal(remaining.calendar.length,2);
+assert(remaining.calendar.every(e=>!e.topic));
+for(const item of [removed,remaining]){
+ const wire=getSyncPayload(plan,item);
+ const received=cleanSyncPayload(structuredClone(packCalendar(wire)));
+ assert.equal(JSON.stringify(wire),JSON.stringify(received));
+ assert.deepEqual(structuredClone(migrateNotebook(null,received.notebook)),structuredClone(item));
+}
+assert.equal(migrateNotebook(null,{topics:[],removedDefaults:['unknown']}).topics.length,blank.notebook.topics.length);
+assert.equal(migrateNotebook(null,{...original,removedDefaults:[starter.id]}).topics[0].text,starter.text);
+console.log('Notebook removal, event retention, backup, empty notebook and multi-year sync passed.');

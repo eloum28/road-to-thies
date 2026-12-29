@@ -177,3 +177,39 @@ await fast.e.cycle();
 assert.deepEqual(row,{revision:42,payload:projectPlan()});
 assert.equal(fast.cache.deletedProjects,undefined);
 console.log('Confirmed last project deletions, device recovery, blank-plan guards and in-flight edits passed.');
+
+// A legacy client recreates all missing starters, even after the final deletion.
+vm.runInContext(fs.readFileSync('src/roadmap.js','utf8'),context);
+const starters=clone(context.migrateNotebook().topics);
+const previousBook={topics:starters,calendar:[{id:'meeting',topic:starters[0].id}]};
+const clearedBook={topics:[],removedDefaults:starters.map(t=>t.id),calendar:[{id:'meeting',topic:''}]};
+row={revision:50,payload:{plan:initial.plan,notebook:previousBook}};
+const writer=fixture(),reader=fixture();
+await writer.start();await reader.start();
+writer.e.edit({plan:initial.plan,notebook:clearedBook});
+await writer.e.cycle();await reader.e.cycle();
+assert.deepEqual(reader.applied.notebook,clearedBook);
+row={revision:52,payload:{plan:{k:246},notebook:previousBook}};
+await reader.e.cycle();await reader.e.cycle();
+assert.deepEqual(row.payload,{plan:{k:246},notebook:clearedBook});
+assert.equal(reader.e.dirty,false);
+
+// An offline edit from that client takes priority over stale removal metadata.
+const draftBook=clone(previousBook);
+draftBook.topics[0].text='Recovered';
+draftBook.topics[1].title='Renamed';
+draftBook.topics[2].appearance={color:'blue'};
+draftBook.topics[3].board={version:1,boxes:[],strokes:[]};
+const legacyEditor=fixture();
+await legacyEditor.start(blank,{payload:{plan:initial.plan,notebook:draftBook},revision:row.revision,dirty:true});
+assert.deepEqual(row.payload.notebook.topics,draftBook.topics.slice(0,4));
+assert.deepEqual(row.payload.notebook.removedDefaults,clearedBook.removedDefaults.slice(4));
+
+// A device with only notebook edits keeps its own removals and the cloud plan.
+const draftWithNote={...clearedBook,topics:initial.notebook.topics};
+const notesDevice=guarded();
+await notesDevice.start({plan:blank.plan,notebook:draftWithNote});
+assert(notesDevice.e.conflict);
+await notesDevice.e.resolve(false);
+assert.deepEqual(row.payload,{plan:initial.plan,notebook:draftWithNote});
+console.log('Starter topic deletion, old tabs, edited placeholders and blank-plan recovery passed.');

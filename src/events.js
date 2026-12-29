@@ -55,7 +55,7 @@ function render(){
  $('#page').innerHTML=({budget:budgetView,roadmap:notebookView,calendar:calendarView,overview,invest:investmentView,projects:projectsView,debt:debtsView})[view]();
  if(view==='budget')mountBudget();
  if(view==='invest')bindInvestment();
- if(view==='roadmap'){const host=$('#noteHost');host.replaceChildren();window.mountNotebookEditor(host,noteCurrent(notebook),saveNotebookText,()=>JSON.stringify(getSyncPayload()).length)}
+ if(view==='roadmap'&&notebook.topics.length){const host=$('#noteHost');host.replaceChildren();window.mountNotebookEditor(host,noteCurrent(notebook),saveNotebookText,()=>JSON.stringify(getSyncPayload()).length)}
  if(view==='overview'&&!initial&&s.k===0&&s.cash===null&&s.projects.length===0&&s.debts.length===0){
    $('.hero').insertAdjacentHTML('afterend','<div class="notice"><span>Personal figures are blank. Load your private JSON backup or enter your own values.</span>'+button('import','Load backup','upload','link')+'</div>');
  }
