@@ -36,6 +36,8 @@ Choose **Focus** next to a topic title to fill the window with that note. You ca
 
 In **Document**, select a cell and choose **Edit table** above the note. You can also type directly in a cell. In Focus, **Tools** opens the toolbar.
 
+Choose **Full screen** beside **Edit table** or inside the table editor to fill the browser window. The formula bar, column letters and row numbers stay visible as you scroll. Use **Tab** to move across and **Enter** to move down. Hold **Shift** to reverse direction. **Esc** or **Exit full screen** returns to the smaller editor with your draft intact. Choose **Save table** or **Insert table** to update the note.
+
 - **Make table** opens a blank grid. To convert selected lines into cells, select the lines first and set **Cells per row**.
 - **Math table** starts with quantity times unit price and a total. Any table supports formulas. Select a cell and type `=B2*C2` or `=SUM(D2:D5)`. **Calculate** offers sums, averages, minimums, maximums and counts. Formulas use cells in the same table. Error labels flag invalid references, division by zero and circular references.
 - Add rows above or below a cell, add columns on either side, or delete a row or column. Drag the divider beside a column letter or change **Width**. To paste a block of spreadsheet cells, start in the upper left cell of a large enough grid.
