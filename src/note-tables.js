@@ -1,7 +1,7 @@
 import Delta from 'quill-delta';
 import {tableId} from 'quill/formats/table.js';
 
-import {editGrid,mathRows} from './table-editor.js';
+import {editGrid,mathRows,screenLabel} from './table-editor.js';
 import {calculateTable,columnName} from './table-math.mjs';
 
 // A short optional suffix on the first Quill row key stores widths in 10px
@@ -48,7 +48,8 @@ export function installTables(q,bar,selection,replace,warn){
  const help=bar.nextElementSibling;
  const tools=document.createElement('div');
  tools.className='tableContext';tools.hidden=true;
- tools.innerHTML='<button type="button" class="primary" aria-haspopup="dialog">Edit table</button><b></b><span></span>';
+ tools.innerHTML='<button type="button" class="primary" aria-haspopup="dialog">Edit table</button>'+
+  '<button type="button" class="gridScreen" aria-haspopup="dialog">'+screenLabel(false)+'</button><b></b><span></span>';
  help.after(tools);
  let active=null,version=0;
  const current=range=>q.getModule('table').getTable(range);
@@ -131,7 +132,7 @@ export function installTables(q,bar,selection,replace,warn){
    for(let i=0;i<cells.length;i+=count)rows.push(cells.slice(i,i+count));
   }
   if(typeof endDictation==='function')endDictation(true);
-  editGrid({parent,rows,widths,row,col,existing,math,convert,apply:(next,sizes)=>{
+  editGrid({parent,rows,widths,row,col,existing,math,convert,fullScreen:mode==='full',apply:(next,sizes)=>{
    if(!root.isConnected||window.tmPin?.locked||version!==before)throw Error('The note changed. Reopen the table before saving.');
    let result=new Delta();
    if(next){
@@ -148,6 +149,7 @@ export function installTables(q,bar,selection,replace,warn){
  }
  const launch=mode=>{try{open(mode)}catch(e){warn(e)}};
  tools.querySelector('button').onclick=()=>launch('edit');
+ tools.querySelector('.gridScreen').onclick=()=>launch('full');
  bar.querySelector('#makeTable').onclick=()=>launch('blank');
  bar.querySelector('#mathTable').onclick=()=>launch('math');
 }

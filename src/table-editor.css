@@ -17,7 +17,11 @@
 .noteTableDialog :is(.gridHead,.gridTools,.gridFormula,.gridActions,.gridHint){flex:none;padding:12px 20px}
 .gridHead{border-bottom:1px solid var(--line)}
 .gridSize,.gridHint{color:#52667a;font-size:.83rem}
-.gridHead .gridClose{margin-left:auto;font-size:1.5rem;color:#4c6276;min-width:36px}
+.gridHead .gridClose{font-size:1.5rem;color:#4c6276;min-width:36px}
+.gridScreen{min-height:34px;white-space:nowrap;gap:7px;padding:5px 11px;background:#f2f7ff;color:#1d5296;border:1px solid #c4d7ef;border-radius:6px;font-size:.85rem}
+.gridScreen:hover{background:#e5effe}
+.gridHead .gridScreen{margin-left:auto}
+.gridKeys{display:none}
 .noteTableDialog .gridTools{flex-wrap:wrap;gap:10px 18px;background:#f6f8fb;font-size:.85rem}
 .noteTableDialog .gridTools>div{gap:5px}
 .gridTools b{margin-right:4px}
@@ -39,6 +43,7 @@
 .gridViewport tbody th{z-index:1;top:auto}
 .gridViewport thead th{z-index:2}
 .gridViewport thead th:first-child{z-index:3}
+.gridViewport th.gridAxis{color:#174c94;background:#dbeaff}
 .gridViewport [data-resize]{position:absolute;right:0;top:0;height:100%;width:18px;cursor:col-resize;touch-action:none;user-select:none}
 .gridViewport [data-resize]::after{content:"";display:block;margin:9px 4px 9px auto;width:2px;height:16px;border-inline:1px solid #8b9fb5}
 .gridViewport td input{display:block;padding:10px 12px;background:transparent;border:none;width:100%;outline:none;min-width:0;text-overflow:ellipsis}
@@ -51,6 +56,17 @@
 .noteTableDialog [role=alert]{font-size:.88rem;color:#942d22;padding:6px 20px;background:#fff2f1}
 .gridActions{justify-content:flex-end;border-top:1px solid var(--line)}
 .gridActions .gridDanger{margin-right:auto}
+/* Only the sheet scrolls. The native dialog keeps focus and Escape handling. */
+.noteTableDialog.gridFull{position:fixed;inset:0;margin:0;width:100%;height:100dvh;max-height:none;border-radius:0;box-shadow:none}
+.gridFull .gridViewport{flex:1 1 auto;min-height:86px;max-height:none;margin:0;border-width:1px 0;border-radius:0;background:#f7f9fc}
+.gridFull .gridViewport table{background:white}
+.gridFull .gridHead,.gridFull .gridFormula,.gridFull .gridActions{padding-block:8px}
+.gridFull .gridHint{display:none}
+.gridFull .gridActions{border-top:none}
+@media(min-width:850px) and (pointer:fine){
+ .gridFull .gridKeys{display:block;margin-right:auto;color:#566a7e;font-size:.82rem}
+ .gridFull .gridActions .gridDanger{margin-right:22px}
+}
 @media(max-width:760px){
  .noteTableDialog{width:100vw;max-height:100dvh;border-radius:8px}
  .noteTableDialog :is(.gridHead,.gridTools,.gridFormula,.gridActions,.gridHint){padding:8px 10px}
@@ -62,6 +78,19 @@
  .gridFormula input{min-width:110px}
  .gridFormula select{max-width:115px;margin-left:auto}
  .gridActions button{font-size:.84rem;padding-inline:8px}
+}
+@media(max-width:520px){
+ .gridHead .gridSize{display:none}
+ .gridHead .gridScreen{padding-inline:8px}
+ .gridHead h2{min-width:0;font-size:1rem}
+ .gridHead .gridClose{min-width:28px}
+ .tableContext>b{margin-left:auto;max-width:100%}
+}
+@media(max-height:620px){
+ .gridFull .gridTools{overflow:auto;flex-wrap:nowrap;white-space:nowrap;padding-block:5px}
+ .gridFull .gridHead,.gridFull .gridFormula,.gridFull .gridActions{padding-block:4px}
+ .gridFull .gridKeys{display:none}
+ .gridFull .gridActions .gridDanger{margin-right:auto}
 }
 @media(max-height:520px){
  .noteTableDialog .gridTools{overflow:auto;flex-wrap:nowrap;white-space:nowrap}

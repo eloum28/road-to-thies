@@ -5,6 +5,12 @@ const clampWidth=n=>Math.max(80,Math.min(420,Math.round(n/10)*10));
 const cell=(value='')=>({value});
 const address=(r,c)=>columnName(c)+(r+1);
 
+export function screenLabel(full){
+ const path=full?'M9 3v6H3m12-6v6h6M3 15h6v6m12-6h-6v6':'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6';
+ return '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'+
+  (full?'Exit full screen':'Full screen');
+}
+
 export function mathRows(){
  return [
   ['Item','Quantity','Unit price','Amount'],
@@ -14,7 +20,7 @@ export function mathRows(){
 }
 
 // Work on a draft. Applying the entire grid makes a single undo step in the note.
-export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=false,convert=false,apply}){
+export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=false,convert=false,fullScreen=false,apply}){
  if(!rows.length)rows=Array.from({length:4},()=>Array.from({length:3},()=>cell()));
  if(rows.length*rows[0].length>limit||rows[0].length>maxCols)throw Error('Use direct cell editing for tables over 38 columns or 2,000 cells.');
  if(!widths.length)widths=rows[0].map(()=>defaultWidth);
@@ -24,7 +30,7 @@ export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=fal
  const title=existing?'Edit table':math?'Math table':convert?'Turn text into a table':'Make table';
  const button=(action,text,cls='')=>'<button type="button" data-grid="'+action+'" class="'+cls+'">'+text+'</button>';
  dialog.innerHTML='<div class="gridHead"><h2 id="tableTitle">'+title+'</h2><span class="gridSize"></span>'+
-  button('cancel','×','gridClose')+'</div>'+
+  button('screen',screenLabel(fullScreen),'gridScreen')+button('cancel','×','gridClose')+'</div>'+
   '<div class="gridTools">'+
   '<div><b>Row</b>'+button('above','+ Above')+button('below','+ Below')+button('removeRow','Delete','gridDanger')+'</div>'+
   '<div><b>Column</b>'+button('left','+ Left')+button('right','+ Right')+button('removeCol','Delete','gridDanger')+'</div>'+
@@ -36,6 +42,7 @@ export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=fal
   '<div class="gridViewport"><table aria-label="Editable table"></table></div>'+
   '<div class="gridHint">Drag column borders to resize. Start a formula with <b>=</b>, for example <b>=B2*C2</b> or <b>=SUM(C2:C5)</b>.</div>'+
   '<p role="alert" hidden></p><div class="gridActions">'+(existing?button('delete','Delete table','gridDanger'):'')+
+  '<span class="gridKeys">Tab moves across · Enter moves down · Esc exits full screen</span>'+
   button('cancel','Cancel','outline')+button('apply',existing?'Save table':'Insert table','primary')+'</div>';
  const find=s=>dialog.querySelector(s),control=a=>find('[data-grid="'+a+'"]');
  const table=find('table'),fx=find('.gridFormula input'),output=find('output'),width=find('.gridTools input');
@@ -46,6 +53,23 @@ export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=fal
  const warn=text=>{message.textContent=text;message.hidden=!text};
  const selected=()=>rows[row][col];
  let inputs,results,dirty=false,drag;
+ // Resize the open dialog without replacing the draft, changing the saved
+ // column widths or taking the page out of the account lock's control.
+ const reveal=()=>inputs[row][col].scrollIntoView({block:'nearest',inline:'nearest'});
+ function showSelection(){
+  if(fullScreen&&document.activeElement===control('screen')&&window.matchMedia('(pointer:fine)').matches)focusCell(row,col);
+  else reveal();
+ }
+ function setScreen(on){
+  fullScreen=on;
+  dialog.classList.toggle('gridFull',on);
+  control('screen').innerHTML=screenLabel(on);
+  control('screen').title=on?'Exit full screen (Esc)':'Full screen';
+  if(dialog.open)showSelection();
+ }
+ control('screen').onmousedown=e=>{
+  if(dialog.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')e.preventDefault();
+ };
  const raw=()=>rows.map(r=>r.map(c=>c.value));
  const values=()=>calculateTable(raw());
  function paint(){
@@ -69,6 +93,9 @@ export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=fal
   calc.disabled=!!current.locked;
   find('.gridCurrent')?.classList.remove('gridCurrent');
   inputs[r][c].parentNode.classList.add('gridCurrent');
+  for(const th of table.querySelectorAll('.gridAxis'))th.classList.remove('gridAxis');
+  table.rows[0].cells[c+1].classList.add('gridAxis');
+  table.rows[r+1].cells[0].classList.add('gridAxis');
   paint();
  }
  function fit(){
@@ -94,7 +121,7 @@ export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=fal
  function focusCell(r,c){
   const input=inputs[r]?.[c];
   if(!input)return;
-  input.focus({preventScroll:true});input.select();input.scrollIntoView({block:'nearest',inline:'nearest'});
+  input.focus({preventScroll:true});input.select();reveal();
  }
  table.addEventListener('focusin',e=>{
   const td=e.target.parentElement;
@@ -104,9 +131,32 @@ export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=fal
  table.oninput=e=>fill(e.target.value);
  fx.oninput=()=>fill(fx.value);
  for(const field of [table,fx])field.onkeydown=e=>{
-  if(e.isComposing)return;
-  if(e.key==='Enter'){e.preventDefault();focusCell(Math.min(row+1,rows.length-1),col)}
-  if(e.target!==fx&&['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();focusCell(row+(e.key==='ArrowUp'?-1:1),col)}
+  if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
+  const input=e.target;
+  if(e.key==='Enter'){
+   e.preventDefault();focusCell(Math.max(0,Math.min(row+(e.shiftKey?-1:1),rows.length-1)),col);return;
+  }
+  if(input===fx)return;
+  if(fullScreen&&e.key==='Tab'){
+   const i=row*widths.length+col+(e.shiftKey?-1:1);
+   if(i>=0&&i<rows.length*widths.length){
+    e.preventDefault();focusCell(Math.floor(i/widths.length),i%widths.length);
+   }
+   return;
+  }
+  if(e.shiftKey)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   e.preventDefault();focusCell(row+(e.key==='ArrowUp'?-1:1),col);
+  }
+  // Leave the caret free to move through text until it reaches an edge.
+  if(fullScreen&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+   const left=e.key==='ArrowLeft',edge=left?0:input.value.length;
+   if((input.selectionStart===edge&&input.selectionEnd===edge)||
+      (input.selectionStart===0&&input.selectionEnd===input.value.length)){
+    const next=col+(left?-1:1);
+    if(inputs[row][next]){e.preventDefault();focusCell(row,next)}
+   }
+  }
  };
  table.onpaste=e=>{
   const text=e.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n').replace(/\n$/,'');
@@ -136,6 +186,7 @@ export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=fal
   if(e.target.dataset.resize===undefined)return;
   e.preventDefault();
   const c=Number(e.target.dataset.resize);
+  if(c!==col&&dialog.contains(document.activeElement))document.activeElement.blur();
   select(row,c);drag={x:e.clientX,c,w:widths[c]};table.setPointerCapture(e.pointerId);
  };
  table.onpointermove=e=>{if(drag)resize(drag.c,drag.w+e.clientX-drag.x)};
@@ -164,7 +215,7 @@ export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=fal
    col=Math.min(at,w-1);
   }
   if(reshape)reshape.parentNode.hidden=true;
-  dirty=true;warn('');draw();inputs[row][col].scrollIntoView({block:'nearest',inline:'nearest'});
+  dirty=true;warn('');draw();reveal();
  }
  if(reshape)reshape.onchange=()=>{
   const w=Number(reshape.value),all=rows.flat();
@@ -175,11 +226,15 @@ export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=fal
  function cancel(){
   if(!dirty||confirm('Discard your table changes?'))dialog.close();
  }
- dialog.oncancel=e=>{e.preventDefault();cancel()};
+ dialog.oncancel=e=>{
+  e.preventDefault();
+  if(fullScreen)setScreen(false);else cancel();
+ };
  dialog.onclose=()=>dialog.remove();
  dialog.onclick=e=>{
   const name=e.target.closest('[data-grid]')?.dataset.grid;
   if(!name)return;
+  if(name==='screen')return setScreen(!fullScreen);
   if(name==='cancel')return cancel();
   if(name==='above'||name==='below')return change('row',row+(name==='below'?1:0),1);
   if(name==='left'||name==='right')return change('column',col+(name==='right'?1:0),1);
@@ -192,6 +247,6 @@ export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=fal
   }catch(error){warn(error.message)}
  };
  parent.append(dialog);
- draw();dialog.showModal();
- inputs[row][col].scrollIntoView({block:'nearest',inline:'nearest'});
+ draw();setScreen(fullScreen);dialog.showModal();
+ showSelection();
 }
