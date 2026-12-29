@@ -20,11 +20,33 @@ function address(token){
  return {column:column-1,row:Number(m[4])-1,letters:m[2],colMark:m[1],rowMark:m[3]};
 }
 
+// Exclude decimal points as well as digits so the exponent in 1.e3 or 1e3
+// cannot be mistaken for a reference to E3.
+const refs=/(^|[^\w$.])(\$?[a-z]+\$?[1-9]\d*)(?:(\s*:\s*)(\$?[a-z]+\$?[1-9]\d*))?(?![\w$])/gi;
+function formatAddress({column,row,letters,colMark,rowMark}){
+ if(row<0||column<0||!Number.isSafeInteger(row+1)||!Number.isSafeInteger(column+1))return '#REF!';
+ const name=columnName(column);
+ const label=name===letters.toUpperCase()?letters:letters===letters.toLowerCase()?name.toLowerCase():name;
+ return colMark+label+rowMark+(row+1);
+}
+
+// Filling shifts each relative coordinate from the source cell. A dollar
+// sign pins just the coordinate immediately after it, including in ranges.
+export function copyFormula(value,rowDelta,columnDelta=0){
+ if(!value.startsWith('=')||!rowDelta&&!columnDelta)return value;
+ function move(token){
+  const ref=address(token);
+  if(!ref.rowMark)ref.row+=rowDelta;
+  if(!ref.colMark)ref.column+=columnDelta;
+  return formatAddress(ref);
+ }
+ return value.replace(refs,(_,prefix,first,separator,last)=>prefix+move(first)+(last?separator+move(last):''));
+}
+
 // An insertion at index goes before the old cell at that index. A deleted
 // endpoint shrinks its range towards the other endpoint, even in reverse order.
 export function adjustFormula(value,axis,index,delta,formulaIndex){
  if(!value.startsWith('='))return value;
- const refs=/(^|[^\w$])(\$?[a-z]+\$?[1-9]\d*)(?:(\s*:\s*)(\$?[a-z]+\$?[1-9]\d*))?(?![\w$])/gi;
  return value.replace(refs,(match,prefix,first,separator,last)=>{
   const a=address(first),b=last?address(last):a;
   if(![a,b].every(p=>Number.isSafeInteger(p[axis])))return match;
@@ -37,8 +59,7 @@ export function adjustFormula(value,axis,index,delta,formulaIndex){
    if(adjacent&&index===high+1&&cell===(a[axis]>b[axis]?a:b))cell={...cell,[axis]:index};
    else if(adjacent&&index===low&&cell===(a[axis]<=b[axis]?a:b))return cell===a?first:last;
    else if(pos>index||pos===index&&(delta>0||other[axis]<index))cell={...cell,[axis]:pos+delta};
-   const col=columnName(cell.column);
-   return cell.colMark+(cell.letters===cell.letters.toLowerCase()?col.toLowerCase():col)+cell.rowMark+(cell.row+1);
+   return formatAddress(cell);
   }
   return prefix+move(a,b)+(last?separator+move(b,a):'');
  });

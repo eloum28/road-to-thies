@@ -40,6 +40,8 @@ Choose **Full screen** beside **Edit table** or inside the table editor to fill 
 
 - **Make table** opens a blank grid. To convert selected lines into cells, select the lines first and set **Cells per row**.
 - **Math table** starts with quantity times unit price and a total. Any table supports formulas. Select a cell and type `=B2*C2` or `=SUM(D2:D5)`. **Calculate** offers sums, averages, minimums, maximums and counts. Formulas use cells in the same table. Error labels flag invalid references, division by zero and circular references.
+- **Drag to fill** using the green square at the bottom right of a formula cell. The dashed preview shows which rows will change. One row down, `=B2*C2` becomes `=B3*C3`. Use `$C$2` to keep a reference fixed. Dragging a block repeats its rows below the selection.
+- **Select a range** by dragging across cells, holding Shift while clicking the last cell, or using Shift with the arrow keys. On touchscreens, tap the first cell, **Select range**, then the last cell. Choose **Fill down** or press **Ctrl+D** to copy the top row through the selection. The editor asks before replacing existing values. **Undo fill** reverses the last fill before you make another edit.
 - Add rows above or below a cell, add columns on either side, or delete a row or column. Drag the divider beside a column letter or change **Width**. To paste a block of spreadsheet cells, start in the upper left cell of a large enough grid.
 - Choose **Insert table** or **Save table** to apply the draft. **Undo** reverses one applied edit. Formulas and widths stay with the note. The grid editor handles up to 38 columns and 2,000 cells within the note's existing 20,000-character limit.
 
