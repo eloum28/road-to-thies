@@ -1,4 +1,5 @@
 import {calculateTable,columnName,adjustFormula} from './table-math.mjs';
+import {installRange} from './table-range.js';
 
 const limit=2000, maxCols=38, defaultWidth=170;
 const clampWidth=n=>Math.max(80,Math.min(420,Math.round(n/10)*10));
@@ -35,14 +36,15 @@ export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=fal
   '<div><b>Row</b>'+button('above','+ Above')+button('below','+ Below')+button('removeRow','Delete','gridDanger')+'</div>'+
   '<div><b>Column</b>'+button('left','+ Left')+button('right','+ Right')+button('removeCol','Delete','gridDanger')+'</div>'+
   '<label>Width <input type="number" min="80" max="420" step="10" aria-label="Column width in pixels"> px</label>'+
-  (convert?'<label>Cells per row <input type="number" min="1" max="38" class="gridReshape"></label>':'')+'</div>'+
+  (convert?'<label>Cells per row <input type="number" min="1" max="38" class="gridReshape"></label>':'')+
+  '<div class="gridRangeTools">'+button('range','Select range')+button('down','↓ Fill down')+button('undoFill','Undo fill')+'</div></div>'+
   '<div class="gridFormula"><b></b><i>fx</i><input aria-label="Cell value or formula" autocomplete="off" spellcheck="false" placeholder="Type a value or a formula like =B2*C2">'+
   '<output aria-live="polite"></output><select aria-label="Quick calculation"><option value="">∑ Calculate</option>'+
   ['SUM','AVERAGE','MIN','MAX','COUNT'].map(fn=>'<option>'+fn+'</option>').join('')+'</select></div>'+
   '<div class="gridViewport"><table aria-label="Editable table"></table></div>'+
-  '<div class="gridHint">Drag column borders to resize. Start a formula with <b>=</b>, for example <b>=B2*C2</b> or <b>=SUM(C2:C5)</b>.</div>'+
+  '<div class="gridHint">Drag the green square down to fill. Start a formula with <b>=</b>, for example <b>=B2*C2</b> or <b>=SUM(C2:C5)</b>.</div>'+
   '<p role="alert" hidden></p><div class="gridActions">'+(existing?button('delete','Delete table','gridDanger'):'')+
-  '<span class="gridKeys">Tab moves across · Enter moves down · Esc exits full screen</span>'+
+  '<span class="gridKeys">Drag to select · Drag the green square down to fill · Esc exits full screen</span>'+
   button('cancel','Cancel','outline')+button('apply',existing?'Save table':'Insert table','primary')+'</div>';
  const find=s=>dialog.querySelector(s),control=a=>find('[data-grid="'+a+'"]');
  const table=find('table'),fx=find('.gridFormula input'),output=find('output'),width=find('.gridTools input');
@@ -53,11 +55,14 @@ export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=fal
  const warn=text=>{message.textContent=text;message.hidden=!text};
  const selected=()=>rows[row][col];
  let inputs,results,dirty=false,drag;
+ const range=installRange({table,control,address,warn,select,at:(r,c)=>rows[r][c],changed:()=>{
+  dirty=true;fx.value=selected().value;paint();
+ }});
  // Resize the open dialog without replacing the draft, changing the saved
  // column widths or taking the page out of the account lock's control.
  const reveal=()=>inputs[row][col].scrollIntoView({block:'nearest',inline:'nearest'});
  function showSelection(){
-  if(fullScreen&&document.activeElement===control('screen')&&window.matchMedia('(pointer:fine)').matches)focusCell(row,col);
+  if(fullScreen&&!range.multiple()&&document.activeElement===control('screen')&&window.matchMedia('(pointer:fine)').matches)focusCell(row,col);
   else reveal();
  }
  function setScreen(on){
@@ -87,15 +92,12 @@ export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=fal
  function select(r,c){
   row=r;col=c;
   const current=selected();
-  find('.gridFormula b').textContent=address(r,c);
   fx.value=current.value;fx.readOnly=!!current.locked;
   width.value=widths[c];
   calc.disabled=!!current.locked;
   find('.gridCurrent')?.classList.remove('gridCurrent');
   inputs[r][c].parentNode.classList.add('gridCurrent');
-  for(const th of table.querySelectorAll('.gridAxis'))th.classList.remove('gridAxis');
-  table.rows[0].cells[c+1].classList.add('gridAxis');
-  table.rows[r+1].cells[0].classList.add('gridAxis');
+  range.reset(r,c);
   paint();
  }
  function fit(){
@@ -103,6 +105,7 @@ export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=fal
   widths.forEach((w,i)=>table.rows[0].cells[i+1].style.width=w+'px');
  }
  function draw(){
+  range.forgetUndo();
   const h=rows.length,w=widths.length;
   find('.gridSize').textContent=h+' × '+w;
   control('removeRow').disabled=h===1;control('removeCol').disabled=w===1;
@@ -116,6 +119,7 @@ export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=fal
   if(selected().locked)return;
   selected().value=value;dirty=true;warn('');
   if(fx.value!==value)fx.value=value;
+  range.forgetUndo();range.refresh();
   paint();
  }
  function focusCell(r,c){
@@ -167,7 +171,7 @@ export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=fal
    warn('Add enough empty rows and columns for the pasted cells first.');return;
   }
   list.forEach((line,i)=>line.forEach((s,j)=>rows[row+i][col+j].value=s));
-  dirty=true;warn('');select(row,col);
+  range.forgetUndo();dirty=true;warn('');select(row,col);
  };
  calc.onchange=()=>{
   const fn=calc.value;calc.value='';
@@ -179,7 +183,7 @@ export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=fal
  };
  function resize(c,n){
   widths[c]=clampWidth(n);if(c===col)width.value=widths[c];
-  fit();dirty=true;
+  fit();range.layout();dirty=true;
  }
  width.onchange=()=>resize(col,Number(width.value)||widths[col]);
  table.onpointerdown=e=>{
@@ -228,12 +232,14 @@ export function editGrid({parent,rows,widths,row=0,col=0,existing=false,math=fal
  }
  dialog.oncancel=e=>{
   e.preventDefault();
+  if(range.cancel())return;
   if(fullScreen)setScreen(false);else cancel();
  };
- dialog.onclose=()=>dialog.remove();
+ dialog.onclose=()=>{range.destroy();dialog.remove()};
  dialog.onclick=e=>{
   const name=e.target.closest('[data-grid]')?.dataset.grid;
   if(!name)return;
+  if(['range','down','undoFill'].includes(name))return;
   if(name==='screen')return setScreen(!fullScreen);
   if(name==='cancel')return cancel();
   if(name==='above'||name==='below')return change('row',row+(name==='below'?1:0),1);

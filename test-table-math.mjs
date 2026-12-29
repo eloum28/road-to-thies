@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {calculateTable,adjustFormula,columnName} from './src/table-math.mjs';
+import {calculateTable,adjustFormula,columnName,copyFormula} from './src/table-math.mjs';
 
 assert.deepEqual([0,25,26,51,52,701,702].map(columnName),['A','Z','AA','AZ','BA','ZZ','AAA']);
 assert.deepEqual(calculateTable([]),[]);
@@ -50,6 +50,20 @@ for(const source of ['=','=1+','=SUM()','=MAX(1,)','=1 2','=A1:B1+1','=foo(1)','
  '=1**5','=SUM(1 2)','=globalThis.pwned=true','=constructor.constructor("return 1")()']){
  assert.match(calc(source),/^#/,source);
 }
+assert.equal(copyFormula('Item B2',3),'Item B2');
+assert.equal(copyFormula('=B2*C2',1),'=B3*C3');
+assert.equal(copyFormula('=B2*C2',4),'=B6*C6');
+assert.equal(copyFormula('=sum( $a$2 : aA4 ) + $B2 * c$1',3),'=sum( $a$2 : aA7 ) + $B5 * c$1');
+assert.equal(copyFormula('=SUM(z5:B1)+$Y2+Z$3+$D$4',2,1),'=SUM(aa7:C3)+$Y4+AA$3+$D$4');
+assert.equal(copyFormula('=1.e3 + 1e3 + 2.1E-4 + E3 + e$3',1),'=1.e3 + 1e3 + 2.1E-4 + E4 + e$3');
+assert.equal(copyFormula('=A1+$A$1+B2+#REF!',-1,-1),'=#REF!+$A$1+A1+#REF!');
+assert.equal(calc(copyFormula('=SUM(A1:A2)',-1)),'#REF!');
+const filled=[['Qty','Price','Cost'],['2','3','=A2*B2'],['4','5',''],['6','7','']];
+for(let i=2;i<filled.length;i++)filled[i][2]=copyFormula(filled[1][2],i-1);
+assert.deepEqual(calculateTable(filled).map(r=>r[2]),['Cost','6','20','42']);
+filled[2][0]='10';
+assert.deepEqual(calculateTable(filled).map(r=>r[2]),['Cost','6','50','42']);
+
 const shift=(src,ix,delta,axis='row')=>adjustFormula(src,axis,ix,delta);
 assert.equal(shift('The location A1',0,1),'The location A1');
 assert.equal(shift('=SUM(A1:A4)+b3+$D$8',1,1),'=SUM(A1:A5)+b4+$D$9');
@@ -74,4 +88,4 @@ assert.equal(adjustFormula('=SUM(B2:D2)+D2','column',4,1,4),'=SUM(B2:E2)+D2');
 const longChain=Array.from({length:200},(_,i)=>['=A'+(i+2)]);
 assert.equal(calculateTable(longChain)[0][0],'#LIMIT!');
 assert.throws(()=>calculateTable([Array(20001)]),RangeError);
-console.log('Table formulas, recalculation, input limits, error handling and structural edits passed.');
+console.log('Table formulas, fill references, recalculation, input limits, error handling and structural edits passed.');
