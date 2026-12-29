@@ -5,6 +5,7 @@ const precise=v=>money(v,v%1?2:0);
 const kfmt=v=>(v<0?'−':'')+'$'+(Math.abs(v)>=1000?(Math.round(Math.abs(v)/100)/10)+'k':Math.abs(v));
 const percent=(v,total)=>total?Math.min(100,Math.round(v/total*1000)/10):100;
 const sym={
+ calculator:'<rect x="4" y="2" width="16" height="20" rx="3"/><path d="M8 7h8M8 12h1m3 0h.1M16 12v5M8 17h1m3 0h.1"/>',
  solar:'<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
  budget:'<path d="M4 6l13-3v4M4 7h16v13H4a2 2 0 0 1-2-2V7q0-1 2-1M20 11h-5v5h5"/>',
  overview:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',

@@ -76,6 +76,11 @@ function workspacePaint(){
  // The links can arrive after the notebook mounts. Keep the live editor and its selection.
  const solar=$('#noteSolar');
  if(solar)solar.hidden=typeof solarLinked!=='function'||!solarLinked();
+ const calculator=$('#noteWhatIf');
+ if(calculator&&typeof whatIfLink==='function'){
+  calculator.hidden=!whatIfLink();
+  if(calculator.hidden)dismissWhatIf();
+ }
  if(view==='home'){paintHome();return}
  if(view==='apps'||Object.hasOwn(workApps,view)){
   const form=$('#workForm');

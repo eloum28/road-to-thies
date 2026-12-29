@@ -28,6 +28,7 @@ window.tmPin=(()=>{
  }
  function curtain(on){
   document.documentElement.toggleAttribute('data-tm-locked',on);
+  if(on&&typeof dismissWhatIf==='function')dismissWhatIf();
  }
  curtain(true);
  // Keep PINs out of browser form fields. Only the real sign-in page should

@@ -107,6 +107,12 @@ On the existing private planner, open Plan files → Save JSON backup. In the ne
 
 The app is a monthly estimate. Exact withdrawal eligibility, taxes, and the availability of benefits are not guaranteed.
 
+## What-If Calculator in Notebook
+
+Open **Notebook → What-If Calculator** above the topic list. Use **Back to Notebook** to return to the same document or Freeform page. Each opening starts from the default amounts. Edits stay in the calculator until it closes. **My apps → Quick access** still opens the standalone app.
+
+The hosted button follows the matching Quick access bookmark. TM Home reads the owner's PIN-protected `what-if-v1` workspace record on demand, verifies the private HTML release against the digest in `src/what-if.js` and opens it in an isolated frame. An invalid or missing release offers the original bookmark. Updating the standalone site requires refreshing the private release and its digest to update the embedded copy. Keep the release and its defaults out of this repository.
+
 ## Solar planner in TM Home
 
 Open **Notebook → Solar planner** above the topic list, or use the linked solar shortcut under **My apps → Quick access**. Both open [the planner](https://tm.gestionimo.com/#solar) in the current unlocked tab. The standalone site keeps its own sign-in. Both views use the same revision-checked account record. Use Export backup and Restore backup to bring across edits saved only on the standalone origin.
