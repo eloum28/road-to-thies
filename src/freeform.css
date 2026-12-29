@@ -98,7 +98,6 @@ body:has(.ff-expanded){overflow:hidden}
  .noteTopic{min-width:0}
 }
 .ff-box:has(textarea){z-index:1}
-.ff-sheet[data-tool=text] .ff-box:has(img):not(.ff-selected){pointer-events:none}
 .ff-box.ff-selected{z-index:2}
 .ff-sheet[data-tool=move] .ff-box textarea{user-select:none}
 .ff-sheet:not([data-tool=text]) .ff-box textarea::placeholder{color:transparent}

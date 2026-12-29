@@ -28,7 +28,7 @@ The hosted app requires an existing TM Home account. A signed-out browser shows 
 
 ## Freeform notes
 
-In **Notebook**, open a topic and select **Freeform**. Tap **Text**, then tap anywhere on the sheet and type. Drag the arrows to move a text box or the lower corner to resize it. Use **Picture** to add an image, or paste one while the sheet is focused. Use **Move** to reposition pictures and boxes, or drag the page to scroll. **Expand** gives you more writing space.
+In **Notebook**, open a topic and select **Freeform**. With **Text** selected, tap anywhere to type, including on a picture. Drag the picture itself to move it. Drag the arrows to move a text box or the lower corner to resize it. Use **Picture** to add an image, or paste one while the sheet is focused. In **Move**, drag pictures or text boxes to reposition them, or drag empty space to scroll. **Expand** gives you more writing space.
 
 Choose **Pen** to write with a stylus or mouse. Pressure changes the line width on supported pens. **Highlight** and **Eraser** work over text and pictures. Erasing removes a whole ink stroke. Drawing tools ignore finger touches. Undo and redo apply to the current Freeform editing session.
 

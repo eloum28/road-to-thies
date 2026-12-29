@@ -21,7 +21,7 @@ function mountFreeform(topic,prepare){
   ['eraser','Eraser','ffEraser'],['move','Move','ffMove'],['picture','Picture','ffImage']
  ];
  const tips={
-  text:'Tap anywhere to type. Drag the arrows to move a box or its corner to resize.',
+  text:'Tap anywhere to type, even on a picture. Drag a picture to move it. Use the arrows to move a text box.',
   pen:'Write with your pen or mouse. Use Move to scroll with your finger.',
   marker:'Highlight text or pictures. Use Move to scroll with your finger.',
   eraser:'Touch a pen or highlighter stroke to erase it. Text and pictures stay in place.',
@@ -311,6 +311,12 @@ function mountFreeform(topic,prepare){
    viewport.scrollTop=g.top+g.cy-e.clientY;
   }else{
    const {original:b,node}=g;
+   // Measure the tap tolerance in screen pixels so it stays the same at any zoom.
+   if(g.textTap){
+    if(Math.hypot(e.clientX-g.textTap.x,e.clientY-g.textTap.y)<5)return;
+    g.textTap=null;
+    select(node);
+   }
    g.box=g.type==='resize'?{...b,w:clamp(b.w+x-g.x,80,pageWidth-b.x)}:
     {...b,x:clamp(b.x+x-g.x,0,pageWidth-b.w),y:clamp(b.y+y-g.y,0,pageBottom-80)};
    position(node,g.box);
@@ -334,9 +340,10 @@ function mountFreeform(topic,prepare){
     Object.assign(g,{type:'ink',stroke,path:line(stroke)});
    }
   }else if(node&&(grip||mode==='move'||e.target.tagName==='IMG')){
-   select(node);
    const original=boxData(node);
    if(!original)return;
+   if(mode==='text'&&!grip&&original.data)g.textTap={x:e.clientX,y:e.clientY};
+   else select(node);
    Object.assign(g,{type:grip?.dataset.grip||'drag',node,original,box:original});
   }else if(mode==='move'){
    select(null);
@@ -367,6 +374,10 @@ function mountFreeform(topic,prepare){
   cancelAnimationFrame(animation);animation=null;
   if(!here())cancel=true;
   if(!cancel&&e)sample(g,e);
+  if(g.textTap){
+   if(!cancel)addText(g.x,g.y);
+   return;
+  }
   if(g.type==='ink'){
    const stroke={...g.stroke,points:freeInk.simplify(g.stroke.points)};
    if(cancel||!commit({...board,strokes:[...board.strokes,stroke]}))g.path.remove();
