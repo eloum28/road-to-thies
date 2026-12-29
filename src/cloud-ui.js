@@ -15,9 +15,11 @@ function blankSyncPayload(){
 }
 function applySyncPayload(payload){
  const selected=notebook.selected;
+ const focus=$('.ff-expanded')?.readFocus?.();
  s=restorePlan(payload.plan);
  notebook=migrateNotebook(undefined,{...payload.notebook,selected});
  m=model(s);saved=true;loadIssue=false;render();
+ if(focus&&focus.id===notebook.selected)$('.noteBody')?.restoreFocus?.(focus);
 }
 // Only consult an older browser draft during first sync, after account access.
 // Keep the stored draft intact for the existing conflict and recovery flow.

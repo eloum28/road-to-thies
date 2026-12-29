@@ -30,7 +30,14 @@ function mountFreeform(topic,prepare){
  const sizes=(list,selected,unit)=>list.map(n=>'<option value="'+n+'" '+(n===selected?'selected':'')+'>'+n+unit+'</option>').join('');
  modes.innerHTML='<div class="ff-tabs" role="group" aria-label="Notebook view">'+
   button('document','Document','ffPaper','Document')+button('freeform','Freeform','ffWrite','Freeform')+'</div>'+
-  '<small>Type anywhere or write with a pen</small>'+button('expand','Expand page','ffExpand','Expand');
+  '<small>Type anywhere or write with a pen</small>';
+ find('#noteHeading').insertAdjacentHTML('afterend','<div class="noteFocus">'+
+  '<div class="noteZoom" role="group" aria-label="Document text zoom">'+
+   button('smaller','Zoom text out','','−')+button('resetZoom','Reset text zoom to 100%')+
+   button('larger','Zoom text in','plus')+'</div>'+
+  button('tools','Editing tools','slider','Tools')+button('expand','Focus on this note','ffExpand','Focus')+'</div>');
+ action('tools').setAttribute('aria-controls','noteFormat noteModes');
+ action('tools').setAttribute('aria-expanded','false');
  panel.innerHTML='<div class="ff-tools" role="group" aria-label="Freeform tools">'+
   tools.map(([name,title,symbol])=>button(name,title,symbol,title)).join('')+
   '<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif" hidden>'+
@@ -108,12 +115,11 @@ function mountFreeform(topic,prepare){
    if(tab&&list.scrollWidth>list.clientWidth)list.scrollLeft=tab.getBoundingClientRect().left-list.getBoundingClientRect().left+list.scrollLeft;
    if(tab&&list.scrollHeight>list.clientHeight)list.scrollTop=tab.getBoundingClientRect().top-list.getBoundingClientRect().top+list.scrollTop;
   }else{
-   body.classList.remove('ff-expanded');
    doc.insertBefore(host,$('#noteLimit'));
   }
   action('document').setAttribute('aria-pressed',String(!on));
   action('freeform').setAttribute('aria-pressed',String(on));
-  action('expand').hidden=!on;find('#noteModes small').hidden=on;
+  find('#noteModes small').hidden=on;
   noteSaveStatus();status();
  }
  function choose(next){
@@ -394,34 +400,76 @@ function mountFreeform(topic,prepare){
  }
  page.onpointerup=e=>finish(e);
  page.onpointercancel=page.onlostpointercapture=e=>finish(e,true);
- function expand(){
-  const on=body.classList.toggle('ff-expanded');
-  const btn=action('expand'),label=on?'Exit full page':'Expand';
-  btn.innerHTML=icon(on?'close':'ffExpand')+label;
-  btn.title=label;btn.setAttribute('aria-label',label);
-  layout();
+ // Focus is a view of the mounted editor. Neither text zoom nor tools change the note.
+ let percent=120,returnY=0;
+ function setZoom(value){
+  percent=clamp(value,80,200);
+  body.style.setProperty('--reading-scale',percent/100);
+  action('resetZoom').textContent=percent+'%';
+  action('smaller').disabled=percent===80;
+  action('larger').disabled=percent===200;
  }
+ function setTools(open){
+  body.classList.toggle('noteToolsOpen',open);
+  action('tools').setAttribute('aria-expanded',String(open));
+ }
+ // Keep the first visible paragraph in place when lines wrap at a new width.
+ function reflow(change){
+  const top=root.getBoundingClientRect().top;
+  const line=panel.hidden&&root.scrollTop>0&&Array.from(root.children).find(p=>p.getBoundingClientRect().bottom>top);
+  const fraction=line?(top-line.getBoundingClientRect().top)/(line.offsetHeight||1):0;
+  const y=viewport.scrollTop/scale;
+  change();layout();
+  if(line)root.scrollTop+=line.getBoundingClientRect().top-root.getBoundingClientRect().top+fraction*line.offsetHeight;
+  if(!panel.hidden)viewport.scrollTop=y*scale;
+ }
+ function expand(){
+  const on=!body.classList.contains('ff-expanded');
+  if(on)returnY=window.scrollY;
+  const btn=action('expand'),label=on?'Exit focus':'Focus on this note';
+  reflow(()=>{
+   body.classList.toggle('ff-expanded',on);
+   btn.innerHTML=icon(on?'close':'ffExpand')+(on?'Exit focus':'Focus');
+   btn.title=on?'Exit focus (Esc)':label;btn.setAttribute('aria-label',label);
+   setZoom(percent);
+  });
+  if(!on)window.scrollTo(0,returnY);
+  btn.focus({preventScroll:true});
+ }
+ // A background sync may remount this very same topic while it is being read.
+ body.readFocus=()=>({id:topic.id,free:!panel.hidden,tools:body.classList.contains('noteToolsOpen'),
+  percent,returnY,zoom,x:viewport.scrollLeft,y:viewport.scrollTop,scroll:root.scrollTop});
+ body.restoreFocus=state=>{
+  if(state.free!==doc.hidden)show(state.free);
+  zoom=state.zoom;percent=state.percent;setTools(state.tools);expand();
+  returnY=state.returnY;
+  viewport.scrollLeft=state.x;viewport.scrollTop=state.y;root.scrollTop=state.scroll;
+ };
  function onControl(e){
   const name=e.target.closest('[data-ff]')?.dataset.ff;
   if(!name||!here()||gesture)return;
   if(name==='freeform'||name==='document'){
-   if(name==='document'&&body.classList.contains('ff-expanded'))expand();
+   if(name==='document'&&body.classList.contains('ff-expanded'))setTools(true);
    show(name==='freeform');return;
   }
   if(name==='expand')return expand();
+  if(name==='tools')return reflow(()=>setTools(!body.classList.contains('noteToolsOpen')));
+  if(name==='larger'||name==='smaller'||name==='resetZoom')
+   return reflow(()=>setZoom(name==='resetZoom'?100:percent+(name==='larger'?10:-10)));
   if(name==='undo'||name==='redo')return history(name==='undo');
   if(name==='picture')return picker.click();
   if(name==='remove')return remove();
   if(name==='in'||name==='fit'||name==='out')return magnify(name==='fit'?0:name==='in'?1.25:.8);
   choose(name);
  }
- modes.onclick=panel.onclick=onControl;
+ find('.noteFocus').onclick=modes.onclick=panel.onclick=onControl;
  body.addEventListener('keydown',e=>{
   if(panel.hidden||!here()||e.isComposing||!e.target.closest('#freeform,#noteModes'))return;
   const key=e.key.toLowerCase();
   if((e.ctrlKey||e.metaKey)&&['z','y'].includes(key)){
    e.preventDefault();history(key==='z'&&!e.shiftKey);
   }else if(key==='escape'){
+   e.preventDefault();
    if(gesture)finish(null,true);
    else if(active){select(null);viewport.focus({preventScroll:true})}
    else if(body.classList.contains('ff-expanded'))expand();

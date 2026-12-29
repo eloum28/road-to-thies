@@ -30,9 +30,11 @@ Choose a topic, then select **Color & emoji** beside **Rename**. Pick a color, c
 
 To remove a topic, select it and choose **Delete** beside **Rename**. Check the topic name, then confirm with **Delete topic**. This permanently removes its document, attachments and Freeform page. Linked events stay on the calendar. Refresh older tabs before editing on another device.
 
+Choose **Focus** next to a topic title to fill the window with that note. You can type directly in the document. Use **−** and **+** to adjust text from 80% to 200%, or select the percentage to return to 100%. Zoom only changes the view. Open **Tools** for formatting, dictation, attachments or Freeform. Select **Exit focus** or press **Esc** to return to the topic list.
+
 ## Freeform notes
 
-In **Notebook**, open a topic and select **Freeform**. With **Text** selected, tap anywhere to type, including on a picture. Drag the picture itself to move it. Drag the arrows to move a text box or the lower corner to resize it. Use **Picture** to add an image, or paste one while the sheet is focused. In **Move**, drag pictures or text boxes to reposition them, or drag empty space to scroll. **Expand** gives you more writing space.
+In **Notebook**, open a topic and select **Freeform**. With **Text** selected, tap anywhere to type, including on a picture. Drag the picture itself to move it. Drag the arrows to move a text box or the lower corner to resize it. Use **Picture** to add an image, or paste one while the sheet is focused. In **Move**, drag pictures or text boxes to reposition them, or drag empty space to scroll. Use **Focus** for more writing space. Freeform keeps its own zoom controls for the whole sheet.
 
 Choose **Pen** to write with a stylus or mouse. Pressure changes the line width on supported pens. **Highlight** and **Eraser** work over text and pictures. Erasing removes a whole ink stroke. Drawing tools ignore finger touches. Undo and redo apply to the current Freeform editing session.
 

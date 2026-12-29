@@ -73,7 +73,7 @@ export function attachTools(q,bar,selection,planSize){
  status.setAttribute('role','status');bar.after(status);
  const hint='Select a picture to wrap text, resize or edit it. Other files up to 2 MB.';
  status.textContent=hint;
- const warn=e=>status.textContent=e.message||'Could not add this item.';
+ const warn=e=>{status.classList.add('noteWarning');status.textContent=e.message||'Could not add this item.'};
  function replace(range,delta){
   const {index,length}=range;
   if(q.getLength()-1+delta.length()-length>20000)throw Error('Paste is too long for this note. Try a smaller selection.');
@@ -82,7 +82,7 @@ export function attachTools(q,bar,selection,planSize){
   q.history.cutoff();
   q.updateContents(new Delta().retain(index).delete(length).concat(delta),'user');
   q.history.cutoff();q.setSelection(index+delta.length(),0,'silent');
-  status.textContent=hint;
+  status.classList.remove('noteWarning');status.textContent=hint;
  }
  installTables(q,bar,selection,replace,warn);
  let version=0;
@@ -281,7 +281,7 @@ export function attachTools(q,bar,selection,planSize){
  const observer=new ResizeObserver(layout);observer.observe(root);
  root.addEventListener('load',layout,true);
  q.on('text-change',hide);
- host.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
+ host.addEventListener('keydown',e=>{if(e.key==='Escape'&&active){e.preventDefault();hide()}});
  host.addEventListener('focusout',()=>setTimeout(()=>{if(!gesture&&!host.contains(document.activeElement)&&!choices.contains(document.activeElement))hide()}));
  // Only allow drops at paragraph or picture boundaries, never inside a word.
  function placement(y){
