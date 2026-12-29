@@ -76,9 +76,10 @@ function homeEntries(includeHidden=false){
   out.push({id:'pin-'+id,group:'Quick',label:app[0],url:workspaceURL(pref.url,id)||app[4]||'#'+id,glyph:'overview',hidden:homeLinkHidden('pin-'+id)});
  }
  // Resolve the launch target only when displaying links. Customize still edits the original URL.
+ const destination=workspaceDestinations();
  return out.filter(l=>includeHidden||!l.hidden).concat(homeLinks().map(l=>{
-  const url=typeof solarURL==='function'?solarURL(l.url):l.url;
-  return {...l,url,custom:true,glyph:url==='#solar'?'solar':'link'};
+  const url=destination(l);
+  return {...l,url,custom:true,glyph:url==='#what-if'?'calculator':url==='#solar'?'solar':'link'};
  }));
 }
 function homeHref(url){
@@ -330,8 +331,9 @@ function saveHomeForm(form){
  }):[homeLinkData({group,label:data.get('label'),url:data.get('url')})];
  if(entries.length<1||entries.length>40)throw Error('Enter between 1 and 40 shortcuts.');
  const known=new Set(homeEntries().filter(l=>l.id!==id&&l.group===group).map(l=>l.url));
+ const destination=workspaceDestinations();
  const add=entries.filter(l=>{
-  const url=typeof solarURL==='function'?solarURL(l.url):l.url;
+  const url=destination(l);
   return !known.has(url)&&known.add(url);
  });
  if(!add.length)throw Error('This section already has the link.');

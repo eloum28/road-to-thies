@@ -39,6 +39,7 @@ function render(){
  calendarBeforeRender();
  view=(Object.hasOwn(tabs,location.hash.slice(1))||Object.hasOwn(workApps,location.hash.slice(1)))?location.hash.slice(1):'home';
  if(view!=='solar'&&typeof solarClose==='function')solarClose();
+ if(location.hash==='#what-if'&&window.tmPin)view='roadmap';
  document.body.classList.toggle('atHome',view==='home');
  document.title=view==='home'?'TM Home':(tabs[view]||workApps[view][0])+' · TM Home';
  updateHomeDomain();
@@ -58,6 +59,7 @@ function render(){
  if(view==='overview'&&!initial&&s.k===0&&s.cash===null&&s.projects.length===0&&s.debts.length===0){
    $('.hero').insertAdjacentHTML('afterend','<div class="notice"><span>Personal figures are blank. Load your private JSON backup or enter your own values.</span>'+button('import','Load backup','upload','link')+'</div>');
  }
+ if(typeof whatIfReady==='function')whatIfReady();
  updateStorageLabel();
  drawChart();
 }
@@ -116,6 +118,11 @@ modal.addEventListener('submit',e=>{e.preventDefault();saveEditor()});
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#whatIfDialog')?.open){fileMenu(false);const form=$('#renameTopicForm');if(form&&!form.hidden)notebookAction('note-rename-cancel')}});
 window.addEventListener('resize',drawChart);
 window.addEventListener('hashchange',()=>{modal.close();$('#homeDialog').close();setNav(false);render();scrollTo(0,0)});
+if(typeof whatIfPoll==='function'){
+ for(const event of ['online','focus','pagehide'])window.addEventListener(event,whatIfPoll);
+ document.addEventListener('visibilitychange',whatIfPoll);
+ setInterval(whatIfPoll,6000);
+}
 render();
 document.fonts.ready.then(drawChart);
 initCloud();

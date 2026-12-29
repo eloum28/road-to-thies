@@ -17,7 +17,7 @@ const context = vm.createContext({
 });
 // Exercise the same private helpers used by the dialog without exposing an API in the app.
 vm.runInContext(code('ui')+'\n'+code('calendar-model')+'\n'+code('search').replace('launch.onclick=open;',
- 'Object.assign(globalThis,{collect,words,rank,fold,snippet,spokenQuery,setupVoice});launch.onclick=open;'),context);
+ 'Object.assign(globalThis,{collect,words,rank,fold,snippet,spokenQuery,setupVoice,go});launch.onclick=open;'),context);
 const {collect,words,rank,fold,snippet,spokenQuery,setupVoice}=context;
 const before=JSON.stringify([context.notebook,context.s]);
 const find=q=>collect().map(row=>[row.title,rank(row,words(q),fold(q))])
@@ -41,6 +41,21 @@ assert.equal(before,JSON.stringify([context.notebook,context.s]));
 context.notebook={topics:[]};
 assert.equal(find('packing').length,0);
 console.log('Search ranking, dates, attachments, account isolation and escaping passed.');
+
+let changed=false;
+Object.assign(context,{location:{hash:''},setNav(){},toast(){changed=true},
+ homeEntries:()=>[{id:'calc',url:'#what-if',label:'My estimates',group:'Quick'}]});
+const calc=collect().find(row=>row.key==='what-if');
+assert.equal(calc.kind,'Apps');
+assert.equal(find('what if calculator')[0],'My estimates');
+context.go(calc,[]);
+assert.equal(context.location.hash,'#what-if');
+context.location.hash='';
+context.homeEntries=()=>[];
+context.go(calc,[]);
+assert.equal(context.location.hash,'');
+assert.equal(changed,true);
+console.log('Search opens the linked calculator in TM Home and rejects stale shortcuts.');
 
 assert.equal(spokenQuery('Find my packing list.'),'packing list');
 assert.equal(spokenQuery('Cherche les dates de Thiès !'),'dates de Thiès');
