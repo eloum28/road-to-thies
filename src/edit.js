@@ -136,7 +136,7 @@ function updateConditional(){
    $('#projectCostCfa').textContent=projectCfaText(cost);
    $('#projectPaidCfa').textContent=projectCfaText(paid);
    const left=cost===null||paid===null?null:remaining(draft);
-   $('#projectRemaining').textContent=paid>cost?'Paid exceeds the total cost.':'Remaining '+(left===null?'—':precise(left)+' · '+projectCfaText(left));
+   $('#projectRemaining').textContent=paid>cost?'Paid exceeds the total cost.':'Remaining '+(left===null?'—':projectCfaText(left)+' ('+precise(left)+')');
    modal.querySelector('[data-act="project-paid"]').disabled=cost===null||paid!==null&&cost<=paid;
  }
 }
@@ -191,7 +191,7 @@ function askProjectDelete(id){
  editing=section='project';index=pos;confirming=true;
  dialog('Delete project?',
   '<div class="modalBody projectWarning"><strong>'+escapeHTML(p.name)+'</strong>'+
-  kv('Cost',p.cost===null?'Unpriced':precise(p.cost)+projectCfa(p.cost))+kv('Already paid',precise(p.paid)+projectCfa(p.paid))+
+  kv('Cost',p.cost===null?'Unpriced':projectAmounts(p.cost))+kv('Already paid',projectAmounts(p.paid))+
   '<p>This will remove the project, its notes and its payment schedule from your plan. This can’t be undone.</p></div>',
   button(resume?'resume-project':'cancel','Cancel')+'<button type="submit" class="primary confirmProjectDelete">Delete project</button>');
  modal.querySelector('.actions button').focus();

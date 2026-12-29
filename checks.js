@@ -253,6 +253,13 @@ assert.deepEqual(safeStyles({text:tableText,styles:[[0,1,{table:'row-a'}],[1,2,{
   assert.deepEqual(amounts.slice(4,7),rowCfa);
   assert.equal(amounts.length,11); // Unpriced item shows only its zero payment.
   assert.equal(amounts.at(-1),'0');
+  const summaries=Array.from(html.matchAll(/<strong><span class="projectCfa">([\d,]+) CFA<\/span><\/strong><small><span class="projectUsd">(\$[\d,.]+)<\/span>/g));
+  assert.deepEqual(summaries.map(m=>[m[1],m[2]]),totalsCfa.map((cfa,i)=>[cfa,['$111.25','$4.56','$106.69','$96.67'][i]]));
+  const pairs=Array.from(html.matchAll(/<span class="projectCfa">([\d,]+) CFA<\/span><span class="projectUsd">(\$[\d,.]+)<\/span>/g));
+  assert.deepEqual(pairs.slice(0,3).map(m=>[m[1],m[2]]),rowCfa.map((cfa,i)=>[cfa,['$101.23','$4.56','$96.67'][i]]));
+  assert.equal(pairs.length,7);
+  assert.match(html,/data-act="project:0:cost"[^>]*title="Edit cost in USD"><span class="projectCfa">/);
+  assert(html.includes('aria-label="Edit paid for Deposit, '+rowCfa[1]+' CFA, $4.56, edit in USD"'));
   assert(html.includes('1 USD = '+rate+' CFA'));
   for(const value of ['$101.23','$4.56','$96.67','Set cost','—'])assert(html.includes(value));
   assert.equal(JSON.stringify(s),before);
