@@ -50,14 +50,25 @@ function workRow(k,single){
  '<button class="outline" data-work-pin="'+k+'" aria-pressed="'+!!prefs.pin+'">'+(prefs.pin?'Unpin':'Pin')+'</button>'+
  (single?'':'<a href="#'+k+'">Details</a>')+'</div></article>';
 }
+// Resolve the account's calculator once per list. Keep stored bookmarks intact for Customize.
+function workspaceDestinations(){
+ const calculator=typeof whatIfLink==='function'&&whatIfLink();
+ return ({group,url})=>{
+  if(group==='Quick'&&url===calculator)return '#what-if';
+  return typeof solarURL==='function'?solarURL(url):url;
+ };
+}
 // Read account shortcuts from the existing Home store so edits and removals sync once.
 function workspaceQuickLinks(){
  const links=typeof homeLinks==='function'?homeLinks().filter(l=>l.group==='Quick'):[];
  if(!links.length)return '';
- return '<h2>Quick access</h2><section>'+links.map(({label,url})=>{
-  const dest=typeof solarURL==='function'?solarURL(url):url,internal=dest==='#solar';
-  return '<article class="workRow"><div><h3>'+escapeHTML(label)+'</h3><small>'+escapeHTML(internal?'Solar planner · TM Home':new URL(url).hostname)+'</small></div>'+
-   '<div class="workActions"><a class="primary" '+homeHref(dest)+' aria-label="Open '+escapeHTML(label)+(internal?'':' in a new tab')+'">'+(internal?'Open planner':'Open ↗')+'</a></div></article>';
+ const destination=workspaceDestinations();
+ return '<h2>Quick access</h2><section>'+links.map(link=>{
+  const dest=destination(link),internal=dest.startsWith('#');
+  const detail=dest==='#what-if'?'Notebook · TM Home':dest==='#solar'?'Solar planner · TM Home':new URL(dest).hostname;
+  const action=dest==='#what-if'?'Open calculator':dest==='#solar'?'Open planner':'Open ↗';
+  return '<article class="workRow"><div><h3>'+escapeHTML(link.label)+'</h3><small>'+escapeHTML(detail)+'</small></div>'+
+   '<div class="workActions"><a class="primary" '+homeHref(dest)+' aria-label="Open '+escapeHTML(link.label)+(internal?'':' in a new tab')+'">'+action+'</a></div></article>';
  }).join('')+'</section>';
 }
 function workspaceView(){
@@ -81,6 +92,7 @@ function workspacePaint(){
   calculator.hidden=!whatIfLink();
   if(calculator.hidden)dismissWhatIf();
  }
+ if(typeof whatIfReady==='function')whatIfReady();
  if(view==='home'){paintHome();return}
  if(view==='apps'||Object.hasOwn(workApps,view)){
   const form=$('#workForm');
@@ -103,7 +115,7 @@ function workspaceHasDraft(){
 document.addEventListener('click',e=>{
  const pin=e.target.closest('[data-work-pin]');
  if(pin){const key=pin.dataset.workPin;changeShortcut(key,{pin:!workspaceState.config[key]?.pin})}
- const link=e.target.closest('#tmHeader a,#nav a,.workHome a[href^="#"],#homeDialog a[href^="#"],#page a[href="#solar"]');
+ const link=e.target.closest('#tmHeader a,#nav a,.workHome a[href^="#"],#homeDialog a[href^="#"],#page a[href="#solar"],#page a[href="#what-if"]');
  if(!link||link.target==='_blank'||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
  if(link.hash!=='#'+view&&(workspaceHasDraft()||dictationSession)&&
     !window.confirm('Leave this page? Unfinished edits or dictation may be lost.')){

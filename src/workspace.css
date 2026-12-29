@@ -17,7 +17,13 @@
 #whatIfDialog{width:min(1160px,96vw);height:min(1000px,96dvh);max-height:100dvh;background:#f2f6f5;border:0;border-radius:16px;overflow:hidden}
 #whatIfDialog[open]{display:flex;flex-direction:column}
 #whatIfDialog::backdrop{background:#0b222d85}
-#whatIfClose{align-self:flex-start;min-height:44px;padding:0 3%;color:#125341}
+.whatIfBar,.whatIfReview{display:flex;align-items:center;gap:10px;padding:0 3%;flex:none}
+.whatIfBar{justify-content:space-between;color:#125341}
+#whatIfStatus{font-size:.89rem;text-align:right;color:#386658}
+.whatIfReview{background:#fff1d8;color:#653918;flex-wrap:wrap;padding-block:10px;font-size:.94rem}
+.whatIfReview button{background:white}
+#whatIfClose{min-height:44px;color:#125341;flex:none}
+@media(max-width:460px){.whatIfBar{gap:5px}#whatIfStatus{font-size:.81rem}#whatIfClose{font-size:.86rem;gap:3px}}
 #whatIfClose:hover{text-decoration:underline}
 #whatIfClose svg{transform:rotate(180deg)}
 #whatIfDialog iframe{flex:1;min-height:0;width:100%;border:0}

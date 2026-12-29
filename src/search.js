@@ -24,7 +24,10 @@
   const links=typeof homeEntries==='function'?homeEntries():[];
   if(typeof solarLinked==='function'&&solarLinked())
    add('Apps','solar',tabs.solar,[...links.filter(l=>l.url==='#solar').map(l=>l.label),'Panels and batteries','Énergie solaire'],undefined,'Road to Thiès');
-  for(const l of links)if(l.url!=='#solar')add('Links','home',l.label,[],l.id,homeGroups[l.group][0]);
+  for(const l of links){
+   if(l.url==='#what-if')add('Apps','what-if',l.label,fold(l.label)==='what-if calculator'?[]:['What-If Calculator'],l.id,'Notebook');
+   else if(l.url!=='#solar')add('Links','home',l.label,[],l.id,homeGroups[l.group][0]);
+  }
   return items;
  }
  function rank(item,terms,phrase){
@@ -92,6 +95,12 @@
   const {key,id,kind}=item;
   setNav(false);
   if(key==='solar'&&(typeof solarLinked!=='function'||!solarLinked())){toast('That shortcut changed. Search again.');return}
+  if(key==='what-if'){
+   if(!homeEntries().some(l=>l.id===id&&l.url==='#what-if'&&l.label===item.title)){
+    toast('That shortcut changed. Search again.');return;
+   }
+   location.hash='#what-if';return;
+  }
   if(kind==='Links'){
    const link=homeEntries().find(l=>l.id===id&&l.label===item.title);
    if(!link){toast('That shortcut changed. Search again.');return}

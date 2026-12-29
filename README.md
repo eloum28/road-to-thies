@@ -109,9 +109,11 @@ The app is a monthly estimate. Exact withdrawal eligibility, taxes, and the avai
 
 ## What-If Calculator in Notebook
 
-Open **Notebook → What-If Calculator** above the topic list. Use **Back to Notebook** to return to the same document or Freeform page. Each opening starts from the default amounts. Edits stay in the calculator until it closes. **My apps → Quick access** still opens the standalone app.
+Open **Notebook → What-If Calculator** above the topic list, **My apps → Quick access**, or the [calculator link](https://tm.gestionimo.com/#what-if). All three open the same calculator in TM Home. Use **Back to Notebook** to return to the current document or Freeform sheet.
 
-The hosted button follows the matching Quick access bookmark. TM Home reads the owner's PIN-protected `what-if-v1` workspace record on demand, verifies the private HTML release against the digest in `src/what-if.js` and opens it in an isolated frame. An invalid or missing release offers the original bookmark. Updating the standalone site requires refreshing the private release and its digest to update the embedded copy. Keep the release and its defaults out of this repository.
+Amounts save automatically. Wait for **Synced** before switching devices. Open calculators check for changes about every six seconds, when the tab regains focus and when it reconnects. Different fields merge independently. If the same field changed on both devices, choose the amount to keep. **Reset** restores the original amounts and syncs them. If the connection drops, the calculator keeps pending edits in the account cache and retries after reconnecting. Keep the tab open if device storage is unavailable.
+
+The hosted button follows the matching Quick access bookmark. The host checks the private HTML from `what-if-v1` against the digest in `src/what-if.js` and loads it in a sandbox. Keep the release and amounts out of this repository. The version 1 state uses 14 positions in release order with null for original amounts. Preserve slot order across releases or migrate the saved format. The separate `what-if-state` workspace row uses the same owner and PIN checks with revision-checked writes. Apply the `notebook_what_if_read_only` and `notebook_what_if_state_pin` policies before provisioning an account. Edits never modify the plan or notes.
 
 ## Solar planner in TM Home
 

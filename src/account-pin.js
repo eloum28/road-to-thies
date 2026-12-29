@@ -28,7 +28,7 @@ window.tmPin=(()=>{
  }
  function curtain(on){
   document.documentElement.toggleAttribute('data-tm-locked',on);
-  if(on&&typeof dismissWhatIf==='function')dismissWhatIf();
+  if(on&&typeof whatIfSuspend==='function')whatIfSuspend();
  }
  curtain(true);
  // Keep PINs out of browser form fields. Only the real sign-in page should
@@ -202,6 +202,7 @@ window.tmPin=(()=>{
    void tickCloud();void workspaceSync();void syncBudget();
    if(typeof solarResume==='function')solarResume();
   }
+  if(typeof whatIfResume==='function')whatIfResume();
  }
  async function check(a,initial=false){
   if(!a||a!==account||(!initial&&(blocked||busy||checking)))return;
@@ -229,7 +230,7 @@ window.tmPin=(()=>{
     if(Date.now()-a.last>=duration()){lock();return}
    }
    if(initial||a.enabled!==result.enabled)await enter(a,result);
-   else if(stale){curtain(false);if(typeof solarResume==='function')solarResume()}
+   else if(stale){curtain(false);if(typeof solarResume==='function')solarResume();if(typeof whatIfResume==='function')whatIfResume()}
   }catch{
    if(a===account&&a.seq===ticket&&(initial||(!blocked&&!busy))){
     // Never fall back to a previously cached signed-in workspace when the

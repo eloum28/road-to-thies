@@ -46,7 +46,7 @@ for(const name of ['model','ui','calendar-model','calendar','workspace-store','w
 }
 
 // A new hosted profile must not mount a guest page before authentication.
-for(const route of ['','#roadmap','#budget','#calendar','#apps','#overview','#invest','#solar']){
+for(const route of ['','#roadmap','#budget','#calendar','#apps','#overview','#invest','#solar','#what-if']){
  location.hash=route;ctx.render();
  assert.equal(nodes['#tmHeader'].innerHTML,undefined);
  assert.equal(nodes['#page'].innerHTML,undefined);
@@ -549,3 +549,21 @@ for(const url of ['https://thies-solar-tm.example.chatgpt.site/',plannerURL]){
  assert.equal(link.url,url);
 }
 console.log('Solar Quick access and Home resolve both bookmark formats in the same unlocked tab.');
+
+const calcURL='https://tm-what-if-notes.example.chatgpt.site/';
+ctx.fixtureConfig={[fixtureID]:{label:'Personal calculator',group:'Quick',url:calcURL}};
+vm.runInContext('homeState={id:cloudUser.id,config:fixtureConfig}',ctx);
+ctx.whatIfLink=()=>calcURL;
+const calcEntry=ctx.homeEntries().find(l=>l.id===fixtureID);
+assert.equal(calcEntry.url,'#what-if');
+assert.equal(ctx.homeLinks()[0].url,calcURL);
+for(const html of [ctx.homeShortcut(calcEntry),ctx.workspaceQuickLinks()]){
+ assert.match(html,/href="#what-if"/);
+ assert.doesNotMatch(html,/target=|chatgpt\.site|Open ↗/);
+}
+assert.match(ctx.workspaceQuickLinks(),/Open calculator/);
+ctx.whatIfLink=()=>'';
+assert.equal(ctx.homeEntries().find(l=>l.id===fixtureID).url,calcURL);
+ctx.dictationSession={};
+assert.ok(prevented('#what-if'));
+console.log('Calculator Quick access and Home use the same tab while preserving the editable bookmark.');
