@@ -134,15 +134,25 @@ The app is a monthly estimate. Exact withdrawal eligibility, taxes, and the avai
 
 Open **Notebook → What-If Calculator** above the topic list, **My apps → Quick access**, or the [calculator link](https://tm.gestionimo.com/#what-if). All three open the same calculator in TM Home. Use **Back to Notebook** to return to the current document or Freeform sheet.
 
+### Save and compare scenarios
+
+The calculator keeps your current numbers and rows as **Original** before the first change. Experiment in **Working copy**, which saves automatically. Select **Save scenario**, give it a name and repeat for each alternative. Up to 20 named scenarios can be saved. Each one keeps its own amounts, row names, sections and reset defaults. Further edits only change the working copy.
+
+Open **Compare** to see the net balance, change from Original, available funds, planned amounts and individual rows side by side. A positive change means a larger surplus or smaller shortfall. Highlighted cells differ from Original. A dash means a row is absent in that section. Use **Columns** to select the scenarios to show or **Only differences** to hide unchanged rows. Scroll horizontally on smaller screens.
+
+Choose **Use copy** on Original or a saved scenario to load its rows and amounts into the calculator. Save the working copy first if you want to keep it. Confirming replaces only the working copy. A saved scenario can be renamed or deleted in **Compare**. Original stays protected, including when you use Reset.
+
+### Edit rows and defaults
+
 Edit amounts directly or with the sliders. Amounts save automatically. Select **Edit rows** to rename items, add rows, reorder with the arrows, change sections or delete items. Select **Save changes** to apply the edits, or **Cancel** to discard them. New rows start at zero. Moving a row keeps its amount and changes how it counts.
 
 **Planned amounts** and **Other plans** both count toward total planned. The first subtotal includes only **Planned amounts**. Available funds equal **Starting funds** plus **Variables** minus **Deductions**. The result shows the surplus or shortfall.
 
-To set a new baseline, enter the amounts, open **Edit rows**, check **Use current amounts as my reset defaults** and select **Save changes**. **Reset** asks for confirmation and restores those amounts while preserving row names, sections and order.
+To set new reset amounts, enter them, open **Edit rows**, check **Use current amounts as my reset defaults** and select **Save changes**. **Reset** asks for confirmation and restores those amounts while preserving row names, sections and order.
 
 Wait for **Synced** before switching devices. Open calculators check for changes about every six seconds, when the tab regains focus and when it reconnects. Independent amount edits merge automatically. If the same amount or the row structure changed on both devices, choose which version to keep. Offline changes retry after reconnecting. Keep the tab open if device storage is unavailable.
 
-The hosted button follows the matching Quick access bookmark. The host verifies the private HTML from `what-if-v1` against the digest in `src/what-if.js` and runs the editable controls inside its sandbox. Keep the release and personal settings out of this repository. Version 2 of `what-if-state` retains the 14 original positions with null for original amounts. The layout references those positions or stable custom IDs, with additional amounts keyed by custom ID. Version 1 records and cached edits remain readable. The state uses the same owner and PIN checks with revision-checked writes. Apply the `notebook_what_if_read_only` and `notebook_what_if_state_pin` policies before provisioning an account. Calculator edits never modify the plan or notes.
+The hosted button follows the matching Quick access bookmark. The host verifies the private HTML from `what-if-v1` against the digest in `src/what-if.js` and runs the editable controls inside its sandbox. Keep the release and personal settings out of this repository. Version 3 of `what-if-state` stores Original, Working copy and named snapshots together. Each plan retains the 14 original positions with null for the private release amounts. The layout references those positions or stable custom IDs, with additional amounts keyed by custom ID. Version 1 and 2 records and cached edits remain readable. Opening a calculator does not rewrite it. The state uses the same owner and PIN checks with revision-checked writes. Apply the `notebook_what_if_read_only` and `notebook_what_if_state_pin` policies before provisioning an account. Calculator edits never modify the plan or notes.
 
 ## Solar planner in TM Home
 

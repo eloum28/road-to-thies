@@ -188,7 +188,7 @@ dialog p{margin-top:5px;font-size:.9rem;line-height:1.4;color:#486459}
  const reset=get('reset'),actions=document.createElement('div');
  actions.className='actions';reset.before(actions);
  const edit=button('Edit rows','Edit rows',openEditor);
- edit.id='editRows';edit.className='primary';
+ edit.id='editRows';
  edit.insertAdjacentHTML('afterbegin','<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16-1 5 5-1L21 7l-4-4L4 16Zm10-10 4 4M13 21h8"/></svg>');
  actions.append(edit,reset);
  document.body.insertAdjacentHTML('beforeend',`
@@ -207,7 +207,7 @@ dialog p{margin-top:5px;font-size:.9rem;line-height:1.4;color:#486459}
   </dialog>
   <dialog id="resetDialog" aria-labelledby="resetTitle">
    <h2 id="resetTitle">Reset amounts?</h2>
-   <p>This restores your default amounts on all devices. Your row names and order stay the same.</p>
+   <p>This restores the default amounts in your working copy. Your original and saved scenarios stay the same.</p>
    <div class="actions"><button type="button" id="cancelReset" autofocus>Cancel</button>
    <button type="button" id="confirmReset" class="primary">Reset amounts</button></div>
   </dialog>`);
@@ -297,6 +297,7 @@ dialog p{margin-top:5px;font-size:.9rem;line-height:1.4;color:#486459}
   send('layout',{layout:next,before:openedWith});
  };
 
+ const scenarios=mountScenarios({actions,button,send,groups,defaults:original});
  function connect(e){
   if(port||e.source!==parent||e.data!=='what-if-connect'||e.ports.length!==1)return;
   removeEventListener('message',connect);
@@ -304,10 +305,12 @@ dialog p{margin-top:5px;font-size:.9rem;line-height:1.4;color:#486459}
   port.onmessage=({data:msg})=>{
    if(msg.seq!==seq)return;
    if(msg.error){
+    if(scenarios.error(msg.error))return;
     saving=false;get('saveRows').disabled=false;get('rowAlert').textContent=msg.error;return;
    }
-   if(!Array.isArray(msg.values)||msg.values.length!==entries.length)return;
-   render(msg);
+   if(!Array.isArray(msg.working?.values)||msg.working.values.length!==entries.length)return;
+   render({...msg.working,layout:msg.working.layout??null});
+   scenarios.receive(msg);
    if(saving){saving=false;editor.close()}
    port.postMessage({op:'painted'});
   };
@@ -317,7 +320,7 @@ dialog p{margin-top:5px;font-size:.9rem;line-height:1.4;color:#486459}
  for(const type of ['pointerdown','keydown','wheel','touchstart','input'])
   addEventListener(type,e=>{
    if(!port||!e.isTrusted)return;
-   const close=e.key==='Escape'&&!editor.open&&!resetDialog.open;
+   const close=e.key==='Escape'&&!document.querySelector('dialog[open]');
    port.postMessage({op:close?'close':'activity'});
   },{passive:true,capture:true});
 }

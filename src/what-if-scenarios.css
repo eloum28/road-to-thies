@@ -1,0 +1,101 @@
+/* Scenario controls in the isolated calculator. */
+.scenarioHint{font-size:.81rem;font-weight:500;color:#46665d;display:flex;gap:5px;align-items:center;margin-top:3px}
+.scenarioHint svg{width:14px;height:14px;color:var(--green)}
+header>.actions{gap:7px}
+header>.actions button{padding-inline:11px;white-space:nowrap}
+#compareScenarios{background:#e7f5ef;border-color:#b8dace;color:#105c48}
+.scenarioCount{background:white;border:1px solid #bbdacd;border-radius:20px;font-size:.8rem;min-width:22px;padding:1px 5px}
+#scenarioAction{width:min(435px,94vw);max-width:96vw;padding:22px;overflow-wrap:anywhere}
+#scenarioAction p{margin:10px 0 18px;line-height:1.5}
+#scenarioAction .actions{flex-wrap:wrap}
+#scenarioLabel{font-size:.92rem;font-weight:600}
+#scenarioName{display:block;width:100%;margin:7px 0 20px;border:1px solid #a3beb4;background:#fafcfb;border-radius:8px;font-size:1rem;padding:11px}
+#scenarioError{color:#982f22}
+#scenarioError:empty{display:none}
+button.danger{background:#a43b29;color:white;border-color:#92301f}
+#scenarioNotice{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;padding:12px 18px;border-radius:12px;background:#113e35;box-shadow:0 4px 24px #113e3522;color:white;z-index:3;pointer-events:none;font-size:.91rem}
+#scenarioCompare{padding:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0;overflow:hidden}
+#scenarioCompare[open]{display:flex;flex-direction:column}
+.comparisonHead,.comparisonBar,#columnList:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none;padding:14px 22px}
+.comparisonHead{background:#f2f6f5}
+.comparisonHead h2{font-size:1.45rem;letter-spacing:-.035em}
+#closeCompare{padding-inline:11px}
+.comparisonBar{padding-block:10px;border-top:1px solid var(--rule)}
+#chooseColumns{font-size:.9rem;min-height:36px;padding:6px 10px;color:#105b49;border-color:#c5ddd4}
+#chooseColumns:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+#chooseColumns[aria-expanded=true]:after{transform:translateY(2px) rotate(225deg)}
+#columnList:not([hidden]){flex-wrap:wrap;justify-content:flex-start;padding-top:0;max-height:27dvh;overflow:auto}
+#columnList label{min-height:36px;border:1px solid var(--rule);padding:5px 10px;border-radius:8px;overflow-wrap:anywhere}
+#columnList label:has(:checked){color:#0e5e47;border-color:#acd6c5;background:#edf8f3}
+#columnList button{min-height:36px;padding:6px 10px}
+#columnHint{font-size:.78rem;padding:0 12px 8px;color:#41645b}
+#comparisonScroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;border-top:1px solid var(--rule)}
+#comparisonScroll:focus-visible{outline-offset:-3px}
+#comparisonTable{width:100%;border-spacing:0;line-height:1.35;font-size:.96rem;color:#1a3831}
+#comparisonTable :is(th,td){text-align:right;background:#fff;border:solid var(--rule);border-width:0 1px 1px 0;padding:10px 15px;min-width:185px}
+#comparisonTable th:first-child{position:sticky;left:0;z-index:1;text-align:left;min-width:185px;width:21%;font-weight:550;box-shadow:3px 0 6px -5px #07282155;overflow-wrap:anywhere}
+#comparisonTable thead{position:sticky;top:0;z-index:2}
+#comparisonTable thead th{background:#123e35;color:white;border-color:#366057;vertical-align:bottom}
+#comparisonTable thead th:first-child{font-weight:600;color:#d4ede4}
+#comparisonTable thead th[data-case=original]{background:#1e5345}
+#comparisonTable .caseName{overflow-wrap:anywhere;line-height:1.22;font-size:1.01rem;font-weight:650}
+#comparisonTable .caseName svg{display:inline-block;vertical-align:middle;width:15px;height:15px;margin-right:4px}
+.caseActions{display:flex;justify-content:flex-end;align-items:center;gap:5px;margin-top:9px}
+.caseActions button{padding:5px 7px;min-width:30px;min-height:32px;justify-content:center;box-shadow:none;border-radius:7px;font-size:.8rem;font-weight:550;color:#effaf6;background:#ffffff10;border-color:#ffffff42;gap:4px;white-space:nowrap}
+.caseActions [data-action=load] svg{display:none}
+.caseActions button:hover{background:#e9f5f1;color:#163f33}
+.caseActions [data-action=delete]:hover{background:#ffece1;color:#922d15}
+.caseActions :focus-visible{outline-color:white}
+#comparisonTable .summary>*{font-weight:600}
+#comparisonTable .net>*{font-size:1.17rem;font-weight:680;background:#f3f8f6;padding-block:13px}
+#comparisonTable .net td{font-size:1.42rem;letter-spacing:-.025em}
+#comparisonTable .change>*{font-size:.9rem;background:#f3f8f6;padding-top:7px}
+#comparisonTable .more{color:#05704e}
+#comparisonTable .less{color:#a03522}
+#comparisonTable .even{color:#496259}
+#comparisonTable small{display:block;font-weight:500;font-size:.8rem;letter-spacing:0;margin-top:2px;overflow-wrap:anywhere}
+#comparisonTable .sectionTotal>*{font-size:.92rem;color:#145945;background:#e6f3ee;font-weight:650}
+#comparisonTable .detail th{font-weight:450}
+#comparisonTable .different{background:#fff7df;color:#674313;font-weight:620}
+#comparisonTable .empty{text-align:center;padding:26px 10px;color:#47675c}
+@media(max-width:890px){
+ header>.actions{width:100%;display:grid;grid-template-columns:repeat(4,auto)}
+ header>.actions button{justify-content:center;padding-inline:7px}
+}
+@media(max-width:568px){
+ header>.actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ header>.actions button{font-size:.86rem;gap:5px}
+ .scenarioHint{font-size:.77rem}
+ #scenarioAction{padding:16px}
+ .comparisonHead,.comparisonBar,#columnList:not([hidden]){padding:9px 11px;gap:6px}
+ .comparisonHead{flex-wrap:wrap}
+ .comparisonHead h2{font-size:1.14rem}
+ .comparisonHead p{display:none}
+ #closeCompare{padding-inline:7px;min-height:35px;gap:2px;font-size:.8rem}
+ .comparisonBar .defaultOption,#chooseColumns{font-size:.8rem}
+ #chooseColumns{padding-inline:7px}
+ #comparisonTable{font-size:.86rem}
+ #comparisonTable :is(td,th){padding:9px 6px;min-width:123px}
+ #comparisonTable th:first-child{min-width:102px;width:102px}
+ #comparisonTable .caseName{font-size:.91rem}
+ .caseActions{gap:4px}
+ .caseActions button{min-width:32px;min-height:34px;padding:5px;font-size:.78rem}
+ .caseActions:has([data-action=rename]) [data-action=load]{font-size:0;gap:0}
+ .caseActions:has([data-action=rename]) [data-action=load] svg{display:block}
+ #comparisonTable .change>*,#comparisonTable .sectionTotal>*{font-size:.81rem}
+ #comparisonTable .net>*{font-size:.94rem}
+ #comparisonTable .net td{font-size:1.07rem}
+ #comparisonTable small{font-size:.72rem}
+}
+@media(max-width:350px){
+ #comparisonTable th:first-child{min-width:88px;width:88px}
+ #comparisonTable :is(td,th){min-width:113px;padding-inline:4px}
+ .caseActions button{min-width:30px}
+ #comparisonTable .caseName{font-size:.82rem}
+ #comparisonTable .net td{font-size:.96rem}
+}
+@media(max-height:495px){
+ .comparisonHead p{display:none}
+ .comparisonHead,.comparisonBar{padding-block:4px}
+ #comparisonTable thead{position:static}
+}
