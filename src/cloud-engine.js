@@ -7,7 +7,16 @@ function cloudPlanPatch(plan,changes){
  for(const [k,v] of Object.entries({bridgeTotal,bridgeGap,investment,itineraryVersion}))if(v!==undefined)base[k]=v;
  return base;
 }
-function restoreInvestment(payload,source){
+// Older apps omit freeform data entirely. An empty board is an explicit erase.
+// Preserve the receiving copy's topic order, text and membership.
+function restoreTopicBoards(topics,source){
+ const boards=new Map(source.filter(t=>t.board).map(t=>[t.id,t.board]));
+ if(!boards.size||!topics.some(t=>!t.board&&boards.has(t.id)))return topics;
+ return topics.map(t=>!t.board&&boards.has(t.id)?{...t,board:boards.get(t.id)}:t);
+}
+function restoreOptional(payload,source){
+ const topics=restoreTopicBoards(payload.notebook.topics,source.notebook.topics);
+ if(topics!==payload.notebook.topics)payload={...payload,notebook:{...payload.notebook,topics}};
  if(payload.plan.investment!=null||source.plan.investment==null)return payload;
  return {...payload,plan:cloudPlanPatch(payload.plan,{investment:source.plan.investment})};
 }
@@ -33,11 +42,12 @@ class PlanSync {
   const keepInvestment=investment!=null&&(this.dirty||remoteInvestment==null)&&!cloudEqual(investment,remoteInvestment);
   // Calendar-only edits on a blank financial plan must never replace populated cloud notes.
   const local=this.payload.notebook,remote=row.payload.notebook;
-  const keepNotes=!this.hooks.blankNotes({topics:local.topics})&&!cloudEqual(local.topics,remote.topics);
+  const topics=restoreTopicBoards(local.topics,remote.topics);
+  const keepNotes=!this.hooks.blankNotes({topics:local.topics})&&!cloudEqual(topics,remote.topics);
   const keepCalendar=local.calendar&&(local.calendar.length||this.revision&&this.dirty)&&!cloudEqual(local.calendar,remote.calendar);
   if(!keepNotes&&!keepCalendar&&!entered&&!keepInvestment){this.accept(row);return true}
   const notebook={...remote};
-  if(keepNotes)notebook.topics=local.topics;
+  if(keepNotes)notebook.topics=topics;
   if(keepCalendar)notebook.calendar=local.calendar;
   const plan=cloudPlanPatch(row.payload.plan,{...(entered?{bridgeTotal:localTotal}:{}),...(keepInvestment?{investment}:{})});
   this.payload={plan,notebook};
@@ -52,7 +62,8 @@ class PlanSync {
   try{
    if(cached&&!this.ready){
     this.payload=cached.payload;this.revision=cached.revision;this.dirty=cached.dirty;
-    this.checkInvestment=cached.revision>0&&cached.payload.plan.investment==null;
+    // If this initial read fails, check for omitted fields before the first upload.
+    this.checkOptional=cached.revision>0;
     this.legacyDates=cached.legacyDates&&cached.dirty;this.ready=true;this.hooks.apply(this.payload);this.notify();
    }
    const row=await this.api.read();if(this.closed)return;
@@ -71,7 +82,7 @@ class PlanSync {
  }
  edit(payload){
   if(this.closed||!this.ready)return false;
-  payload=restoreInvestment(payload,this.payload);
+  payload=restoreOptional(payload,this.payload);
   if(!cloudEqual(this.payload,payload)){this.payload=payload;this.dirty=true;}
   this.cache();this.notify();
   return this.localSaved;
@@ -85,7 +96,7 @@ class PlanSync {
    return;
   }
   if(row.revision<this.revision)return;
-  this.checkInvestment=false;
+  this.checkOptional=false;
   // An unsent edit from an older tab may have the current revision but no later dates.
   if(this.legacyDates&&this.dirty&&this.hooks.restoreLater){
    const restored=this.hooks.restoreLater(this.payload,row.payload);
@@ -98,7 +109,7 @@ class PlanSync {
   }
   // An older client may have filtered optional fields from its account cache.
   if(row.revision===this.revision&&this.dirty){
-   const restored=restoreInvestment(this.payload,row.payload);
+   const restored=restoreOptional(this.payload,row.payload);
    if(restored!==this.payload){this.payload=restored;this.cache();this.hooks.apply(restored)}
    if(!this.payload.notebook.calendar&&row.payload.notebook.calendar){
     this.payload={...this.payload,notebook:{...this.payload.notebook,calendar:row.payload.notebook.calendar}};
@@ -113,13 +124,13 @@ class PlanSync {
   if(this.dirty){this.conflict=row;this.cache();return}
   if(!this.hooks.canApply()){
    // A focused form may defer refreshing a legacy cache until after a local edit.
-   this.checkInvestment=this.payload.plan.investment==null&&row.payload.plan.investment!=null;
+   this.checkOptional=restoreOptional(this.payload,row.payload)!==this.payload;
    return;
   }
   // A pre-calendar app may have synced newer notes without the field. Restore it
   // only from this account's cache. An explicit [] from a newer app always wins.
   const calendar=this.payload.notebook.calendar;
-  let restored=restoreInvestment(row.payload,this.payload);
+  let restored=restoreOptional(row.payload,this.payload);
   if(calendar?.length&&!row.payload.notebook.calendar){
    restored={...restored,notebook:{...restored.notebook,calendar}};
   }
@@ -134,11 +145,11 @@ class PlanSync {
   this.busy=true;this.error='';this.notify();
   try{
    if(this.dirty){
-    if(this.checkInvestment||(this.legacyDates&&this.hooks.restoreLater)){
+    if(this.checkOptional||(this.legacyDates&&this.hooks.restoreLater)){
      const current=await this.api.read();if(this.closed)return;
      if(current)this.observe(current);
      else if(this.revision)throw Error('Cloud copy is missing.');
-     if(this.conflict||!this.dirty||this.error||(this.legacyDates||this.checkInvestment)&&current)return;
+     if(this.conflict||!this.dirty||this.error||(this.legacyDates||this.checkOptional)&&current)return;
     }
     const sent=this.payload,expected=this.revision;
     if(this.hooks.blankPlan?.(sent.plan)){
@@ -148,7 +159,7 @@ class PlanSync {
     const row=await this.api.write(sent,expected);if(this.closed)return;
     if(row){
      this.revision=row.revision;
-     let restored=restoreInvestment(this.payload,row.payload);
+     let restored=restoreOptional(this.payload,row.payload);
      if(!Object.hasOwn(restored.plan,'bridgeTotal')&&row.payload.plan.bridgeTotal!=null){
       restored={...restored,plan:cloudPlanPatch(restored.plan,{bridgeTotal:row.payload.plan.bridgeTotal})};
      }
@@ -173,7 +184,7 @@ class PlanSync {
   const row=this.conflict;this.conflict=null;this.error='';
   if(useCloud){this.accept(row);return}
   if(this.protectPlan(row))return;
-  const restored=restoreInvestment(this.payload,row.payload);
+  const restored=restoreOptional(this.payload,row.payload);
   if(restored!==this.payload){this.payload=restored;this.hooks.apply(restored)}
   if(!this.payload.notebook.calendar&&row.payload.notebook.calendar){
    this.payload={...this.payload,notebook:{...this.payload.notebook,calendar:row.payload.notebook.calendar}};

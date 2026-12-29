@@ -12,7 +12,7 @@
    const body=parts.filter(Boolean).join(' · ').replace(/[\s\uFFFC]+/g,' ');
    items.push({kind,key,id,title,meta,body,name:fold(title),hay:fold([meta,body].join(' '))});
   }
-  for(const t of notebook.topics)add('Notes','roadmap',t.title,[t.text,...(t.styles||[]).map(x=>x[2].media?.name)],t.id);
+  for(const t of notebook.topics)add('Notes','roadmap',t.title,[t.text,...(t.styles||[]).map(x=>x[2].media?.name),...(t.board?.boxes||[]).map(b=>b.text||b.name)],t.id);
   for(const e of [...calendarEntries()].sort(calSort)){
    const status=e.done?'Done':calWaiting(e)?'Waiting':'Open';
    add('Events','calendar',e.title,[e.note,calendarLabel(e),dates(e.date),e.follow&&'Follow up '+dates(e.follow),...e.files.map(f=>f.name)],e.id,calFmt(e.date,{month:'short',day:'numeric',year:'numeric'})+' · '+status);
@@ -65,6 +65,12 @@
  }
  function locate(terms){
   const root=$('#personalNote');if(!root)return;
+  const box=[...document.querySelectorAll('.ff-box')].find(el=>spans(el.querySelector('textarea')?.value||el.querySelector('img')?.alt,terms).length);
+  if(box){
+   box.scrollIntoView({block:'center',inline:'center'});
+   box.animate([{background:'#ffeca5'},{background:'transparent'}],3200);
+   return;
+  }
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),ranges=[];
   while(walker.nextNode()&&ranges.length<100){
    const node=walker.currentNode;

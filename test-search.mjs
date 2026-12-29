@@ -7,7 +7,7 @@ const context = vm.createContext({
  document:{querySelector:()=>({}),addEventListener(){}},
  notebook:{topics:[
   {id:'n',title:'Packing',text:'Check the Thiès list on Jan 5, 2031.',styles:[[0,1,{media:{name:'inventory.pdf',data:'binarySecret'}}]]},
-  {id:'q',title:'Inventory',text:'Supplies'}
+  {id:'q',title:'Inventory',text:'Supplies',board:{boxes:[{text:'Réunion'},{name:'plan.png',data:'privateImage'}]}}
  ]},
  s:{projects:[{name:'Workshop',note:'Paint'}],debts:[{name:'Card',balance:125}]},
  workApps:{reader:['Reader','News',1,'Morning headlines','https://example.com/privateURL']},
@@ -23,6 +23,9 @@ const before=JSON.stringify([context.notebook,context.s]);
 const find=q=>collect().map(row=>[row.title,rank(row,words(q),fold(q))])
  .filter(([,value])=>value>=0).sort((a,b)=>b[1]-a[1]).map(([name])=>name);
 assert.equal(find('inventory')[0],'Inventory');
+assert.equal(find('reunion')[0],'Inventory');
+assert.equal(find('plan.png')[0],'Inventory');
+assert.equal(find('privateImage').length,0);
 assert.equal(find('THIES January 2031')[0],'Packing');
 assert.equal(find('inventory.pdf')[0],'Packing');
 assert.equal(find('april 20 supplies')[0],'Pick up supplies');

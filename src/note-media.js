@@ -39,7 +39,7 @@ function encode(c){
  if(data.length>3000000)throw Error('This image is too large. Try a smaller picture.');
  return data;
 }
-async function prepare(file){
+export async function prepare(file){
  const name=file.name.slice(0,180)||'Attachment';
  if(/^image\/(jpeg|png|webp|gif|bmp|avif)$/i.test(file.type)){
   if(file.size>30000000)throw Error('Choose a picture under 30 MB.');

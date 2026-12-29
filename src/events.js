@@ -77,7 +77,7 @@ document.addEventListener('click',e=>{
  case 'tab':if($('#editor').reportValidity()){section=arg;bodyFields()}break;
  case 'cancel':modal.close();break;
  case 'delete':confirming=true;confirmDialog('Remove '+editing+'?','Remove “'+s[editing+'s'][index].name+'” from this plan?','Remove');break;
- case 'export':download(JSON.stringify({format:'tm-senegal-1',plan:{...s,itineraryVersion:2},notebook},null,2),'application/json','Road-to-Senegal.json');break;
+ case 'export':download(JSON.stringify({format:'tm-senegal-1',plan:{...s,itineraryVersion:2},notebook}),'application/json','Road-to-Senegal.json');break;
  case 'import':endDictation(true);$('#importer').click();break;
  case 'desktop':desktop();break;
  case 'csv':exportCSV();break;

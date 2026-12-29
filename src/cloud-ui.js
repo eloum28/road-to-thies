@@ -2,7 +2,7 @@
 let cloudClient=null,cloudEngine=null,cloudUser=null,cloudTimer=null,cloudDialog=null,cloudLoginMessage='',cloudSigningOut=false;
 const cloudCacheKey=id=>storeKey+'.account.'+id;
 function getSyncPayload(plan=s,book=notebook){
- return {plan:{...plan,itineraryVersion:2},notebook:{topics:book.topics.map(t=>({...t})),...(book.calendar?{calendar:cleanCalendar(book.calendar)}:{})}};
+ return {plan:{...plan,itineraryVersion:2},notebook:{topics:book.topics.map(({board,...t})=>board?{...t,board}:t),...(book.calendar?{calendar:cleanCalendar(book.calendar)}:{})}};
 }
 function cleanSyncPayload(raw){
  if(!raw||typeof raw!=='object'||!raw.plan||!raw.notebook||!Array.isArray(raw.notebook.topics))throw Error('Invalid cloud plan.');
@@ -56,7 +56,7 @@ function cloudTransport(id){
  };
 }
 function cloudCanApply(){
- if(window.tmPin?.locked)return false;
+ if(window.tmPin?.locked||$('#freeform')?.hasAttribute?.('data-busy')||document.activeElement?.closest?.('.ff-box textarea'))return false;
  const rename=$('#renameTopicForm'),add=$('#newTopicForm');
  return !modal.open&&!$('#calDialog').open&&!$('#calReview').open&&!document.activeElement?.closest?.('#investmentForm')&&!document.activeElement?.closest?.('#calQuick')&&!document.activeElement?.closest?.('#noteFormat')&&!dictationSession&&(!rename||rename.hidden)&&(!add||add.hidden)&&!['personalNote','newTopic','renameTopic'].includes(document.activeElement?.id);
 }
@@ -77,6 +77,7 @@ function cloudUpdate(){
  if(cloudEngine?.ready)saved=cloudEngine.localSaved||(!cloudEngine.dirty&&!cloudEngine.error);
  if(typeof updateHomeCloud==='function')updateHomeCloud();
  updateStorageLabel();
+ if(typeof noteSaveStatus==='function')noteSaveStatus();
  if(cloudDialog?.open&&cloudUser)drawCloudDialog();
 }
 function scheduleCloudSave(){
@@ -151,7 +152,7 @@ async function cloudClick(e){
  if(action==='refresh'){cloudMessage('Checking cloud…');await tickCloud();cloudMessage(cloudEngine?.error||'');return}
  if(action==='backup'){
   const payload=getSyncPayload();
-  download(JSON.stringify({format:'tm-senegal-1',...payload},null,2),'application/json','Road-to-Thies-Device-Copy.json');return;
+  download(JSON.stringify({format:'tm-senegal-1',...payload}),'application/json','Road-to-Thies-Device-Copy.json');return;
  }
  if(action==='remote'||action==='local'){
   if(!engine?.conflict)return;
@@ -183,7 +184,14 @@ function initCloud(){
  cloudClient.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>window.tmPin.auth(session).catch(()=>cloudMessage('Could not load the cloud plan.')),0)});
  window.addEventListener('online',tickCloud);
  window.addEventListener('focus',tickCloud);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)tickCloud()});
+ document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden){tickCloud();return}
+  if(view==='roadmap'){
+   // Do not leave the receiving device blocked by a stale insertion point.
+   if(document.activeElement?.closest?.('#personalNote,.ff-box textarea'))document.activeElement.blur();
+   if(cloudEngine?.dirty)void tickCloud();
+  }
+ });
  document.addEventListener('focusout',()=>{if(cloudUser&&!document.hidden)setTimeout(tickCloud,100)});
  setInterval(()=>{if(!document.hidden)tickCloud()},15000);
  cloudUpdate();

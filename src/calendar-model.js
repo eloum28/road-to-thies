@@ -45,6 +45,7 @@ function cleanCalendar(list){
 // A missing field is a backup from before calendars. An explicit [] is an intentional clear.
 function importNotebook(legacy,provided,current){
  const book=migrateNotebook(legacy,provided);
+ book.topics=restoreTopicBoards(book.topics,current.topics);
  if(!Object.hasOwn(book,'calendar')&&current.calendar)book.calendar=cleanCalendar(current.calendar);
  return book;
 }
