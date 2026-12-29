@@ -200,6 +200,41 @@ assert.deepEqual(safeStyles({text:tableText,styles:[[0,1,{table:'row-a'}],[1,2,{
 }
 
 {
+ const original=s;
+ const fixture=(name,cost,paid=0)=>({...projectShape,name,cost,paid,roadId:name});
+ const projects=[
+  fixture('planned',100),fixture('deposit',200,50),fixture('settled',300,300),
+  fixture('estimate',null),fixture('finished',400,400),fixture('installment',100,0.01)
+ ];
+ const display=items=>{
+  s=validate({...mock,projects:items});m=model(s);
+  const before=JSON.stringify(s);
+  const html=projectsView();
+  assert.equal(JSON.stringify(s),before);
+  return html;
+ };
+ const order=html=>Array.from(html.matchAll(/class="rowname" data-act="project:(\d+)"/g),match=>Number(match[1]));
+ const mixed=display(projects);
+ assert.deepEqual(order(mixed),[2,4,1,5,0,3]);
+ assert.equal(m.projectSum,349.99);
+ assert.match(mixed,/Paid &amp; partially paid <span>4<\/span>/);
+ assert.match(mixed,/No payments yet <span>2<\/span>/);
+ assert.match(mixed,/Unpriced/);
+ assert.equal((mixed.match(/Partially paid/g)||[]).length,2);
+ assert.match(mixed,/project:1:paid"[^>]*aria-label="Edit paid for deposit,/);
+ assert.match(mixed,/delete-project:settled"[^>]*aria-label="Delete settled"/);
+ assert.doesNotMatch(display([projects[0],projects[3]]),/projectPayments/);
+ assert.doesNotMatch(display([projects[1],projects[2]]),/No payments yet/);
+ assert.match(display([]),/Add a project to include it in your plan/);
+ projects[0].paid=1;
+ projects[1].paid=200;
+ projects[2].paid=0;
+ assert.deepEqual(order(display(projects)),[1,4,0,5,2,3]);
+ s=original;m=model(s);
+ console.log('Project payment groups, counts, original edit targets and saved order passed.');
+}
+
+{
  const original=s,book=JSON.stringify(notebook);
  const project={...projectShape,name:'Test <project> & "parts"',cost:500,paid:100,due:'2027-03'};
  s=validate({...mock,projects:[{...project,roadId:'first'},{...project,roadId:'second'}]});m=model(s);

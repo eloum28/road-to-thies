@@ -121,6 +121,17 @@ th:first-child{background:#eceff3;z-index:2}
 .projects{container-type:inline-size}
 .projects td{padding-block:9px}
 .projects :is(th,td):last-child{width:1%;text-align:center;padding-right:20px}
+.projects .projectGroup th:only-child{position:static;width:auto;text-align:left;background:#edf1f5;color:#485769;border-top:0;padding:9px 20px;font-size:.94rem;font-weight:700}
+.projects .projectGroup span{display:inline-block;min-width:23px;text-align:center;background:#dbe2e9;border-radius:16px;margin-left:5px;padding:2px 7px;font-size:.8rem;vertical-align:1px}
+.projects .projectPayments .projectGroup th{background:#194d43;color:#fff;border-color:#194d43}
+.projectPayments .projectGroup span{background:#d7f3e9;color:#114d3e}
+.projectPayments tr{--accent:#136346;--stripe:#339575;--tint:#f3fbf7;--pill:#d8f2e5}
+.projectPayments tr:has(.blue){--accent:#1d4e98;--stripe:#467dc6;--tint:#f2f7ff;--pill:#dae9ff}
+.projectPayments tr:not(:hover) td{background:var(--tint)}
+.projectPayments td:first-child{box-shadow:inset 4px 0 var(--stripe)}
+.projectPayments .badge{display:inline-flex;align-items:center;gap:4px;border-radius:16px;background:var(--pill);color:var(--accent);font-weight:700;padding:4px 9px;white-space:normal;text-align:center}
+.projectPayments .blue::before{content:"";width:9px;height:9px;border-radius:50%;border:1.5px solid;flex:none;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+.projectPayments td:nth-child(5) .projectValue{color:var(--accent);font-weight:700}
 .projectLabel{display:none}
 .projectValue{color:#244e8f;font-weight:500;min-height:36px;text-decoration:underline dotted #b1c0d7;text-underline-offset:4px}
 .projectValue:hover{color:#153e81;text-decoration:underline}
@@ -138,14 +149,22 @@ th:first-child{background:#eceff3;z-index:2}
 .actions .confirmProjectDelete{background:var(--danger);border-color:var(--danger)}
 .actions .confirmProjectDelete:hover{background:#842720}
 @media screen{
+ @container (min-width:980px){
+  .projects tbody tr{scroll-margin-top:3rem}
+ }
  @container (min-width:980px) and (max-width:1160px){
   .projects :is(th,td){padding-inline:7px}
   .projects .rowname{max-width:145px}
  }
  @container (max-width:979px){
   .projects table,.projects tbody{display:block;white-space:normal}
+  .projects .projectGroup,.projects .projectGroup th:only-child{display:block}
+  .projects .projectGroup th:only-child{padding-inline:16px}
+  .projectPayments tr:has(td){background:var(--tint);box-shadow:inset 4px 0 var(--stripe)}
+  .projectPayments td:first-child{box-shadow:none}
+  .projectPayments .badge{padding:4px 7px}
   .projects thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .projects tr{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:center;gap:6px 10px;padding:14px 16px;border-top:1px solid var(--line)}
+  .projects tr:not(.projectGroup){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:center;gap:6px 10px;padding:14px 16px;border-top:1px solid var(--line)}
   .projects tr:last-child{border-bottom:1px solid var(--line)}
   .projects tr td,.projects tr td:last-child{position:static;width:auto;padding:0;border:0;grid-column:span 2;text-align:left;overflow-wrap:anywhere}
   .projects tr td:first-child{grid-column:span 4}
@@ -160,7 +179,7 @@ th:first-child{background:#eceff3;z-index:2}
   .projectActions .outline{flex:1;min-height:44px}
  }
  @container (min-width:700px) and (max-width:979px){
-  .projects tr{grid-template-columns:minmax(0,1fr) 86px repeat(3,minmax(0,.58fr)) 166px;gap:4px 9px}
+  .projects tr:not(.projectGroup){grid-template-columns:minmax(0,1fr) 116px repeat(3,minmax(0,.58fr)) 166px;gap:4px 9px}
   .projects tr td:first-child{grid-area:1/1}
   .projects tr td:nth-child(2){grid-area:1/2}
   .projects tr td:nth-child(3){grid-area:2/1/3/3}
@@ -172,7 +191,7 @@ th:first-child{background:#eceff3;z-index:2}
  .actions .projectDelete{font-size:.82rem;gap:3px}
  .actions .projectDelete svg{display:none}
 }
-@media print{.projects tr>:last-child{display:none}.projectValue{text-decoration:none;color:inherit}}
+@media print{.projects tr:not(.projectGroup)>:last-child{display:none}.projects .projectGroup th:only-child{color:inherit;background:none}.projectValue{text-decoration:none;color:inherit}}
 tr:hover td{background:#f4f7fa}
 .rowname{justify-content:flex-start;font-size:.9rem;text-align:left;white-space:normal;max-width:220px;min-width:100px;overflow-wrap:anywhere;color:#244e8f}
 .iconOnly{width:31px;height:31px;color:#67788a;border-radius:3px}

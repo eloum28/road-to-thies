@@ -76,29 +76,41 @@ function sectionHead(title,description,act,label,ic='plus'){
  return '<div class="sectionHead"><div><h1>'+title+'</h1><p>'+description+'</p></div>'+button(act,label,ic,'primary')+'</div>';
 }
 function totals(items){return '<div class="panel totals">'+items.map(([a,b,c])=>'<div>'+caption(a)+'<strong>'+b+'</strong><small>'+c+'</small></div>').join('')+'</div>'}
+function tableWithBodies(head,bodies,cls){
+ return '<div class="tablewrap '+cls+'" tabindex="0"><table><thead><tr>'+head.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead>'+bodies+'</table></div>';
+}
 function table(head,rows,cls=''){
- return '<div class="tablewrap '+cls+'" tabindex="0"><table><thead><tr>'+head.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
+ return tableWithBodies(head,'<tbody>'+rows.join('')+'</tbody>',cls);
 }
 function projectsView(){
  const paid=sum(s.projects,p=>p.paid),priced=sum(s.projects,p=>p.cost);
- const items=s.projects.map((p,i)=>{
-  const left=remaining(p),status=p.cost===null?badge('Unpriced','amber'):left===0?badge('Paid','ok'):p.paid?badge('In progress','blue'):badge('Planned');
+ const columns=['Project','Status','Payment month','Cost','Paid','Remaining','Actions'];
+ const full=[],partial=[],unpaid=[];
+ // Group the rendered rows only. Editing and search use the original plan indices.
+ s.projects.forEach((p,i)=>{
+  const left=remaining(p),settled=p.cost!==null&&left===0;
+  const rows=settled?full:p.paid>0?partial:unpaid;
+  const status=settled?badge(icon('done',14)+'Paid','ok'):p.paid>0?badge('Partially paid','blue'):p.cost===null?badge('Unpriced','amber'):badge('Planned');
   const name=escapeHTML(p.name),act='project:'+i;
   const label=(text,value='')=>'aria-label="'+text+' '+name+value+'" aria-haspopup="dialog"';
   const field=(key,title,value)=>'<td><span class="projectLabel" aria-hidden="true">'+title+'</span>'+
    button(act+':'+key,value,'','projectValue',label('Edit '+title.toLowerCase()+' for',', '+value)+' title="Edit '+title.toLowerCase()+'"')+'</td>';
-  return '<tr><td>'+button(act,name,'','rowname')+(p.done?'<small>Completed '+date(p.done)+'</small>':'')+'</td><td>'+status+'</td>'+
+  rows.push('<tr><td>'+button(act,name,'','rowname')+(p.done?'<small>Completed '+date(p.done)+'</small>':'')+'</td><td>'+status+'</td>'+
    field('due','Payment month',(p.from?date(p.from,'tiny')+' – ':'')+dated(p))+
    field('cost','Cost',p.cost===null?'Set cost':precise(p.cost))+field('paid','Paid',precise(p.paid))+
    '<td><span class="projectLabel" aria-hidden="true">Remaining</span><b>'+(p.cost===null?'—':precise(left))+'</b></td>'+
    '<td><div class="projectActions">'+button(act,'Edit','edit','outline',label('Edit'))+
-   button('delete-project:'+p.roadId,'Delete','bin','outline projectDelete',label('Delete'))+'</div></td></tr>';
+   button('delete-project:'+p.roadId,'Delete','bin','outline projectDelete',label('Delete'))+'</div></td></tr>');
  });
+ const group=(title,rows,cls='')=>rows.length?
+  '<tbody class="'+cls+'"><tr class="projectGroup"><th scope="rowgroup" colspan="'+columns.length+'">'+title+
+  ' <span>'+rows.length+'</span></th></tr>'+rows.join('')+'</tbody>':'';
+ const groups=group('Paid &amp; partially paid',full.concat(partial),'projectPayments')+group('No payments yet',unpaid);
  return sectionHead('Projects','Track costs, payments and dates for the move to Thiès.','project:new','Add project')+
  totals([['Known costs',money(priced),m.missing?m.missing+' awaiting estimates':'All costs entered'],['Already paid',money(paid),'Before the forecast starts'],['Remaining',money(m.projectSum),Math.round(m.projectSum*s.rate).toLocaleString('en-US')+' CFA'],['Scheduled',money(m.scheduled),'Through '+date(m.end)]])+
  '<section class="panel ledger"><div class="heading"><h2>Project list</h2>'+button('plan','1 USD = '+s.rate+' CFA','slider','link')+'</div>'+
- (items.length?table(['Project','Status','Payment month','Cost','Paid','Remaining','Actions'],items,'projects'):'<p class="empty">Add a project to include it in your plan.</p>')+
- (items.length?'<div class="under">'+icon('info')+'<span>Select a project name, payment month or amount to edit it. '+(m.unscheduled?'<b>'+money(m.unscheduled)+'</b> is unscheduled. The plan sets this aside at the end of the forecast.':'')+'</span></div>':'')+'</section>';
+ (groups?tableWithBodies(columns,groups,'projects'):'<p class="empty">Add a project to include it in your plan.</p>')+
+ (groups?'<div class="under">'+icon('info')+'<span>Select a project name, payment month or amount to edit it. '+(m.unscheduled?'<b>'+money(m.unscheduled)+'</b> is unscheduled. The plan sets this aside at the end of the forecast.':'')+'</span></div>':'')+'</section>';
 }
 function debtComparison(d){
  const original=d.originalBalance??d.balance;

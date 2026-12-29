@@ -238,7 +238,8 @@ function saveEditor(){
    const row=index<0?s.projects.length-1:Math.min(index,s.projects.length-1);
    const target=list?.querySelector('[data-act="project:'+row+'"]')||$('[data-act="project:new"]');
    target?.focus({preventScroll:true});
-   if(index<0)target?.scrollIntoView({block:'nearest'});
+   // A payment edit can move this project into a different group.
+   if(!confirming)target?.closest('tr')?.scrollIntoView({block:'nearest'});
   }
   const message=isProject?(confirming?'Project deleted':'Project saved'):'Plan saved in this browser';
   toast(saved?message:'Changes in memory only. Export a backup.');
