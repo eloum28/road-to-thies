@@ -111,8 +111,8 @@ function fields(key){
   f('lag','Unpaid weeks at start',{unit:'weeks'})+f('uiTax','Estimated taxes',pct)+
   note('The main plan assumes no unemployment benefits. The comparison uses a possible award only. Voluntary retirement may disqualify you. Massachusetts generally requires job loss through no fault of your own, availability and an active job search. No benefits are projected in Senegal.')+
   note('The comparison allows up to $1,154 a week for up to 30 weeks under the 2026 limits. Confirm your actual award and 2027 rules. '+mass+' · '+duration);
- case 'project':return f('name','Project name',{full:true})+f('cost','Total cost',{slider:30000,hint:'Leave blank for an unpriced item.'})+
-  f('paid','Already paid',{hint:'Included in the total cost.'})+
+ case 'project':return f('name','Project name',{full:true})+f('cost','Total cost',{slider:30000,hint:'<span class="projectCfa" id="projectCostCfa"></span>Leave blank for an unpriced item.'})+
+  f('paid','Already paid',{hint:'<span class="projectCfa" id="projectPaidCfa"></span>Included in the total cost.'})+
   '<div class="projectBalance wide"><output id="projectRemaining" for="f-cost f-paid"></output>'+button('project-paid','Mark as paid','done','link')+'</div>'+
   (s.spouse===s.move?checkBox('linked','Pay the balance when we move to Thiès',['move','spouse'].includes(draft.due)):checkBox('linked','Pay the balance when I move',draft.due==='move')+checkBox('wifeLinked','Pay the balance when my wife moves',draft.due==='spouse'))+
   f('from','First payment (optional)',{hint:'Start here to split the balance evenly.'})+f('due','Final payment',{hint:'Leave both months blank to set the cost aside.'})+
@@ -133,7 +133,10 @@ function updateConditional(){
    $('#f-due').disabled=linked;
    if(linked)$('#f-due').value=s[draft.due];
    const {cost,paid}=draft;
-   $('#projectRemaining').textContent=paid>cost?'Paid exceeds the total cost.':'Remaining '+(cost===null||paid===null?'—':precise(remaining(draft)));
+   $('#projectCostCfa').textContent=projectCfaText(cost);
+   $('#projectPaidCfa').textContent=projectCfaText(paid);
+   const left=cost===null||paid===null?null:remaining(draft);
+   $('#projectRemaining').textContent=paid>cost?'Paid exceeds the total cost.':'Remaining '+(left===null?'—':precise(left)+' · '+projectCfaText(left));
    modal.querySelector('[data-act="project-paid"]').disabled=cost===null||paid!==null&&cost<=paid;
  }
 }
@@ -148,6 +151,15 @@ function dialog(title,content,controls,editor=false){
  '<div id="err" role="alert" hidden></div><div class="actions">'+controls+'</div></form>';
  if(!modal.open)modal.showModal();
  if(editor)bodyFields();
+}
+function editProjectRate(){
+ editing=section='project-rate';confirming=false;
+ draft={rate:s.rate};
+ dialog('Exchange rate','<div class="modalBody projectRateForm">'+
+  f('rate','CFA per US dollar',{unit:'CFA',hint:'This updates the CFA equivalents. Your USD amounts stay the same.'})+
+  button('project-rate-default','Use default ('+example.rate+' CFA)','reset','link')+'</div>',
+  button('cancel','Cancel')+'<button class="primary" type="submit">Save rate</button>');
+ $('#f-rate').focus();$('#f-rate').select();
 }
 function edit(kind,pos,field){
  if(kind==='project'&&pos!=='new'&&!s.projects[pos])return;
@@ -179,7 +191,7 @@ function askProjectDelete(id){
  editing=section='project';index=pos;confirming=true;
  dialog('Delete project?',
   '<div class="modalBody projectWarning"><strong>'+escapeHTML(p.name)+'</strong>'+
-  kv('Cost',p.cost===null?'Unpriced':precise(p.cost))+kv('Already paid',precise(p.paid))+
+  kv('Cost',p.cost===null?'Unpriced':precise(p.cost)+projectCfa(p.cost))+kv('Already paid',precise(p.paid)+projectCfa(p.paid))+
   '<p>This will remove the project, its notes and its payment schedule from your plan. This can’t be undone.</p></div>',
   button(resume?'resume-project':'cancel','Cancel')+'<button type="submit" class="primary confirmProjectDelete">Delete project</button>');
  modal.querySelector('.actions button').focus();
@@ -217,6 +229,7 @@ function saveEditor(){
  try{
   let v=structuredClone(s);
   if(editing==='settings')v=draft;
+  else if(editing==='project-rate')v.rate=draft.rate;
   else if(editing==='project'||editing==='debt'){
     const a=v[editing+'s'];
     if(editing==='project'&&(confirming||index>=0)&&(!draft.roadId||a[index]?.roadId!==draft.roadId))throw Error('This project changed. Close and reopen it.');
@@ -228,20 +241,23 @@ function saveEditor(){
   if(editing==='debt'&&!confirming&&index>=0&&s.debts[index].originalBalance!=null&&draft.originalBalance==null)throw Error('Enter the original balance.');
   const checked=validate(v);
   const result=model(checked);
-  const isProject=editing==='project';
-  const projectScroll=isProject?$('.projects')?.scrollTop:0;
+  const isProject=editing==='project',isRate=editing==='project-rate';
+  const projectScroll=isProject||isRate?$('.projects')?.scrollTop:0;
   s=checked;m=result;if(editing==='import'&&tempNotebook!==undefined)notebook=tempNotebook;
   modal.close();persist(isProject&&confirming?draft.roadId:undefined);render();
-  if(isProject){
+  if(isProject||isRate){
    const list=$('.projects');
    if(list)list.scrollTop=projectScroll||0;
+  }
+  if(isRate)$('.projectRate')?.focus({preventScroll:true});
+  if(isProject){
    const row=index<0?s.projects.length-1:Math.min(index,s.projects.length-1);
-   const target=list?.querySelector('[data-act="project:'+row+'"]')||$('[data-act="project:new"]');
+   const target=$('.projects [data-act="project:'+row+'"]')||$('[data-act="project:new"]');
    target?.focus({preventScroll:true});
    // A payment edit can move this project into a different group.
    if(!confirming)target?.closest('tr')?.scrollIntoView({block:'nearest'});
   }
-  const message=isProject?(confirming?'Project deleted':'Project saved'):'Plan saved in this browser';
+  const message=isRate?'Exchange rate saved':isProject?(confirming?'Project deleted':'Project saved'):'Plan saved in this browser';
   toast(saved?message:'Changes in memory only. Export a backup.');
  }catch(e){showError(e.message)}
 }

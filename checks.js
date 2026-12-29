@@ -235,6 +235,34 @@ assert.deepEqual(safeStyles({text:tableText,styles:[[0,1,{table:'row-a'}],[1,2,{
 }
 
 {
+ const original=s;
+ assert.equal(example.rate,540);
+ const projects=[
+  {...projectShape,name:'Deposit',cost:101.23,paid:4.56,due:'2027-03'},
+  {...projectShape,name:'Unscheduled',cost:10.02},
+  {...projectShape,name:'Estimate'}
+ ];
+ for(const [rate,totalsCfa,rowCfa] of [
+  [540,['60,075','2,462','57,613','52,202'],['54,664','2,462','52,202']],
+  [512.5,['57,016','2,337','54,679','49,543'],['51,880','2,337','49,543']]
+ ]){
+  s=validate({...mock,projects,rate});m=model(s);
+  const before=JSON.stringify(s),html=projectsView();
+  const amounts=Array.from(html.matchAll(/<span class="projectCfa">([\d,]+) CFA<\/span>/g),match=>match[1]);
+  assert.deepEqual(amounts.slice(0,4),totalsCfa);
+  assert.deepEqual(amounts.slice(4,7),rowCfa);
+  assert.equal(amounts.length,11); // Unpriced item shows only its zero payment.
+  assert.equal(amounts.at(-1),'0');
+  assert(html.includes('1 USD = '+rate+' CFA'));
+  for(const value of ['$101.23','$4.56','$96.67','Set cost','—'])assert(html.includes(value));
+  assert.equal(JSON.stringify(s),before);
+  assert.equal(restorePlan(JSON.parse(JSON.stringify(getSyncPayload(s).plan))).rate,rate);
+ }
+ s=original;m=model(s);
+ console.log('Project USD values, rounded CFA totals, payment details and saved exchange rates passed.');
+}
+
+{
  const original=s,book=JSON.stringify(notebook);
  const project={...projectShape,name:'Test <project> & "parts"',cost:500,paid:100,due:'2027-03'};
  s=validate({...mock,projects:[{...project,roadId:'first'},{...project,roadId:'second'}]});m=model(s);

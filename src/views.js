@@ -82,6 +82,15 @@ function tableWithBodies(head,bodies,cls){
 function table(head,rows,cls=''){
  return tableWithBodies(head,'<tbody>'+rows.join('')+'</tbody>',cls);
 }
+function projectCfaText(usd){
+ if(!Number.isFinite(usd)||usd<0||!Number.isSafeInteger(Math.round(usd*100)))return '';
+ // Both inputs have at most two decimals. Round once, to the nearest whole franc.
+ const product=BigInt(Math.round(usd*100))*BigInt(Math.round(s.rate*100));
+ return ((product+5000n)/10000n).toLocaleString('en-US')+' CFA';
+}
+function projectCfa(usd){
+ return usd==null?'':'<span class="projectCfa">'+projectCfaText(usd)+'</span>';
+}
 function projectsView(){
  const paid=sum(s.projects,p=>p.paid),priced=sum(s.projects,p=>p.cost);
  const columns=['Project','Status','Payment month','Cost','Paid','Remaining','Actions'];
@@ -94,11 +103,12 @@ function projectsView(){
   const name=escapeHTML(p.name),act='project:'+i;
   const label=(text,value='')=>'aria-label="'+text+' '+name+value+'" aria-haspopup="dialog"';
   const field=(key,title,value)=>'<td><span class="projectLabel" aria-hidden="true">'+title+'</span>'+
-   button(act+':'+key,value,'','projectValue',label('Edit '+title.toLowerCase()+' for',', '+value)+' title="Edit '+title.toLowerCase()+'"')+'</td>';
+   button(act+':'+key,value,'','projectValue',label('Edit '+title.toLowerCase()+' for',', '+value)+' title="Edit '+title.toLowerCase()+'"')+
+   (key==='due'?'':projectCfa(p[key]))+'</td>';
   rows.push('<tr><td>'+button(act,name,'','rowname')+(p.done?'<small>Completed '+date(p.done)+'</small>':'')+'</td><td>'+status+'</td>'+
    field('due','Payment month',(p.from?date(p.from,'tiny')+' – ':'')+dated(p))+
    field('cost','Cost',p.cost===null?'Set cost':precise(p.cost))+field('paid','Paid',precise(p.paid))+
-   '<td><span class="projectLabel" aria-hidden="true">Remaining</span><b>'+(p.cost===null?'—':precise(left))+'</b></td>'+
+   '<td><span class="projectLabel" aria-hidden="true">Remaining</span><b>'+(p.cost===null?'—':precise(left))+'</b>'+projectCfa(p.cost===null?null:left)+'</td>'+
    '<td><div class="projectActions">'+button(act,'Edit','edit','outline',label('Edit'))+
    button('delete-project:'+p.roadId,'Delete','bin','outline projectDelete',label('Delete'))+'</div></td></tr>');
  });
@@ -106,11 +116,15 @@ function projectsView(){
   '<tbody class="'+cls+'"><tr class="projectGroup"><th scope="rowgroup" colspan="'+columns.length+'">'+title+
   ' <span>'+rows.length+'</span></th></tr>'+rows.join('')+'</tbody>':'';
  const groups=group('Paid &amp; partially paid',full.concat(partial),'projectPayments')+group('No payments yet',unpaid);
+ const summary=(title,usd,hint)=>[title,precise(usd),projectCfa(usd)+hint];
  return sectionHead('Projects','Track costs, payments and dates for the move to Thiès.','project:new','Add project')+
- totals([['Known costs',money(priced),m.missing?m.missing+' awaiting estimates':'All costs entered'],['Already paid',money(paid),'Before the forecast starts'],['Remaining',money(m.projectSum),Math.round(m.projectSum*s.rate).toLocaleString('en-US')+' CFA'],['Scheduled',money(m.scheduled),'Through '+date(m.end)]])+
- '<section class="panel ledger"><div class="heading"><h2>Project list</h2>'+button('plan','1 USD = '+s.rate+' CFA','slider','link')+'</div>'+
+ totals([summary('Known costs',priced,m.missing?m.missing+' awaiting estimates':'All costs entered'),
+  summary('Already paid',paid,'Before the forecast starts'),summary('Remaining',m.projectSum,'Balance on priced projects'),
+  summary('Scheduled',m.scheduled,'Through '+date(m.end))])+
+ '<section class="panel ledger"><div class="heading"><h2>Project list</h2>'+
+ button('project-rate','1 USD = '+s.rate+' CFA <span>'+icon('edit',15)+' Edit rate</span>','','outline projectRate','aria-haspopup="dialog"')+'</div>'+
  (groups?tableWithBodies(columns,groups,'projects'):'<p class="empty">Add a project to include it in your plan.</p>')+
- (groups?'<div class="under">'+icon('info')+'<span>Select a project name, payment month or amount to edit it. '+(m.unscheduled?'<b>'+money(m.unscheduled)+'</b> is unscheduled. The plan sets this aside at the end of the forecast.':'')+'</span></div>':'')+'</section>';
+ (groups?'<div class="under">'+icon('info')+'<span>Select a project name, payment month or USD amount to edit it. '+(m.unscheduled?'<b>'+precise(m.unscheduled)+' ('+projectCfaText(m.unscheduled)+')</b> is unscheduled. The plan sets this aside at the end of the forecast.':'')+'</span></div>':'')+'</section>';
 }
 function debtComparison(d){
  const original=d.originalBalance??d.balance;

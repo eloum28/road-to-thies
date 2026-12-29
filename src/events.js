@@ -79,6 +79,8 @@ document.addEventListener('click',e=>{
  case 'review':review();break;
  case 'tab':if($('#editor').reportValidity()){section=arg;bodyFields()}break;
  case 'cancel':case 'resume-project':cancelEditor();break;
+ case 'project-rate':editProjectRate();break;
+ case 'project-rate-default':$('#f-rate').value=example.rate;changeField($('#f-rate'));break;
  case 'delete-project':askProjectDelete(arg);break;
  case 'project-paid':$('#f-paid').value=draft.cost;changeField($('#f-paid'));break;
  case 'delete':confirming=true;confirmDialog('Remove '+editing+'?','Remove “'+s[editing+'s'][index].name+'” from this plan?','Remove');break;
