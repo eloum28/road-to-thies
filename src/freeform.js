@@ -45,6 +45,8 @@ function mountFreeform(topic,prepare){
   '<div class="ff-options"><div class="ff-adjust"><input type="color" aria-label="Ink or text color">'+
   '<select data-for="text" aria-label="Text size">'+sizes(freeSizes,24,' px')+'</select>'+
   '<select data-for="pen" aria-label="Pen width">'+sizes([2,4,7],4,' px')+'</select>'+
+  '<label class="ff-smoothing" hidden>Smoothing <select aria-label="Pen smoothing">'+
+  '<option value="light">Light</option><option value="balanced" selected>Balanced</option><option value="strong">Strong</option></select></label>'+
   '<select data-for="marker" aria-label="Highlighter width">'+sizes([18,28],18,' px')+'</select></div>'+
   button('remove','Delete selected item','bin','Delete')+
   '<div class="ff-zoom">'+button('out','Zoom out','','−')+button('fit','Fit page width','','Fit')+button('in','Zoom in','plus')+'</div></div>'+
@@ -52,7 +54,7 @@ function mountFreeform(topic,prepare){
   '<div class="ff-boxes"></div><svg class="ff-lines" aria-label="Handwriting" role="img"></svg>'+
   '</div></div></div><small class="ff-hint" role="status"></small>';
  const viewport=find('.ff-window'),stage=find('.ff-stage'),page=find('.ff-sheet'),boxes=find('.ff-boxes'),lines=find('.ff-lines');
- const color=find('.ff-adjust input'),picker=find('#freeform [type=file]'),hint=find('.ff-hint');
+ const color=find('.ff-adjust input'),picker=find('#freeform [type=file]'),hint=find('.ff-hint'),smoothing=find('.ff-smoothing');
  const size=tool=>find('[data-for="'+tool+'"]');
  const colors={text:'#172d49',pen:'#1757b5',marker:'#ffca19'};
  const clamp=(value,min,max)=>Math.max(min,Math.min(max,Math.round(value)));
@@ -61,6 +63,7 @@ function mountFreeform(topic,prepare){
  let undo=[],redo=[],lastTyped=null,lastTime=0,animation,loading=false;
  let baseBytes,baseCalendar;
  const sizesByItem=new WeakMap();
+ const strokeBottom=new WeakMap();
  const draftBoxes=new WeakMap();
  const here=()=>panel.isConnected&&noteCurrent(notebook)===topic&&!window.tmPin?.locked;
  const indexOf=node=>Array.prototype.indexOf.call(boxes.children,node);
@@ -83,7 +86,12 @@ function mountFreeform(topic,prepare){
   let bottom=host.offsetHeight+60;
   for(const el of boxes.children)bottom=Math.max(bottom,el.offsetTop+el.offsetHeight);
   for(const stroke of board.strokes){
-   for(let j=1;j<stroke.points.length;j+=3)bottom=Math.max(bottom,stroke.points[j]);
+   if(!strokeBottom.has(stroke)){
+    let y=0;
+    for(let j=1;j<stroke.points.length;j+=3)y=Math.max(y,stroke.points[j]);
+    strokeBottom.set(stroke,y);
+   }
+   bottom=Math.max(bottom,strokeBottom.get(stroke));
   }
   height=Math.min(pageBottom,Math.max(1280,Math.ceil(viewport.clientHeight/scale),bottom+550));
   page.style.height=px(height);page.style.transform='scale('+scale+')';
@@ -130,7 +138,8 @@ function mountFreeform(topic,prepare){
   boxes.inert=drawing;
   for(const [name] of tools)if(name!=='picture')action(name).setAttribute('aria-pressed',String(name===mode));
   find('.ff-adjust').hidden=!colors[mode];
-  for(const el of find('.ff-adjust').querySelectorAll('select'))el.hidden=el.dataset.for!==mode;
+  for(const el of find('.ff-adjust').querySelectorAll('select[data-for]'))el.hidden=el.dataset.for!==mode;
+  smoothing.hidden=mode!=='pen';
   color.value=colors[mode]||colors.text;
   guide();
  }
@@ -293,12 +302,11 @@ function mountFreeform(topic,prepare){
   lines.append(path);return path;
  }
  function paintInk(){lines.replaceChildren();for(const s of board.strokes)line(s)}
- function point(e){
-  const r=page.getBoundingClientRect();
+ function point(e,r=page.getBoundingClientRect()){
   return [(e.clientX-r.left)/scale,(e.clientY-r.top)/scale];
  }
- function sample(g,e){
-  const [x,y]=point(e);
+ function sample(g,e,rect){
+  const [x,y]=point(e,rect);
   if(g.type==='erase'){
    const steps=Math.max(1,Math.ceil(Math.hypot(x-g.x,y-g.y)/9));
    board.strokes.forEach((s,i)=>{
@@ -310,8 +318,13 @@ function mountFreeform(topic,prepare){
    });
    g.x=x;g.y=y;
   }else if(g.type==='ink'){
-   const p=e.pointerType==='pen'&&e.pressure&&g.stroke.width<18?e.pressure:.5;
-   freeInk.add(g.stroke.points,x,y,p);
+   if(!g.pen)return freeInk.add(g.stroke.points,x,y);
+   const added=g.pen.sample(x,y,e.pointerType==='pen'?e.pressure:.5);
+   if(g.pen.full()){
+    g.path.setAttribute('d',freeInk.path(g.pen.seal(),g.stroke.width));
+    g.parts.push(g.path);g.path=line(g.stroke);
+   }
+   return added;
   }else if(g.type==='pan'){
    viewport.scrollLeft=g.left+g.cx-e.clientX;
    viewport.scrollTop=g.top+g.cy-e.clientY;
@@ -327,6 +340,20 @@ function mountFreeform(topic,prepare){
     {...b,x:clamp(b.x+x-g.x,0,pageWidth-b.w),y:clamp(b.y+y-g.y,0,pageBottom-80)};
    position(node,g.box);
   }
+ }
+ function trace(g,e){
+  // Coalesced samples all use the same page transform. Include the actual
+  // event as well in case the browser omitted the newest position.
+  const rect=page.getBoundingClientRect();
+  let changed=false;
+  for(const item of e.getCoalescedEvents?.()||[])if(sample(g,item,rect))changed=true;
+  if(sample(g,e,rect))changed=true;
+  if(!changed)return;
+  if(g.pen){
+   g.path.setAttribute('d',freeInk.path(g.pen.preview(),g.stroke.width));
+  }else if(!animation)animation=requestAnimationFrame(()=>{
+   animation=null;g.path.setAttribute('d',freeInk.path(g.stroke.points,g.stroke.width));
+  });
  }
  page.onpointerdown=e=>{
   if(gesture||!e.isPrimary||!here())return;
@@ -344,6 +371,7 @@ function mountFreeform(topic,prepare){
    else{
     const stroke={color:colors[mode],width:Number(size(mode).value),points:[]};
     Object.assign(g,{type:'ink',stroke,path:line(stroke)});
+    if(mode==='pen')Object.assign(g,{pen:freeInk.pen(smoothing.querySelector('select').value),parts:[]});
    }
   }else if(node&&(grip||mode==='move'||e.target.tagName==='IMG')){
    const original=boxData(node);
@@ -356,8 +384,8 @@ function mountFreeform(topic,prepare){
    Object.assign(g,{type:'pan',left:viewport.scrollLeft,top:viewport.scrollTop,cx:e.clientX,cy:e.clientY});
   }else return;
   e.preventDefault();page.setPointerCapture(e.pointerId);
-  gesture=g;busy();sample(g,e);
-  if(g.path)g.path.setAttribute('d',freeInk.path(g.stroke.points,g.stroke.width));
+  gesture=g;busy();
+  if(g.path)trace(g,e);else sample(g,e);
  };
  page.onclick=e=>{
   if(mode==='text'&&!gesture&&here()&&e.target===page&&!ignoreClick)addText(...point(e));
@@ -367,11 +395,7 @@ function mountFreeform(topic,prepare){
  page.onpointermove=e=>{
   const g=gesture;
   if(!g||g.id!==e.pointerId)return;
-  const events=g.path&&e.getCoalescedEvents?.();
-  if(events?.length)for(const item of events)sample(g,item);else sample(g,e);
-  if(g.path&&!animation)animation=requestAnimationFrame(()=>{
-   animation=null;g.path.setAttribute('d',freeInk.path(g.stroke.points,g.stroke.width));
-  });
+  if(g.path)trace(g,e);else sample(g,e);
  };
  function finish(e,cancel=false){
   const g=gesture;
@@ -385,8 +409,10 @@ function mountFreeform(topic,prepare){
    return;
   }
   if(g.type==='ink'){
-   const stroke={...g.stroke,points:freeInk.simplify(g.stroke.points)};
-   if(cancel||!commit({...board,strokes:[...board.strokes,stroke]}))g.path.remove();
+   // The saved stroke is a single selectable, erasable and undoable object.
+   for(const part of g.parts||[])part.remove();
+   const stroke={...g.stroke,points:g.pen?g.pen.finish():freeInk.simplify(g.stroke.points)};
+   if(cancel||!stroke.points.length||!commit({...board,strokes:[...board.strokes,stroke]}))g.path.remove();
    else g.path.setAttribute('d',freeInk.path(stroke.points,stroke.width));
   }else if(g.removed?.size){
    if(!cancel)commit({...board,strokes:board.strokes.filter((_,i)=>!g.removed.has(i))});

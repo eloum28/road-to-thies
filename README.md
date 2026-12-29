@@ -49,7 +49,9 @@ Choose **Full screen** beside **Edit table** or inside the table editor to fill 
 
 In **Notebook**, open a topic and select **Freeform**. With **Text** selected, tap anywhere to type, including on a picture. Drag the picture itself to move it. Drag the arrows to move a text box or the lower corner to resize it. Use **Picture** to add an image, or paste one while the sheet is focused. In **Move**, drag pictures or text boxes to reposition them, or drag empty space to scroll. Use **Focus** for more writing space. Freeform keeps its own zoom controls for the whole sheet.
 
-Choose **Pen** to write with a stylus or mouse. Pressure changes the line width on supported pens. **Highlight** and **Eraser** work over text and pictures. Erasing removes a whole ink stroke. Drawing tools ignore finger touches. Undo and redo apply to the current Freeform editing session.
+Choose **Pen** to write with a stylus or mouse. **Smoothing** starts at **Balanced**. Choose **Strong** to steady shaky lines or **Light** to keep fine details and sharp turns. The setting applies to new strokes on the open page. Pressure changes the line width on supported pens.
+
+**Highlight** and **Eraser** work over text and pictures. Erasing removes a whole ink stroke. Drawing tools ignore finger touches. Undo and redo apply to the current Freeform editing session.
 
 **Document** opens the original rich editor with formatting, tables and dictation. Freeform displays that document under the ink and text boxes. Annotations stay at the same page coordinates when you change the document, so check alignment after edits that shift text. Workspace search includes typed boxes and picture names. Handwriting stays as strokes.
 
