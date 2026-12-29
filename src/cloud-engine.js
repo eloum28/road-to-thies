@@ -24,9 +24,17 @@ class PlanSync {
  constructor(api, hooks){
   this.api=api;this.hooks=hooks;this.ready=false;this.closed=false;this.busy=false;
   this.revision=0;this.payload=null;this.dirty=false;this.conflict=null;this.error='';this.localSaved=true;
+  this.deletedProjects=new Set();
  }
  notify(){if(!this.closed)this.hooks.changed(this)}
- cache(){if(!this.closed&&this.ready)this.localSaved=this.hooks.cache({payload:this.payload,revision:this.revision,dirty:this.dirty,...(this.legacyDates?{legacyDates:true}:{})})!==false}
+ cache(){
+  if(this.closed||!this.ready)return;
+  if(!this.dirty)this.deletedProjects.clear();
+  const cache={payload:this.payload,revision:this.revision,dirty:this.dirty};
+  if(this.legacyDates)cache.legacyDates=true;
+  if(this.deletedProjects.size)cache.deletedProjects=[...this.deletedProjects];
+  this.localSaved=this.hooks.cache(cache)!==false;
+ }
  stop(){this.closed=true}
  accept(row){
   if(this.closed)return;
@@ -35,6 +43,13 @@ class PlanSync {
  }
  protectPlan(row){
   if(!row||!this.hooks.blankPlan?.(this.payload.plan)||this.hooks.blankPlan(row.payload.plan))return false;
+  // Removing the last project can be indistinguishable from a blank device.
+  // Only trust confirmed removals against the exact plan revision being edited.
+  const planBefore=row.payload.plan;
+  if(this.dirty&&this.revision>0&&row.revision===this.revision&&planBefore.projects?.length&&
+     planBefore.projects.every(p=>this.deletedProjects.has(p.roadId))&&
+     cloudEqual({...planBefore,projects:[]},this.payload.plan))return false;
+  this.deletedProjects.clear();
   const localTotal=this.payload.plan.bridgeTotal;
   const remoteTotal=row.payload.plan.bridgeTotal;
   const entered=this.dirty&&localTotal!=null&&localTotal!==remoteTotal;
@@ -62,6 +77,7 @@ class PlanSync {
   try{
    if(cached&&!this.ready){
     this.payload=cached.payload;this.revision=cached.revision;this.dirty=cached.dirty;
+    if(this.dirty&&this.revision>0&&Array.isArray(cached.deletedProjects))this.deletedProjects=new Set(cached.deletedProjects);
     // If this initial read fails, check for omitted fields before the first upload.
     this.checkOptional=cached.revision>0;
     this.legacyDates=cached.legacyDates&&cached.dirty;this.ready=true;this.hooks.apply(this.payload);this.notify();
@@ -80,9 +96,11 @@ class PlanSync {
   finally{this.busy=false;this.notify()}
   if(this.ready&&this.dirty&&!this.conflict&&!this.error)await this.cycle();
  }
- edit(payload){
+ edit(payload,deletedProjectId){
   if(this.closed||!this.ready)return false;
   payload=restoreOptional(payload,this.payload);
+  if(deletedProjectId&&this.payload.plan.projects?.some(p=>p.roadId===deletedProjectId))this.deletedProjects.add(deletedProjectId);
+  if(this.deletedProjects.size)for(const p of payload.plan.projects||[])this.deletedProjects.delete(p.roadId);
   if(!cloudEqual(this.payload,payload)){this.payload=payload;this.dirty=true;}
   this.cache();this.notify();
   return this.localSaved;
@@ -159,6 +177,8 @@ class PlanSync {
     const row=await this.api.write(sent,expected);if(this.closed)return;
     if(row){
      this.revision=row.revision;
+     // A second deletion may have happened while this write was in flight.
+     for(const id of this.deletedProjects)if(!row.payload.plan.projects?.some(p=>p.roadId===id))this.deletedProjects.delete(id);
      let restored=restoreOptional(this.payload,row.payload);
      if(!Object.hasOwn(restored.plan,'bridgeTotal')&&row.payload.plan.bridgeTotal!=null){
       restored={...restored,plan:cloudPlanPatch(restored.plan,{bridgeTotal:row.payload.plan.bridgeTotal})};
@@ -184,6 +204,7 @@ class PlanSync {
   const row=this.conflict;this.conflict=null;this.error='';
   if(useCloud){this.accept(row);return}
   if(this.protectPlan(row))return;
+  this.deletedProjects.clear();
   const restored=restoreOptional(this.payload,row.payload);
   if(restored!==this.payload){this.payload=restored;this.hooks.apply(restored)}
   if(!this.payload.notebook.calendar&&row.payload.notebook.calendar){

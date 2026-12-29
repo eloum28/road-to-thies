@@ -4,8 +4,8 @@ let s,notebook,tempNotebook,loadIssue=false,saved=true;
 try{const str=window.tmPin?null:localStorage.getItem(storeKey),raw=str?JSON.parse(str):null;s=raw?restorePlan(raw):validate(initial?.plan||example);notebook=migrateNotebook(raw?.roadmap||initial?.roadmap,raw?.notebook||initial?.notebook)}
 catch(e){s=validate(initial?.plan||example);notebook=migrateNotebook(initial?.roadmap,initial?.notebook);saved=false;loadIssue=true}
 let m=model(s),timer;
-function persist(){
- const synced=persistCloud(getSyncPayload());
+function persist(deletedProjectId){
+ const synced=persistCloud(getSyncPayload(),deletedProjectId);
  if(synced!==null){saved=synced;loadIssue=!saved;return}
  try{localStorage.setItem(storeKey,JSON.stringify({...s,itineraryVersion:2,notebook}));saved=true;loadIssue=false}catch{saved=false}
 }
@@ -69,16 +69,18 @@ document.addEventListener('click',e=>{
  if(e.target.closest('#files')){fileMenu($('#filemenu').hidden);return}
  fileMenu(false);
  const btn=e.target.closest('[data-act]');if(!btn)return;
- const [key,arg]=btn.dataset.act.split(':');
+ const [key,arg,field]=btn.dataset.act.split(':');
  if(key.startsWith('note-')){notebookAction(key,arg);return}
- if(Object.hasOwn(settings,key)||['project','debt'].includes(key)){edit(key,arg);return}
+ if(Object.hasOwn(settings,key)||['project','debt'].includes(key)){edit(key,arg,field);return}
  switch(key){
  case 'go':modal.close();if(location.hash==='#'+arg){render();scrollTo(0,0)}else location.hash=arg;break;
  case 'chart':chartType=arg;drawChart();break;
  case 'method':method();break;
  case 'review':review();break;
  case 'tab':if($('#editor').reportValidity()){section=arg;bodyFields()}break;
- case 'cancel':modal.close();break;
+ case 'cancel':case 'resume-project':cancelEditor();break;
+ case 'delete-project':askProjectDelete(arg);break;
+ case 'project-paid':$('#f-paid').value=draft.cost;changeField($('#f-paid'));break;
  case 'delete':confirming=true;confirmDialog('Remove '+editing+'?','Remove “'+s[editing+'s'][index].name+'” from this plan?','Remove');break;
  case 'export':download(JSON.stringify({format:'tm-senegal-1',plan:{...s,itineraryVersion:2},notebook}),'application/json','Road-to-Senegal.json');break;
  case 'import':endDictation(true);$('#importer').click();break;
@@ -114,6 +116,7 @@ $('#importer').onchange=async e=>{
  e.target.value='';
 };
 modal.addEventListener('input',e=>changeField(e.target));
+modal.addEventListener('cancel',e=>{e.preventDefault();cancelEditor()});
 modal.addEventListener('submit',e=>{e.preventDefault();saveEditor()});
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#whatIfDialog')?.open){fileMenu(false);const form=$('#renameTopicForm');if(form&&!form.hidden)notebookAction('note-rename-cancel')}});
 window.addEventListener('resize',drawChart);

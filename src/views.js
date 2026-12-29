@@ -83,13 +83,22 @@ function projectsView(){
  const paid=sum(s.projects,p=>p.paid),priced=sum(s.projects,p=>p.cost);
  const items=s.projects.map((p,i)=>{
   const left=remaining(p),status=p.cost===null?badge('Unpriced','amber'):left===0?badge('Paid','ok'):p.paid?badge('In progress','blue'):badge('Planned');
-  return '<tr><td>'+button('project:'+i,escapeHTML(p.name),'','rowname')+(p.done?'<small>Completed '+date(p.done)+'</small>':'')+'</td><td>'+status+'</td><td>'+(p.from?date(p.from,'tiny')+' – ':'')+dated(p)+'</td><td>'+precise(p.cost)+'</td><td>'+precise(p.paid)+'</td><td><b>'+(p.cost===null?'—':precise(left))+'</b></td><td>'+iconButton('project:'+i,'Edit '+p.name,'edit')+'</td></tr>';
+  const name=escapeHTML(p.name),act='project:'+i;
+  const label=(text,value='')=>'aria-label="'+text+' '+name+value+'" aria-haspopup="dialog"';
+  const field=(key,title,value)=>'<td><span class="projectLabel" aria-hidden="true">'+title+'</span>'+
+   button(act+':'+key,value,'','projectValue',label('Edit '+title.toLowerCase()+' for',', '+value)+' title="Edit '+title.toLowerCase()+'"')+'</td>';
+  return '<tr><td>'+button(act,name,'','rowname')+(p.done?'<small>Completed '+date(p.done)+'</small>':'')+'</td><td>'+status+'</td>'+
+   field('due','Payment month',(p.from?date(p.from,'tiny')+' – ':'')+dated(p))+
+   field('cost','Cost',p.cost===null?'Set cost':precise(p.cost))+field('paid','Paid',precise(p.paid))+
+   '<td><span class="projectLabel" aria-hidden="true">Remaining</span><b>'+(p.cost===null?'—':precise(left))+'</b></td>'+
+   '<td><div class="projectActions">'+button(act,'Edit','edit','outline',label('Edit'))+
+   button('delete-project:'+p.roadId,'Delete','bin','outline projectDelete',label('Delete'))+'</div></td></tr>';
  });
  return sectionHead('Projects','Track costs, payments and dates for the move to Thiès.','project:new','Add project')+
  totals([['Known costs',money(priced),m.missing?m.missing+' awaiting estimates':'All costs entered'],['Already paid',money(paid),'Before the forecast starts'],['Remaining',money(m.projectSum),Math.round(m.projectSum*s.rate).toLocaleString('en-US')+' CFA'],['Scheduled',money(m.scheduled),'Through '+date(m.end)]])+
  '<section class="panel ledger"><div class="heading"><h2>Project list</h2>'+button('plan','1 USD = '+s.rate+' CFA','slider','link')+'</div>'+
- (items.length?table(['Project','Status','Payment month','Cost','Paid','Remaining',''],items,'projects'):'<p class="empty">Add a project to include it in your plan.</p>')+
- '<div class="under">'+icon('info')+'<span>Open a project to record payments or spread the remaining cost over several months. '+(m.unscheduled?'<b>'+money(m.unscheduled)+'</b> is unscheduled. The plan sets this aside at the end of the forecast.':'')+'</span></div></section>';
+ (items.length?table(['Project','Status','Payment month','Cost','Paid','Remaining','Actions'],items,'projects'):'<p class="empty">Add a project to include it in your plan.</p>')+
+ (items.length?'<div class="under">'+icon('info')+'<span>Select a project name, payment month or amount to edit it. '+(m.unscheduled?'<b>'+money(m.unscheduled)+'</b> is unscheduled. The plan sets this aside at the end of the forecast.':'')+'</span></div>':'')+'</section>';
 }
 function debtComparison(d){
  const original=d.originalBalance??d.balance;

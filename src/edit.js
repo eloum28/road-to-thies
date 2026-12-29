@@ -113,6 +113,7 @@ function fields(key){
   note('The comparison allows up to $1,154 a week for up to 30 weeks under the 2026 limits. Confirm your actual award and 2027 rules. '+mass+' · '+duration);
  case 'project':return f('name','Project name',{full:true})+f('cost','Total cost',{slider:30000,hint:'Leave blank for an unpriced item.'})+
   f('paid','Already paid',{hint:'Included in the total cost.'})+
+  '<div class="projectBalance wide"><output id="projectRemaining" for="f-cost f-paid"></output>'+button('project-paid','Mark as paid','done','link')+'</div>'+
   (s.spouse===s.move?checkBox('linked','Pay the balance when we move to Thiès',['move','spouse'].includes(draft.due)):checkBox('linked','Pay the balance when I move',draft.due==='move')+checkBox('wifeLinked','Pay the balance when my wife moves',draft.due==='spouse'))+
   f('from','First payment (optional)',{hint:'Start here to split the balance evenly.'})+f('due','Final payment',{hint:'Leave both months blank to set the cost aside.'})+
   f('done','Completion month (optional)',{full:true})+f('note','Notes (optional)',{full:true})+
@@ -131,6 +132,9 @@ function updateConditional(){
    if(wifeLink)wifeLink.checked=draft.due==='spouse';
    $('#f-due').disabled=linked;
    if(linked)$('#f-due').value=s[draft.due];
+   const {cost,paid}=draft;
+   $('#projectRemaining').textContent=paid>cost?'Paid exceeds the total cost.':'Remaining '+(cost===null||paid===null?'—':precise(remaining(draft)));
+   modal.querySelector('[data-act="project-paid"]').disabled=cost===null||paid!==null&&cost<=paid;
  }
 }
 function bodyFields(){
@@ -145,16 +149,46 @@ function dialog(title,content,controls,editor=false){
  if(!modal.open)modal.showModal();
  if(editor)bodyFields();
 }
-function edit(kind,pos){
+function edit(kind,pos,field){
+ if(kind==='project'&&pos!=='new'&&!s.projects[pos])return;
  editing=kind in settings?'settings':kind;
  section=kind;index=pos==='new'?-1:Number(pos);confirming=false;
- const isPlan=editing==='settings',singular=kind==='debt'?'debt':'project';
+ const isPlan=editing==='settings';
  draft=isPlan?structuredClone(s):index>=0?structuredClone(s[kind+'s'][index]):kind==='project'?{name:'',cost:null,paid:0,from:'',due:'',done:'',note:''}:{name:'',balance:0,payment:null,apr:null,due:'',note:''};
+ showEditor(kind,field);
+}
+function showEditor(kind,field){
+ const isPlan=editing==='settings',singular=kind==='debt'?'debt':'project';
  const title=kind==='bridge'?'Before Social Security':isPlan?'Edit plan':(index<0?'Add ':'Edit ')+singular;
  const sectionTabs=isPlan&&kind!=='bridge'?'<div class="edittabs">'+Object.keys(settings).filter(k=>k!=='bridge').map(k=>button('tab:'+k,settings[k],'','')).join('')+'</div>':'';
  dialog(title,sectionTabs+'<div class="modalBody"><div class="fieldGrid"></div></div>',
-  (!isPlan&&index>=0?button('delete','Remove','bin','dangerLink'):'')+
+  (!isPlan&&index>=0?(kind==='project'?button('delete-project:'+draft.roadId,'Delete','bin','dangerLink projectDelete'):button('delete','Remove','bin','dangerLink')):'')+
   button('cancel','Cancel')+'<button class="primary" type="submit">'+(kind==='bridge'?'Save':isPlan?'Save plan':index<0?'Add '+singular:'Save changes')+'</button>',true);
+ if(kind==='project'&&field){
+  const input=$('#f-'+field);
+  if(input?.disabled)modal.querySelector('[name="wifeLinked"]:checked, [name="linked"]:checked')?.focus();
+  else if(input){input.focus();if(input.type==='number')input.select()}
+ }
+}
+function askProjectDelete(id){
+ const pos=s.projects.findIndex(p=>p.roadId===id),p=s.projects[pos];
+ if(!p||!rdIdOK(id))return;
+ const resume=modal.open;
+ if(resume&&(editing!=='project'||draft.roadId!==id||confirming))return;
+ if(!resume)draft=structuredClone(p);
+ editing=section='project';index=pos;confirming=true;
+ dialog('Delete project?',
+  '<div class="modalBody projectWarning"><strong>'+escapeHTML(p.name)+'</strong>'+
+  kv('Cost',p.cost===null?'Unpriced':precise(p.cost))+kv('Already paid',precise(p.paid))+
+  '<p>This will remove the project, its notes and its payment schedule from your plan. This can’t be undone.</p></div>',
+  button(resume?'resume-project':'cancel','Cancel')+'<button type="submit" class="primary confirmProjectDelete">Delete project</button>');
+ modal.querySelector('.actions button').focus();
+}
+function cancelEditor(){
+ if(modal.querySelector('[data-act="resume-project"]')){
+  confirming=false;showEditor('project');
+  modal.querySelector('.projectDelete').focus();
+ }else modal.close();
 }
 function showError(msg){$('#err').textContent=msg;$('#err').hidden=false}
 function changeField(target){
@@ -185,6 +219,7 @@ function saveEditor(){
   if(editing==='settings')v=draft;
   else if(editing==='project'||editing==='debt'){
     const a=v[editing+'s'];
+    if(editing==='project'&&(confirming||index>=0)&&(!draft.roadId||a[index]?.roadId!==draft.roadId))throw Error('This project changed. Close and reopen it.');
     if(confirming)a.splice(index,1);
     else {draft.name=draft.name.trim();if(index<0)a.push({...draft,roadId:rdNewId()});else a[index]=draft}
   }
@@ -193,7 +228,20 @@ function saveEditor(){
   if(editing==='debt'&&!confirming&&index>=0&&s.debts[index].originalBalance!=null&&draft.originalBalance==null)throw Error('Enter the original balance.');
   const checked=validate(v);
   const result=model(checked);
-  s=checked;m=result;if(editing==='import'&&tempNotebook!==undefined)notebook=tempNotebook;modal.close();persist();render();toast(saved?'Plan saved in this browser':'Changes in memory only. Export a backup.');
+  const isProject=editing==='project';
+  const projectScroll=isProject?$('.projects')?.scrollTop:0;
+  s=checked;m=result;if(editing==='import'&&tempNotebook!==undefined)notebook=tempNotebook;
+  modal.close();persist(isProject&&confirming?draft.roadId:undefined);render();
+  if(isProject){
+   const list=$('.projects');
+   if(list)list.scrollTop=projectScroll||0;
+   const row=index<0?s.projects.length-1:Math.min(index,s.projects.length-1);
+   const target=list?.querySelector('[data-act="project:'+row+'"]')||$('[data-act="project:new"]');
+   target?.focus({preventScroll:true});
+   if(index<0)target?.scrollIntoView({block:'nearest'});
+  }
+  const message=isProject?(confirming?'Project deleted':'Project saved'):'Plan saved in this browser';
+  toast(saved?message:'Changes in memory only. Export a backup.');
  }catch(e){showError(e.message)}
 }
 function confirmDialog(title,desc,submit){
