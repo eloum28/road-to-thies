@@ -134,9 +134,15 @@ The app is a monthly estimate. Exact withdrawal eligibility, taxes, and the avai
 
 Open **Notebook → What-If Calculator** above the topic list, **My apps → Quick access**, or the [calculator link](https://tm.gestionimo.com/#what-if). All three open the same calculator in TM Home. Use **Back to Notebook** to return to the current document or Freeform sheet.
 
-Amounts save automatically. Wait for **Synced** before switching devices. Open calculators check for changes about every six seconds, when the tab regains focus and when it reconnects. Different fields merge independently. If the same field changed on both devices, choose the amount to keep. **Reset** restores the original amounts and syncs them. If the connection drops, the calculator keeps pending edits in the account cache and retries after reconnecting. Keep the tab open if device storage is unavailable.
+Edit amounts directly or with the sliders. Amounts save automatically. Select **Edit rows** to rename items, add rows, reorder with the arrows, change sections or delete items. Select **Save changes** to apply the edits, or **Cancel** to discard them. New rows start at zero. Moving a row keeps its amount and changes how it counts.
 
-The hosted button follows the matching Quick access bookmark. The host checks the private HTML from `what-if-v1` against the digest in `src/what-if.js` and loads it in a sandbox. Keep the release and amounts out of this repository. The version 1 state uses 14 positions in release order with null for original amounts. Preserve slot order across releases or migrate the saved format. The separate `what-if-state` workspace row uses the same owner and PIN checks with revision-checked writes. Apply the `notebook_what_if_read_only` and `notebook_what_if_state_pin` policies before provisioning an account. Edits never modify the plan or notes.
+**Planned amounts** and **Other plans** both count toward total planned. The first subtotal includes only **Planned amounts**. Available funds equal **Starting funds** plus **Variables** minus **Deductions**. The result shows the surplus or shortfall.
+
+To set a new baseline, enter the amounts, open **Edit rows**, check **Use current amounts as my reset defaults** and select **Save changes**. **Reset** asks for confirmation and restores those amounts while preserving row names, sections and order.
+
+Wait for **Synced** before switching devices. Open calculators check for changes about every six seconds, when the tab regains focus and when it reconnects. Independent amount edits merge automatically. If the same amount or the row structure changed on both devices, choose which version to keep. Offline changes retry after reconnecting. Keep the tab open if device storage is unavailable.
+
+The hosted button follows the matching Quick access bookmark. The host verifies the private HTML from `what-if-v1` against the digest in `src/what-if.js` and runs the editable controls inside its sandbox. Keep the release and personal settings out of this repository. Version 2 of `what-if-state` retains the 14 original positions with null for original amounts. The layout references those positions or stable custom IDs, with additional amounts keyed by custom ID. Version 1 records and cached edits remain readable. The state uses the same owner and PIN checks with revision-checked writes. Apply the `notebook_what_if_read_only` and `notebook_what_if_state_pin` policies before provisioning an account. Calculator edits never modify the plan or notes.
 
 ## Solar planner in TM Home
 

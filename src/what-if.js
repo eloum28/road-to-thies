@@ -1,4 +1,4 @@
-// The private release and the owner's mutable calculator amounts are separate.
+// The private release and the owner's editable calculator rows are separate.
 // Neither account credentials nor notebook contents enter the sandbox.
 let whatIfSession=null;
 function whatIfLink(){
@@ -56,9 +56,11 @@ async function whatIfDocument(html){
  if(hex!=='f20be2bcb31b5ca9530f1424b0810d4b559a9bf839785693f763161804a3e23c')throw Error('Unknown calculator');
  const policy=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">`;
  const adapter=/*what-if-frame*/;
- return html.replace('<head>','<head>'+policy)
-  .replace('controls.push(()=>set(initial))','controls.push((amount=initial)=>set(amount))')
-  .replace('</body>',()=>'<script>'+adapter+'<\/script></body>');
+ // Keep the verified template, original entries and formatters. The adapter
+ // replaces the release's fixed formula and controls, never the user's data.
+ const start=html.indexOf('const data={};'),end=html.indexOf('<\/script>',start);
+ if(start<0||end<0)throw Error('Unsupported calculator');
+ return (html.slice(0,start)+adapter+html.slice(end)).replace('<head>','<head>'+policy);
 }
 async function openWhatIf(){
  const id=cloudUser?.id;
@@ -91,19 +93,25 @@ async function openWhatIf(){
   const conflict=store.collisions[0];
   review.hidden=!conflict||!fields;
   if(!review.hidden){
-   const {index,value}=conflict,{label,initial}=fields[index];
-   review.dataset.index=String(index);
-   review.querySelector('span').textContent=label+' changed on both devices. Which amount should sync?';
-   review.querySelector('[data-keep=here]').textContent='This device '+money(value??initial);
-   review.querySelector('[data-keep=there]').textContent='Other device '+money(store.base[index]??initial);
+   const {index,value}=conflict;
+   const label=store.layout?.find(row=>row.id===index)?.label||fields[index]?.label||'Amount';
+   const amount=n=>money(n??fields[index]?.initial??0);
+   const layout=index==='layout';
+   review.dataset.index=JSON.stringify(index);
+   review.querySelector('span').textContent=layout?'Rows changed on both devices. Which set should sync?':
+    label+' changed on both devices. Which amount should sync?';
+   const count=rows=>(rows||fields).length+' rows';
+   review.querySelector('[data-keep=here]').textContent='This device · '+(layout?count(store.layout):amount(value));
+   review.querySelector('[data-keep=there]').textContent='Other device · '+(layout?count(store.remoteLayout):amount(store.remoteValue(index)));
   }
   if(!store.ready){
    if(store.offline)info.textContent='Waiting for your saved amounts. Reconnect to continue.';
    return;
   }
   if(!ready)return;
-  const values=store.values,stamp=seq+':'+JSON.stringify(values);
-  if(last!==stamp){last=stamp;port.postMessage({values,seq})}
+  const state={values:store.values,layout:store.layout,extra:store.extra,seq};
+  const stamp=JSON.stringify(state);
+  if(last!==stamp){last=stamp;port.postMessage(state)}
  }
  function receive({data:msg}){
   if(!active()||!msg||session!==whatIfSession)return;
@@ -116,8 +124,15 @@ async function openWhatIf(){
   }
   if(msg.op==='painted'&&store.ready){info.hidden=true;frame.hidden=false;return}
   if(!ready||!store.ready||!Number.isSafeInteger(msg.seq)||msg.seq!==seq+1)return;
-  if(msg.op==='reset'){seq=msg.seq;store.reset()}
-  else if(msg.op==='edit'&&store.valid(msg.index,msg.value)){seq=msg.seq;store.edit(msg.index,msg.value)}
+  seq=msg.seq;
+  if(msg.op==='layout'){
+   // Avoid silently replacing changes received while the editor was open.
+   if(JSON.stringify(msg.before)!==JSON.stringify(store.layout)||!store.setLayout(msg.layout)){
+    port.postMessage({seq,error:'Check your row names and try again. If rows changed elsewhere, cancel and reopen the editor.'});
+   }
+  }else if(msg.op==='reset')store.reset();
+  else if(msg.op==='edit'&&store.valid(msg.index,msg.value))store.edit(msg.index,msg.value);
+  paint(store);
  }
  dialog.onclose=()=>{
   port?.close();
@@ -129,7 +144,7 @@ async function openWhatIf(){
  dialog.querySelector('button').onclick=back;
  review.onclick=e=>{
   const keep=e.target.dataset.keep;
-  if(keep&&active())session.store.resolve(Number(review.dataset.index),keep==='here');
+  if(keep&&active()&&!review.hidden)session.store.resolve(JSON.parse(review.dataset.index),keep==='here');
  };
  document.body.append(dialog);
  dialog.showModal();
