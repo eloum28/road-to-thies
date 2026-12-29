@@ -103,6 +103,7 @@ function notebookView(){
  '<section class="panel notebookShell" aria-label="Personal notes">'+
  '<aside class="noteSidebar"><div class="noteSidebarHead"><h2>Topics</h2>'+button('note-add','Add topic','plus','noteAdd')+'</div>'+
  '<a id="noteSolar" data-hosted href="#solar"'+(typeof solarLinked==='function'&&solarLinked()?'':' hidden')+'>'+icon('solar',20)+'Solar planner'+icon('next',16)+'</a>'+
+ '<button type="button" id="noteWhatIf" data-hosted data-act="note-what-if" aria-haspopup="dialog"'+(typeof whatIfLink==='function'&&whatIfLink()?'':' hidden')+'>'+icon('calculator',20)+'What-If Calculator'+icon('next',16)+'</button>'+
  '<form id="newTopicForm" hidden><label for="newTopic">New topic</label><input id="newTopic" name="topic" maxlength="120" placeholder="Topic name" required><div class="newTopicActions">'+button('note-cancel','Cancel','','link')+'<button class="primary" type="submit">Add</button></div></form>'+
  '<div id="noteTopics" aria-label="Notebook topics">'+notebook.topics.map(t=>{
     const preview=noteExcerpt(t);
@@ -115,6 +116,7 @@ function notebookView(){
  '<div id="noteHost">'+escapeHTML(topic.text)+'</div><small id="noteLimit" role="status" hidden>20,000 character limit reached.</small></div><div id="freeform" hidden></div></div></section>';
 }
 function notebookAction(key,id){
+ if(key==='note-what-if'){void openWhatIf();return}
  if(key==='note-up'||key==='note-down'){
   if(moveTopic(notebook,notebook.selected,key==='note-up'?-1:1)){
    persist();

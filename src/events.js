@@ -34,6 +34,7 @@ function updateStorageLabel(){
  $('#storage').innerHTML=icon('lock',14)+(cloudUser?escapeHTML(cloudText()):saved?'Stored on this device':loadIssue?'Browser storage unavailable or unreadable. Check your backup.':'Unsaved changes · Export a backup');
 }
 function render(){
+ if(typeof dismissWhatIf==='function')dismissWhatIf();
  endDictation(true);
  calendarBeforeRender();
  view=(Object.hasOwn(tabs,location.hash.slice(1))||Object.hasOwn(workApps,location.hash.slice(1)))?location.hash.slice(1):'home';
@@ -112,7 +113,7 @@ $('#importer').onchange=async e=>{
 };
 modal.addEventListener('input',e=>changeField(e.target));
 modal.addEventListener('submit',e=>{e.preventDefault();saveEditor()});
-window.addEventListener('keydown',e=>{if(e.key==='Escape'){fileMenu(false);const form=$('#renameTopicForm');if(form&&!form.hidden)notebookAction('note-rename-cancel')}});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#whatIfDialog')?.open){fileMenu(false);const form=$('#renameTopicForm');if(form&&!form.hidden)notebookAction('note-rename-cancel')}});
 window.addEventListener('resize',drawChart);
 window.addEventListener('hashchange',()=>{modal.close();$('#homeDialog').close();setNav(false);render();scrollTo(0,0)});
 render();

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test.mjs && node test-ink.mjs && node test-freeform.mjs && node test-free-sync.mjs && node test-dictation.mjs && node test-cloud.mjs && node test-pin-cache.mjs && node test-account-pin.mjs && node test-calendar.mjs && node test-workspace.mjs && node test-home.mjs && node test-api-cities.mjs && node test-search.mjs && node test-solar.mjs && node build.mjs"
+    "test": "node test.mjs && node test-ink.mjs && node test-freeform.mjs && node test-free-sync.mjs && node test-dictation.mjs && node test-cloud.mjs && node test-pin-cache.mjs && node test-account-pin.mjs && node test-calendar.mjs && node test-workspace.mjs && node test-home.mjs && node test-api-cities.mjs && node test-search.mjs && node test-solar.mjs && node test-what-if.mjs && node build.mjs"
   },
   "engines": {
     "node": "22.x"
