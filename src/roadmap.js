@@ -71,14 +71,16 @@ function cleanTopicAppearance(value){
  return result;
 }
 function topicLabel(title,appearance){
- const prefix=appearance?.emoji?'<span class="topicEmoji" aria-hidden="true">'+escapeHTML(appearance.emoji)+'</span>':'';
+ const prefix=appearance?.emoji&&!title.startsWith(appearance.emoji)?'<span class="topicEmoji" aria-hidden="true">'+escapeHTML(appearance.emoji)+'</span>':'';
  return prefix+escapeHTML(title);
 }
 function topicTint(appearance){
  return topicColors.includes(appearance?.color)?' data-topic-color="'+appearance.color+'"':'';
 }
 function migrateNotebook(legacy,provided){
- const topics=noteTopics.map(([id,title])=>({id,title,text:''}));
+ // Older backups omit some starter topics. Only skip explicitly removed starters.
+ const removed=new Set(Array.isArray(provided?.topics)&&Array.isArray(provided.removedDefaults)?provided.removedDefaults:[]);
+ const topics=noteTopics.filter(([id])=>!removed.has(id)).map(([id,title])=>({id,title,text:''}));
  const valid=new Set(topics.map(t=>t.id));
  if(provided&&Array.isArray(provided.topics)){
    const order=new Map();
@@ -112,18 +114,32 @@ function migrateNotebook(legacy,provided){
    const living=legacy.living;
    if(living&&typeof living.need==='number')append('living','Previous monthly expense estimate: $'+living.need.toLocaleString('en-US'));
  }
- const book={topics,selected:topics.some(t=>t.id===provided?.selected)?provided.selected:topics[0].id};
+ const book={topics,selected:topics.some(t=>t.id===provided?.selected)?provided.selected:topics[0]?.id||''};
+ const missing=noteTopics.map(([id])=>id).filter(id=>!valid.has(id));
+ if(missing.length)book.removedDefaults=missing;
  if(provided&&Object.hasOwn(provided,'calendar'))book.calendar=cleanCalendar(provided.calendar);
  return book;
 }
 function noteCurrent(book){return book.topics.find(t=>t.id===book.selected)||book.topics[0]}
+function withoutNotebookTopic(book,id){
+ const index=book.topics.findIndex(t=>t.id===id);
+ if(index<0)return null;
+ const topics=book.topics.filter(t=>t.id!==id);
+ const next={...book,topics};
+ if(book.selected===id)next.selected=(topics[index]||topics[index-1])?.id||'';
+ if(noteTopics.some(([key])=>key===id)){
+  next.removedDefaults=noteTopics.map(([key])=>key).filter(key=>key===id||book.removedDefaults?.includes(key));
+ }
+ if(book.calendar)next.calendar=book.calendar.map(e=>e.topic===id?{...e,topic:''}:e);
+ return next;
+}
 function noteExcerpt(t){
  const words=[t.text,...(t.board?.boxes||[]).map(b=>b.text||b.name)].join(' ').trim();
  return words.replaceAll('\uFFFC',' [Attachment] ').replace(/\s+/g,' ').slice(0,90)||(t.board?.strokes.length?'Handwritten note':'');
 }
 function notebookView(){
  const topic=noteCurrent(notebook),position=notebook.topics.indexOf(topic);
- return '<section class="notebookIntro"><h1>Notebook</h1><p>Move to Thiès <b>'+escapeHTML(date(s.move))+'</b></p></section>'+
+ const sidebar='<section class="notebookIntro"><h1>Notebook</h1><p>Move to Thiès <b>'+escapeHTML(date(s.move))+'</b></p></section>'+
  '<section class="panel notebookShell" aria-label="Personal notes">'+
  '<aside class="noteSidebar"><div class="noteSidebarHead"><h2>Topics</h2>'+button('note-add','Add topic','plus','noteAdd')+'</div>'+
  '<a id="noteSolar" data-hosted href="#solar"'+(typeof solarLinked==='function'&&solarLinked()?'':' hidden')+'>'+icon('solar',20)+'Solar planner'+icon('next',16)+'</a>'+
@@ -132,12 +148,15 @@ function notebookView(){
  '<div id="noteTopics" aria-label="Notebook topics">'+notebook.topics.map(t=>{
     const preview=noteExcerpt(t);
     return '<button type="button" class="noteTopic" data-act="note-select:'+t.id+'" aria-current="'+(t.id===topic.id)+'"'+topicTint(t.appearance)+'><span class="topicName">'+topicLabel(t.title,t.appearance)+'</span><small class="notePreview" '+(preview?'':'hidden')+'>'+escapeHTML(preview)+'</small></button>';
- }).join('')+'</div></aside>'+
- '<div class="noteBody"><div class="noteBodyHead"><h2 id="noteHeading"'+topicTint(topic.appearance)+'>'+topicLabel(topic.title,topic.appearance)+'</h2><div class="noteTitleActions">'+
+ }).join('')+'</div></aside>';
+ if(!topic)return sidebar+'<div class="noteBody noteEmpty"><h2>No topics yet</h2>'+button('note-add','Add a topic','plus','primary')+'</div></section>';
+ return sidebar+'<div class="noteBody"><div class="noteBodyHead"><h2 id="noteHeading"'+topicTint(topic.appearance)+'>'+topicLabel(topic.title,topic.appearance)+'</h2><div class="noteTitleActions">'+
  button('note-up','↑','','moveTopic','aria-label="Move topic up" title="Move topic up" '+(position===0?'disabled':''))+
  button('note-down','↓','','moveTopic','aria-label="Move topic down" title="Move topic down" '+(position===notebook.topics.length-1?'disabled':''))+
  button('note-appearance','Color &amp; emoji','palette','noteRename topicStyleButton','aria-haspopup="dialog"')+
- button('note-rename','Rename','edit','noteRename','id="renameTopicButton" aria-controls="renameTopicForm" aria-expanded="false"')+'<span class="noteSave" id="noteSave" aria-live="polite">'+(saved?'Saved':'Not saved — export a backup')+'</span></div></div>'+
+ button('note-rename','Rename','edit','noteRename','id="renameTopicButton" aria-controls="renameTopicForm" aria-expanded="false"')+
+ button('note-delete','Delete','bin','noteRename topicDelete','aria-label="Delete topic" aria-haspopup="dialog"')+
+ '<span class="noteSave" id="noteSave" aria-live="polite">'+(saved?'Saved':'Not saved — export a backup')+'</span></div></div>'+
  (typeof calendarNotebookBar==='function'?calendarNotebookBar(topic):'')+
  '<form id="renameTopicForm" hidden><label for="renameTopic">Topic name</label><div class="renameTopicFields"><input id="renameTopic" name="title" maxlength="120" required value="'+escapeHTML(topic.title)+'">'+button('note-rename-cancel','Cancel','','outline')+'<button class="primary" type="submit">Save name</button></div><p id="renameTopicError" role="alert" hidden></p></form>'+
  '<div id="noteModes"></div><div class="noteDocument">'+dictationToolbar()+formatBar()+
@@ -206,7 +225,36 @@ function openTopicAppearance(){
  };
  paint();
 }
+function askTopicDelete(){
+ const topic=noteCurrent(notebook);
+ if(!topic||modal.open)return;
+ const count=calendarEntries().filter(e=>e.topic===topic.id).length;
+ const linked=count===1?'The linked event will stay on your calendar.':count+' linked events will stay on your calendar.';
+ dialog('Delete topic?',
+  '<div class="modalBody projectWarning"><strong>'+topicLabel(topic.title,topic.appearance)+'</strong>'+
+  '<p>This will permanently delete this topic, including its notes, attachments and Freeform page.</p>'+
+  (count?'<p>'+linked+'</p>':'')+'</div>',
+  button('cancel','Cancel')+'<button type="submit" class="primary confirmProjectDelete">Delete topic</button>');
+ modal.querySelector('.actions button').focus();
+ modal.querySelector('form').onsubmit=e=>{
+  e.preventDefault();e.stopPropagation();
+  if(!modal.open||view!=='roadmap'||topic!==noteCurrent(notebook)||window.tmPin?.locked){modal.close();return}
+  if(loadIssue&&!cloudEngine?.ready){showError('Storage unavailable. Check your saved notebook before deleting a topic.');return}
+  endDictation(true);
+  const previous=notebook;
+  notebook=withoutNotebookTopic(previous,topic.id);
+  persist();
+  if(!saved&&!cloudEngine?.ready){
+   notebook=previous;
+   showError('Could not save on this device. Your topic was kept.');return;
+  }
+  modal.close();render();
+  ($('.noteTopic[aria-current="true"]')||$('.noteAdd')).focus({preventScroll:true});
+  toast('Topic deleted.');
+ };
+}
 function notebookAction(key,id){
+ if(key==='note-delete'){askTopicDelete();return}
  if(key==='note-appearance'){openTopicAppearance();return}
  if(key==='note-what-if'){void openWhatIf();return}
  if(key==='note-up'||key==='note-down'){

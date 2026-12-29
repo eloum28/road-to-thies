@@ -111,7 +111,7 @@ function calNote(e){
   const populated=notebook.topics.filter(t=>t.text.trim()||t.board?.boxes.length||t.board?.strokes.length);
   const topics=(populated.length?populated:notebook.topics).slice(0,5);
   return `<div class="cal-empty-note"><span class="cal-kicker">From your notebook</span>
-   <h2>Schedule by topic</h2><p>Choose a topic to link a new event to your notes.</p>
+   <h2>Schedule by topic</h2><p>${topics.length?'Choose a topic to link a new event to your notes.':'Add a topic in Notebook to link it to an event.'}</p>
    ${topics.map(t=>calBtn('schedule',t.id,icon('folder',17)+`<span>${escapeHTML(t.title)}</span>`+icon('plus',16),'cal-pick')).join('')}
    <a href="#roadmap">Open notebook ${icon('next',15)}</a></div>`;
  }

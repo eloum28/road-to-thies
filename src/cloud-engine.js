@@ -13,6 +13,23 @@ function topicSnapshot({appearance,board,...rest}){
  if(board)rest.board=board;
  return rest;
 }
+function notebookSnapshot({topics,removedDefaults,calendar}){
+ return {topics,...(removedDefaults?.length?{removedDefaults:[...removedDefaults]}:{}),...(calendar?{calendar}:{})};
+}
+// An older tab can recreate deleted starters. Only discard pristine placeholders.
+// A rename, note, drawing or appearance change makes the topic a real edit.
+function restoreDefaultRemovals(book,source){
+ if(book.removedDefaults||!source.removedDefaults)return book;
+ const removedDefaults=source.removedDefaults.filter(id=>{
+  const topic=book.topics.find(t=>t.id===id);
+  const title=noteTopics.find(([key])=>key===id)?.[1];
+  return !topic||cloudEqual(topic,{id,title,text:''});
+ });
+ if(!removedDefaults.length)return book;
+ const topics=book.topics.filter(t=>!removedDefaults.includes(t.id));
+ const calendar=book.calendar?.map(e=>removedDefaults.includes(e.topic)?{...e,topic:''}:e);
+ return notebookSnapshot({topics,removedDefaults,calendar});
+}
 // Older apps omit fields. An empty appearance or board explicitly clears it.
 // Keep the receiving copy's order, text and membership. Only copy changed topics.
 function restoreTopicFields(topics,source){
@@ -29,9 +46,10 @@ function restoreTopicFields(topics,source){
  });
  return result;
 }
-function restoreOptional(payload,source){
- const topics=restoreTopicFields(payload.notebook.topics,source.notebook.topics);
- if(topics!==payload.notebook.topics)payload={...payload,notebook:{...payload.notebook,topics}};
+function restoreOptional(payload,source,checkDefaults=false){
+ const book=checkDefaults?restoreDefaultRemovals(payload.notebook,source.notebook):payload.notebook;
+ const topics=restoreTopicFields(book.topics,source.notebook.topics);
+ if(book!==payload.notebook||topics!==book.topics)payload={...payload,notebook:{...book,topics}};
  if(payload.plan.investment!=null||source.plan.investment==null)return payload;
  return {...payload,plan:cloudPlanPatch(payload.plan,{investment:source.plan.investment})};
 }
@@ -71,13 +89,13 @@ class PlanSync {
   const investment=this.payload.plan.investment,remoteInvestment=row.payload.plan.investment;
   const keepInvestment=investment!=null&&(this.dirty||remoteInvestment==null)&&!cloudEqual(investment,remoteInvestment);
   // Calendar-only edits on a blank financial plan must never replace populated cloud notes.
-  const local=this.payload.notebook,remote=row.payload.notebook;
+  const remote=row.payload.notebook;
+  const local=this.revision?restoreDefaultRemovals(this.payload.notebook,remote):this.payload.notebook;
   const topics=restoreTopicFields(local.topics,remote.topics);
   const keepNotes=!this.hooks.blankNotes({topics:local.topics})&&!cloudEqual(topics,remote.topics);
   const keepCalendar=local.calendar&&(local.calendar.length||this.revision&&this.dirty)&&!cloudEqual(local.calendar,remote.calendar);
   if(!keepNotes&&!keepCalendar&&!entered&&!keepInvestment){this.accept(row);return true}
-  const notebook={...remote};
-  if(keepNotes)notebook.topics=topics;
+  const notebook=keepNotes?notebookSnapshot({...local,topics,calendar:remote.calendar}):{...remote};
   if(keepCalendar)notebook.calendar=local.calendar;
   const plan=cloudPlanPatch(row.payload.plan,{...(entered?{bridgeTotal:localTotal}:{}),...(keepInvestment?{investment}:{})});
   this.payload={plan,notebook};
@@ -142,7 +160,7 @@ class PlanSync {
   }
   // An older client may have filtered optional fields from its account cache.
   if(row.revision===this.revision&&this.dirty){
-   const restored=restoreOptional(this.payload,row.payload);
+   const restored=restoreOptional(this.payload,row.payload,true);
    if(restored!==this.payload){this.payload=restored;this.cache();this.hooks.apply(restored)}
    if(!this.payload.notebook.calendar&&row.payload.notebook.calendar){
     this.payload={...this.payload,notebook:{...this.payload.notebook,calendar:row.payload.notebook.calendar}};
@@ -157,13 +175,13 @@ class PlanSync {
   if(this.dirty){this.conflict=row;this.cache();return}
   if(!this.hooks.canApply()){
    // A focused form may defer refreshing a legacy cache until after a local edit.
-   this.checkOptional=restoreOptional(this.payload,row.payload)!==this.payload;
+   this.checkOptional=restoreOptional(this.payload,row.payload,true)!==this.payload;
    return;
   }
   // A pre-calendar app may have synced newer notes without the field. Restore it
   // only from this account's cache. An explicit [] from a newer app always wins.
   const calendar=this.payload.notebook.calendar;
-  let restored=restoreOptional(row.payload,this.payload);
+  let restored=restoreOptional(row.payload,this.payload,true);
   if(calendar?.length&&!row.payload.notebook.calendar){
    restored={...restored,notebook:{...restored.notebook,calendar}};
   }

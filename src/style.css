@@ -396,6 +396,9 @@ input[type=checkbox]{width:17px;height:17px;margin:0}
 .noteTitleActions{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
 .noteRename{color:var(--teal);font-size:.83rem;min-height:32px;padding:4px 2px}
 .noteRename svg{width:15px}
+.topicDelete{color:var(--danger);padding:5px 9px;border:1px solid #e7cfcc;border-radius:6px}
+.topicDelete:hover{background:#fff3f1;border-color:#c28a84}
+.noteEmpty{align-items:center;justify-content:center;gap:16px;min-height:200px}
 .topicStyleButton{padding:5px 9px;background:#f3f7fd;border:1px solid #d6e1f1;border-radius:6px}
 .topicStyleButton:hover{background:#e8f0fc}
 .topicStyleButton svg{width:17px}

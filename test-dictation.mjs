@@ -147,6 +147,7 @@ complete('Find my notes.','en');
 assert.equal(savedNotes.at(-1),'Keep this.\n\nBonjour. Typed. Find my notes.');
 assert.equal(run('dictationSession'),null);
 fields['#calDialog'].open=true;
+ctx.noteCurrent=()=>undefined; // Calendar dictation also works after deleting the last topic.
 const title=fields['#calTitle'],draft=fields['#calNote'];
 title.type='text';title.maxLength=160;title.value='Workshop';
 draft.maxLength=20000;
