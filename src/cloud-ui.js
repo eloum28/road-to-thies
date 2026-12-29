@@ -2,7 +2,7 @@
 let cloudClient=null,cloudEngine=null,cloudUser=null,cloudTimer=null,cloudDialog=null,cloudLoginMessage='',cloudSigningOut=false;
 const cloudCacheKey=id=>storeKey+'.account.'+id;
 function getSyncPayload(plan=s,book=notebook){
- return {plan:{...plan,itineraryVersion:2},notebook:{topics:book.topics.map(({board,...t})=>board?{...t,board}:t),...(book.calendar?{calendar:cleanCalendar(book.calendar)}:{})}};
+ return {plan:{...plan,itineraryVersion:2},notebook:{topics:book.topics.map(topicSnapshot),...(book.calendar?{calendar:cleanCalendar(book.calendar)}:{})}};
 }
 function cleanSyncPayload(raw){
  if(!raw||typeof raw!=='object'||!raw.plan||!raw.notebook||!Array.isArray(raw.notebook.topics))throw Error('Invalid cloud plan.');

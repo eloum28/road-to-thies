@@ -54,6 +54,29 @@ function formatBar(){
  ['yellow','green','pink','blue','orange'].map(c=>'<button type="button" data-format="highlight" data-value="'+c+'" title="Highlight '+c+'" aria-label="Highlight '+c+'"><span class="note-highlight-'+c+'"></span></button>').join('')+
  '<button type="button" data-format="clear" title="Clear formatting">Clear formatting</button></div>';
 }
+const topicColors=['blue','teal','green','gold','orange','red','pink','purple','slate'];
+const topicEmojiChoices=[
+ ['🎯','Target'],['📌','Pin'],['⭐','Star'],['💡','Idea'],['📝','Notes'],
+ ['📅','Calendar'],['⏰','Alarm'],['✅','Done'],['🔴','Red circle'],['❤️','Heart'],
+ ['🏠','Home'],['🔑','Key'],['🚗','Car'],['📦','Package'],['✈️','Travel'],
+ ['🌍','Globe'],['💰','Savings'],['💳','Card'],['☀️','Sun'],['🕋','Kaaba']
+];
+// One pictograph (including joined emoji and skin tones), flag, or keycap.
+const topicEmojiPattern=/^(?:\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*|\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3)$/u;
+function cleanTopicAppearance(value){
+ const result={};
+ if(topicColors.includes(value?.color))result.color=value.color;
+ const emoji=typeof value?.emoji==='string'?value.emoji.trim():'';
+ if(emoji.length<=48&&topicEmojiPattern.test(emoji))result.emoji=emoji;
+ return result;
+}
+function topicLabel(title,appearance){
+ const prefix=appearance?.emoji?'<span class="topicEmoji" aria-hidden="true">'+escapeHTML(appearance.emoji)+'</span>':'';
+ return prefix+escapeHTML(title);
+}
+function topicTint(appearance){
+ return topicColors.includes(appearance?.color)?' data-topic-color="'+appearance.color+'"':'';
+}
 function migrateNotebook(legacy,provided){
  const topics=noteTopics.map(([id,title])=>({id,title,text:''}));
  const valid=new Set(topics.map(t=>t.id));
@@ -71,6 +94,7 @@ function migrateNotebook(legacy,provided){
      if(title)topic.title=title;
      topic.text=noteText(item.text);
      if(styles.length)topic.styles=styles;
+     if(Object.hasOwn(item,'appearance'))topic.appearance=cleanTopicAppearance(item.appearance);
      if(Object.hasOwn(item,'board'))topic.board=cleanBoard(item.board);
      if(!existing){topics.push(topic);valid.add(item.id)}
    }
@@ -107,15 +131,83 @@ function notebookView(){
  '<form id="newTopicForm" hidden><label for="newTopic">New topic</label><input id="newTopic" name="topic" maxlength="120" placeholder="Topic name" required><div class="newTopicActions">'+button('note-cancel','Cancel','','link')+'<button class="primary" type="submit">Add</button></div></form>'+
  '<div id="noteTopics" aria-label="Notebook topics">'+notebook.topics.map(t=>{
     const preview=noteExcerpt(t);
-    return '<button type="button" class="noteTopic" data-act="note-select:'+t.id+'" aria-current="'+(t.id===topic.id)+'"><span>'+escapeHTML(t.title)+'</span><small class="notePreview" '+(preview?'':'hidden')+'>'+escapeHTML(preview)+'</small></button>';
+    return '<button type="button" class="noteTopic" data-act="note-select:'+t.id+'" aria-current="'+(t.id===topic.id)+'"'+topicTint(t.appearance)+'><span class="topicName">'+topicLabel(t.title,t.appearance)+'</span><small class="notePreview" '+(preview?'':'hidden')+'>'+escapeHTML(preview)+'</small></button>';
  }).join('')+'</div></aside>'+
- '<div class="noteBody"><div class="noteBodyHead"><h2 id="noteHeading">'+escapeHTML(topic.title)+'</h2><div class="noteTitleActions">'+button('note-up','↑','','moveTopic','aria-label="Move topic up" title="Move topic up" '+(position===0?'disabled':''))+button('note-down','↓','','moveTopic','aria-label="Move topic down" title="Move topic down" '+(position===notebook.topics.length-1?'disabled':''))+''+button('note-rename','Rename','edit','noteRename','id="renameTopicButton" aria-controls="renameTopicForm" aria-expanded="false"')+'<span class="noteSave" id="noteSave" aria-live="polite">'+(saved?'Saved':'Not saved — export a backup')+'</span></div></div>'+
+ '<div class="noteBody"><div class="noteBodyHead"><h2 id="noteHeading"'+topicTint(topic.appearance)+'>'+topicLabel(topic.title,topic.appearance)+'</h2><div class="noteTitleActions">'+
+ button('note-up','↑','','moveTopic','aria-label="Move topic up" title="Move topic up" '+(position===0?'disabled':''))+
+ button('note-down','↓','','moveTopic','aria-label="Move topic down" title="Move topic down" '+(position===notebook.topics.length-1?'disabled':''))+
+ button('note-appearance','Color &amp; emoji','palette','noteRename topicStyleButton','aria-haspopup="dialog"')+
+ button('note-rename','Rename','edit','noteRename','id="renameTopicButton" aria-controls="renameTopicForm" aria-expanded="false"')+'<span class="noteSave" id="noteSave" aria-live="polite">'+(saved?'Saved':'Not saved — export a backup')+'</span></div></div>'+
  (typeof calendarNotebookBar==='function'?calendarNotebookBar(topic):'')+
  '<form id="renameTopicForm" hidden><label for="renameTopic">Topic name</label><div class="renameTopicFields"><input id="renameTopic" name="title" maxlength="120" required value="'+escapeHTML(topic.title)+'">'+button('note-rename-cancel','Cancel','','outline')+'<button class="primary" type="submit">Save name</button></div><p id="renameTopicError" role="alert" hidden></p></form>'+
  '<div id="noteModes"></div><div class="noteDocument">'+dictationToolbar()+formatBar()+
  '<div id="noteHost">'+escapeHTML(topic.text)+'</div><small id="noteLimit" role="status" hidden>20,000 character limit reached.</small></div><div id="freeform" hidden></div></div></section>';
 }
+function openTopicAppearance(){
+ const topic=noteCurrent(notebook),current=topic.appearance||{};
+ let color=current.color||'';
+ const colorName=c=>c?c[0].toUpperCase()+c.slice(1):'Default';
+ const swatches=['',...topicColors].map(c=>
+  '<button type="button" data-swatch="'+c+'"'+topicTint({color:c})+' aria-label="'+colorName(c)+'" title="'+colorName(c)+'"><span>'+icon('done',19)+'</span></button>'
+ ).join('');
+ const choices=topicEmojiChoices.map(([emoji,name])=>
+  '<button type="button" data-emoji="'+emoji+'" title="'+name+'" aria-label="'+name+'">'+emoji+'</button>'
+ ).join('');
+ const preview=noteExcerpt(topic);
+ dialog('Topic color &amp; emoji',
+  '<div class="modalBody topicPicker">'+
+   '<div class="noteTopic topicExample"><span class="topicName"></span>'+(preview?'<small class="notePreview">'+escapeHTML(preview)+'</small>':'')+'</div>'+
+   '<div class="topicPickerTitle"><b id="topicColorTitle">Color</b><span id="topicColorName"></span></div>'+
+   '<div class="topicSwatches" role="group" aria-labelledby="topicColorTitle">'+swatches+'</div>'+
+   '<div class="topicPickerTitle"><b id="topicEmojiTitle">Emoji</b><button type="button" class="link" data-clear-emoji>Remove emoji</button></div>'+
+   '<div class="topicChoices" role="group" aria-labelledby="topicEmojiTitle">'+choices+'</div>'+
+   '<label class="topicCustom">Use your own emoji<input type="text" autocomplete="off" spellcheck="false" aria-describedby="err" placeholder="Paste one" maxlength="48" value="'+escapeHTML(current.emoji||'')+'"></label></div>',
+  '<button type="button" class="link" data-topic-reset>Reset</button>'+button('cancel','Cancel')+'<button type="submit" class="primary">Save</button>');
+ const form=modal.querySelector('form'),example=form.querySelector('.topicExample'),field=form.querySelector('.topicCustom input');
+ function paint(){
+  const next=cleanTopicAppearance({color,emoji:field.value});
+  if(color)example.dataset.topicColor=color;else delete example.dataset.topicColor;
+  example.querySelector('.topicName').innerHTML=topicLabel(topic.title,next);
+  form.querySelector('#topicColorName').textContent=colorName(color);
+  for(const b of form.querySelectorAll('[data-swatch]'))b.setAttribute('aria-pressed',String(b.dataset.swatch===color));
+  for(const b of form.querySelectorAll('[data-emoji]'))b.setAttribute('aria-pressed',String(b.dataset.emoji===next.emoji));
+  form.querySelector('[data-clear-emoji]').disabled=!field.value;
+  const invalid=!!field.value.trim()&&!next.emoji;
+  field.setAttribute('aria-invalid',String(invalid));
+  if(invalid)showError('Choose one emoji or leave the box empty.');else $('#err').hidden=true;
+  return invalid?null:next;
+ }
+ form.onclick=e=>{
+  const b=e.target.closest('button');
+  if(!b)return;
+  if(b.hasAttribute('data-swatch'))color=b.dataset.swatch;
+  else if(b.hasAttribute('data-emoji'))field.value=b.dataset.emoji;
+  else if(b.hasAttribute('data-clear-emoji'))field.value='';
+  else if(b.hasAttribute('data-topic-reset')){color='';field.value=''}
+  else return;
+  paint();
+ };
+ field.oninput=paint;
+ form.onsubmit=e=>{
+  e.preventDefault();e.stopPropagation();
+  const next=paint();
+  if(!next){field.focus();return}
+  if(view!=='roadmap'||topic!==noteCurrent(notebook)||window.tmPin?.locked){modal.close();return}
+  modal.close();
+  if(current.color===next.color&&current.emoji===next.emoji)return;
+  // Keep the mounted document and Freeform editor, including their undo history.
+  topic.appearance=next;
+  const row=$('.noteTopic[aria-current="true"]'),heading=$('#noteHeading');
+  for(const el of [row,heading]){
+   if(next.color)el.dataset.topicColor=next.color;else delete el.dataset.topicColor;
+  }
+  row.querySelector('.topicName').innerHTML=heading.innerHTML=topicLabel(topic.title,next);
+  persistNotebook();
+ };
+ paint();
+}
 function notebookAction(key,id){
+ if(key==='note-appearance'){openTopicAppearance();return}
  if(key==='note-what-if'){void openWhatIf();return}
  if(key==='note-up'||key==='note-down'){
   if(moveTopic(notebook,notebook.selected,key==='note-up'?-1:1)){

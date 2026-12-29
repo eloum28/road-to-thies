@@ -36,3 +36,32 @@ for(const bad of [null,{...board,version:2},{...board,boxes:null},{...board,stro
 ])assert.throws(()=>cleanBoard(bad),/Freeform/);
 assert.equal(JSON.stringify(blank),JSON.stringify(blankSyncPayload()));
 console.log('Freeform validation, previews, built-in and custom topics, backups and cloud round trips passed.');
+
+// Appearance is optional metadata. Changing it must leave note content and IDs intact.
+const {cleanTopicAppearance,topicLabel,topicTint}=c;
+for(const emoji of [...vm.runInContext('topicEmojiChoices.map(([glyph])=>glyph)',c),'🇸🇳','👩🏿‍💻','1️⃣']){
+ assert.deepEqual(structuredClone(cleanTopicAppearance({emoji})),{emoji});
+}
+for(const emoji of ['<img>','abc','🙂🙂','⭐ with text',42,{}]){
+ assert.deepEqual(structuredClone(cleanTopicAppearance({color:'red" onclick="bad',emoji})),{});
+}
+assert.equal(topicTint({color:'constructor'}),'');
+assert(!topicLabel('<img>',{emoji:'💡'}).includes('<img>'));
+const styled=migrateNotebook(null,payload.notebook);
+const first=styled.topics[0],custom=styled.topics.at(-1);
+first.appearance={color:'teal',emoji:'🎯'};
+custom.appearance={color:'purple'};
+custom.text='Sample';
+custom.styles=[[0,3,{bold:true}]];
+const snapshot=getSyncPayload(plan,styled);
+assert.equal(JSON.stringify(cleanSyncPayload(snapshot)),JSON.stringify(snapshot));
+const oldBackup=importNotebook(null,payload.notebook,styled);
+assert.deepEqual(oldBackup.topics[0].appearance,first.appearance);
+assert.deepEqual(oldBackup.topics.at(-1).appearance,custom.appearance);
+first.appearance={};
+const reset=importNotebook(null,styled,snapshot.notebook);
+assert.deepEqual(structuredClone(reset.topics[0].appearance),{});
+assert.deepEqual(structuredClone(reset.topics[0].board),board);
+assert.equal(snapshot.notebook.topics[0].appearance.emoji,'🎯');
+assert.equal(noteExcerpt(reset.topics[0]),noteExcerpt(payload.notebook.topics[0]));
+console.log('Topic color and emoji validation, snapshots, old backup import and reset passed.');
