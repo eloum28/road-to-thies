@@ -89,6 +89,7 @@ body:has(.ff-expanded){overflow:hidden}
  .notebookShell:has(#freeform:not([hidden])) #noteTopics{display:flex;width:100%;overflow-x:auto}
  .notebookShell:has(#freeform:not([hidden])) .noteTopic{flex:0 0 auto;min-height:37px;width:auto;max-width:220px;font-size:.85rem;padding:6px 12px;border:0;border-bottom:3px solid transparent}
  .notebookShell:has(#freeform:not([hidden])) .noteTopic[aria-current=true]{border-color:var(--teal)}
+ .notebookShell:has(#freeform:not([hidden])) .noteTopic[data-topic-color][aria-current=true]{border-color:var(--topic-hue);padding-right:28px;box-shadow:none}
  .notebookShell:has(#freeform:not([hidden])) .notePreview{display:none}
  .notebookShell:has(#freeform:not([hidden])) .noteBody:not(.ff-expanded){padding:14px}
 }

@@ -7,15 +7,30 @@ function cloudPlanPatch(plan,changes){
  for(const [k,v] of Object.entries({bridgeTotal,bridgeGap,investment,itineraryVersion}))if(v!==undefined)base[k]=v;
  return base;
 }
-// Older apps omit freeform data entirely. An empty board is an explicit erase.
-// Preserve the receiving copy's topic order, text and membership.
-function restoreTopicBoards(topics,source){
- const boards=new Map(source.filter(t=>t.board).map(t=>[t.id,t.board]));
- if(!boards.size||!topics.some(t=>!t.board&&boards.has(t.id)))return topics;
- return topics.map(t=>!t.board&&boards.has(t.id)?{...t,board:boards.get(t.id)}:t);
+// Match migrateNotebook's key order even when formatting is added after styling.
+function topicSnapshot({appearance,board,...rest}){
+ if(appearance)rest.appearance=appearance;
+ if(board)rest.board=board;
+ return rest;
+}
+// Older apps omit fields. An empty appearance or board explicitly clears it.
+// Keep the receiving copy's order, text and membership. Only copy changed topics.
+function restoreTopicFields(topics,source){
+ const saved=new Map(source.filter(t=>t.board||t.appearance).map(t=>[t.id,t]));
+ if(!saved.size)return topics;
+ let result=topics;
+ topics.forEach((t,i)=>{
+  const old=saved.get(t.id);
+  if(!old)return;
+  const appearance=t.appearance||old.appearance,board=t.board||old.board;
+  if(appearance===t.appearance&&board===t.board)return;
+  if(result===topics)result=topics.slice();
+  result[i]=topicSnapshot({...t,appearance,board});
+ });
+ return result;
 }
 function restoreOptional(payload,source){
- const topics=restoreTopicBoards(payload.notebook.topics,source.notebook.topics);
+ const topics=restoreTopicFields(payload.notebook.topics,source.notebook.topics);
  if(topics!==payload.notebook.topics)payload={...payload,notebook:{...payload.notebook,topics}};
  if(payload.plan.investment!=null||source.plan.investment==null)return payload;
  return {...payload,plan:cloudPlanPatch(payload.plan,{investment:source.plan.investment})};
@@ -57,7 +72,7 @@ class PlanSync {
   const keepInvestment=investment!=null&&(this.dirty||remoteInvestment==null)&&!cloudEqual(investment,remoteInvestment);
   // Calendar-only edits on a blank financial plan must never replace populated cloud notes.
   const local=this.payload.notebook,remote=row.payload.notebook;
-  const topics=restoreTopicBoards(local.topics,remote.topics);
+  const topics=restoreTopicFields(local.topics,remote.topics);
   const keepNotes=!this.hooks.blankNotes({topics:local.topics})&&!cloudEqual(topics,remote.topics);
   const keepCalendar=local.calendar&&(local.calendar.length||this.revision&&this.dirty)&&!cloudEqual(local.calendar,remote.calendar);
   if(!keepNotes&&!keepCalendar&&!entered&&!keepInvestment){this.accept(row);return true}

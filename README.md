@@ -26,6 +26,8 @@ A personal retirement notebook and transition calculator. Choose a topic, write 
 
 The hosted app requires an existing TM Home account. A signed-out browser shows sign-in before loading the workspace. Offline desktop copies continue to use local storage. No personal data is committed to GitHub.
 
+Choose a topic, then select **Color & emoji** beside **Rename**. Pick a color, choose an emoji or paste your own, and select **Save**. Choose **Default** to clear the color, **Remove emoji** to clear the symbol or **Reset** to clear both. The preview changes immediately. Only Save changes the topic. The title, notes and linked calendar entries stay the same.
+
 ## Freeform notes
 
 In **Notebook**, open a topic and select **Freeform**. With **Text** selected, tap anywhere to type, including on a picture. Drag the picture itself to move it. Drag the arrows to move a text box or the lower corner to resize it. Use **Picture** to add an image, or paste one while the sheet is focused. In **Move**, drag pictures or text boxes to reposition them, or drag empty space to scroll. **Expand** gives you more writing space.

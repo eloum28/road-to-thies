@@ -85,3 +85,35 @@ await guarded.resolve(false);
 assert.deepEqual(row.payload.plan,base.plan);
 assert.deepEqual(note(row.payload),{id:'a',text:'Device text',board:clear});
 console.log('Freeform sync, legacy cache, board recovery, explicit erase and conflict review passed.');
+
+// A color and emoji survive an older client's edit, even after a reorder.
+row={revision:40,payload:structuredClone(base)};
+const desktop=await device(),phone=await device();
+const styled=structuredClone(desktop.payload);
+const appearance={color:'teal',emoji:'🌍'};
+note(styled).appearance=appearance;
+desktop.edit(styled);await desktop.cycle();await phone.cycle();
+assert.deepEqual(note(phone.display).appearance,appearance);
+assert.deepEqual(note(phone.display).board,page);
+const previous=structuredClone(row.payload);
+delete note(previous).appearance;
+note(previous).text='Edited elsewhere';
+previous.notebook.topics.reverse();
+row={revision:row.revision+1,payload:previous};
+await phone.cycle();await phone.cycle();await desktop.cycle();
+assert.deepEqual(desktop.display.notebook.topics,[
+ {id:'b',text:'Second'},{id:'a',text:'Edited elsewhere',appearance,board:page}
+]);
+assert.equal(phone.dirty,false);
+
+// The reset is intentional, even when a legacy client omits the board.
+const reset=legacy();
+note(reset).appearance={};
+phone.edit(reset);await phone.cycle();await desktop.cycle();
+assert.deepEqual(note(desktop.display).appearance,{});
+assert.deepEqual(note(desktop.display).board,page);
+const syncedRevision=row.revision;
+await desktop.cycle();await phone.cycle();
+assert.equal(row.revision,syncedRevision);
+assert.equal(desktop.dirty||phone.dirty,false);
+console.log('Topic appearance changes, legacy recovery and explicit reset across devices passed.');
