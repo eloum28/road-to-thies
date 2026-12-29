@@ -66,8 +66,13 @@ function migrateNotebook(legacy,provided){
      const styles=safeStyles(item);
      const existing=topics.find(t=>t.id===item.id);
      const title=typeof item.title==='string'?item.title.trim().slice(0,120):'';
-     if(existing){if(styles.length)existing.styles=styles;if(title)existing.title=title;existing.text=noteText(item.text);continue}
-     if(title&&!valid.has(item.id)){topics.push({id:item.id,title,text:noteText(item.text),...(styles.length?{styles}:{})});valid.add(item.id)}
+     if(!existing&&(!title||valid.has(item.id)))continue;
+     const topic=existing||{id:item.id,title,text:''};
+     if(title)topic.title=title;
+     topic.text=noteText(item.text);
+     if(styles.length)topic.styles=styles;
+     if(Object.hasOwn(item,'board'))topic.board=cleanBoard(item.board);
+     if(!existing){topics.push(topic);valid.add(item.id)}
    }
    topics.sort((a,b)=>(order.get(a.id)??501)-(order.get(b.id)??501));
  }else if(legacy&&typeof legacy==='object'){
@@ -88,6 +93,10 @@ function migrateNotebook(legacy,provided){
  return book;
 }
 function noteCurrent(book){return book.topics.find(t=>t.id===book.selected)||book.topics[0]}
+function noteExcerpt(t){
+ const words=[t.text,...(t.board?.boxes||[]).map(b=>b.text||b.name)].join(' ').trim();
+ return words.replaceAll('\uFFFC',' [Attachment] ').replace(/\s+/g,' ').slice(0,90)||(t.board?.strokes.length?'Handwritten note':'');
+}
 function notebookView(){
  const topic=noteCurrent(notebook),position=notebook.topics.indexOf(topic);
  return '<section class="notebookIntro"><h1>Notebook</h1><p>Move to Thiès <b>'+escapeHTML(date(s.move))+'</b></p></section>'+
@@ -96,13 +105,14 @@ function notebookView(){
  '<a id="noteSolar" data-hosted href="#solar"'+(typeof solarLinked==='function'&&solarLinked()?'':' hidden')+'>'+icon('solar',20)+'Solar planner'+icon('next',16)+'</a>'+
  '<form id="newTopicForm" hidden><label for="newTopic">New topic</label><input id="newTopic" name="topic" maxlength="120" placeholder="Topic name" required><div class="newTopicActions">'+button('note-cancel','Cancel','','link')+'<button class="primary" type="submit">Add</button></div></form>'+
  '<div id="noteTopics" aria-label="Notebook topics">'+notebook.topics.map(t=>{
-    return '<button type="button" class="noteTopic" data-act="note-select:'+t.id+'" aria-current="'+(t.id===topic.id)+'"><span>'+escapeHTML(t.title)+'</span><small class="notePreview" '+(t.text.trim()?'':'hidden')+'>'+escapeHTML(t.text.trim().replaceAll('\uFFFC',' [Attachment] ').replace(/\s+/g,' ').slice(0,90))+'</small></button>';
+    const preview=noteExcerpt(t);
+    return '<button type="button" class="noteTopic" data-act="note-select:'+t.id+'" aria-current="'+(t.id===topic.id)+'"><span>'+escapeHTML(t.title)+'</span><small class="notePreview" '+(preview?'':'hidden')+'>'+escapeHTML(preview)+'</small></button>';
  }).join('')+'</div></aside>'+
  '<div class="noteBody"><div class="noteBodyHead"><h2 id="noteHeading">'+escapeHTML(topic.title)+'</h2><div class="noteTitleActions">'+button('note-up','↑','','moveTopic','aria-label="Move topic up" title="Move topic up" '+(position===0?'disabled':''))+button('note-down','↓','','moveTopic','aria-label="Move topic down" title="Move topic down" '+(position===notebook.topics.length-1?'disabled':''))+''+button('note-rename','Rename','edit','noteRename','id="renameTopicButton" aria-controls="renameTopicForm" aria-expanded="false"')+'<span class="noteSave" id="noteSave" aria-live="polite">'+(saved?'Saved':'Not saved — export a backup')+'</span></div></div>'+
  (typeof calendarNotebookBar==='function'?calendarNotebookBar(topic):'')+
  '<form id="renameTopicForm" hidden><label for="renameTopic">Topic name</label><div class="renameTopicFields"><input id="renameTopic" name="title" maxlength="120" required value="'+escapeHTML(topic.title)+'">'+button('note-rename-cancel','Cancel','','outline')+'<button class="primary" type="submit">Save name</button></div><p id="renameTopicError" role="alert" hidden></p></form>'+
- dictationToolbar()+formatBar()+
- '<div id="noteHost">'+escapeHTML(topic.text)+'</div><small id="noteLimit" role="status" hidden>20,000 character limit reached.</small></div></section>';
+ '<div id="noteModes"></div><div class="noteDocument">'+dictationToolbar()+formatBar()+
+ '<div id="noteHost">'+escapeHTML(topic.text)+'</div><small id="noteLimit" role="status" hidden>20,000 character limit reached.</small></div><div id="freeform" hidden></div></div></section>';
 }
 function notebookAction(key,id){
  if(key==='note-up'||key==='note-down'){
@@ -156,9 +166,17 @@ function renameNotebookTopic(book,id,title){
 }
 function saveNotebookText(text,styles){
  if(styles?.length)noteCurrent(notebook).styles=safeStyles({text,styles});else delete noteCurrent(notebook).styles;
- noteCurrent(notebook).text=noteText(text);persist();
- const label=$('#noteSave');if(label)label.textContent=saved?'Saved':'Not saved — export a backup';
+ noteCurrent(notebook).text=noteText(text);
+ persistNotebook();
+}
+function noteSaveStatus(){
+ const label=$('#noteSave');
+ if(label)label.textContent=cloudUser?cloudText():saved?'Saved on device':'Not saved — export a backup';
+}
+function persistNotebook(){
+ persist();
+ noteSaveStatus();
  const preview=$('.noteTopic[aria-current="true"] .notePreview');
- if(preview){const excerpt=noteCurrent(notebook).text.trim().replaceAll('\uFFFC',' [Attachment] ').replace(/\s+/g,' ').slice(0,90);preview.textContent=excerpt;preview.hidden=!excerpt;}
+ if(preview){const excerpt=noteExcerpt(noteCurrent(notebook));preview.textContent=excerpt;preview.hidden=!excerpt;}
  updateStorageLabel();
 }

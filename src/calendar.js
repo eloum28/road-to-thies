@@ -108,7 +108,7 @@ function calLinkify(note){
 }
 function calNote(e){
  if(!e){
-  const populated=notebook.topics.filter(t=>t.text.trim());
+  const populated=notebook.topics.filter(t=>t.text.trim()||t.board?.boxes.length||t.board?.strokes.length);
   const topics=(populated.length?populated:notebook.topics).slice(0,5);
   return `<div class="cal-empty-note"><span class="cal-kicker">From your notebook</span>
    <h2>Schedule by topic</h2><p>Choose a topic to link a new event to your notes.</p>

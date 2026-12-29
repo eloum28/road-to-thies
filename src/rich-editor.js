@@ -4,7 +4,7 @@ import {ClassAttributor,Scope} from 'parchment';
 import Bold from 'quill/formats/bold.js';
 import Italic from 'quill/formats/italic.js';
 import Link from 'quill/formats/link.js';
-import {Media,attachTools} from './note-media.js';
+import {Media,attachTools,prepare} from './note-media.js';
 const formats={'formats/media':Media,'formats/link':Link,'formats/bold':Bold,'formats/italic':Italic};
 for(const [key,values] of Object.entries({font:['arial','georgia','times','mono'],size:['14','16','18','20','24','28','32'],highlight:['yellow','green','pink','blue','orange']})){
  formats['formats/'+key]=new ClassAttributor(key,'note-'+key,{scope:Scope.INLINE,whitelist:values});
@@ -94,4 +94,5 @@ window.mountNotebookEditor=(host,topic,save,planSize)=>{
   const start=editor.getLength()-1;
   editor.insertText(start,next.slice(start),{},'user');
  }});
+ window.mountFreeform(topic,prepare);
 };

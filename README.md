@@ -26,6 +26,16 @@ A personal retirement notebook and transition calculator. Choose a topic, write 
 
 The hosted app requires an existing TM Home account. A signed-out browser shows sign-in before loading the workspace. Offline desktop copies continue to use local storage. No personal data is committed to GitHub.
 
+## Freeform notes
+
+In **Notebook**, open a topic and select **Freeform**. Tap **Text**, then tap anywhere on the sheet and type. Drag the arrows to move a text box or the lower corner to resize it. Use **Picture** to add an image, or paste one while the sheet is focused. Use **Move** to reposition pictures and boxes, or drag the page to scroll. **Expand** gives you more writing space.
+
+Choose **Pen** to write with a stylus or mouse. Pressure changes the line width on supported pens. **Highlight** and **Eraser** work over text and pictures. Erasing removes a whole ink stroke. Drawing tools ignore finger touches. Undo and redo apply to the current Freeform editing session.
+
+**Document** opens the original rich editor with formatting, tables and dictation. Freeform displays that document under the ink and text boxes. Annotations stay at the same page coordinates when you change the document, so check alignment after edits that shift text. Workspace search includes typed boxes and picture names. Handwriting stays as strokes.
+
+Refresh older TM Home tabs on both devices. Wait for **Synced to cloud** before switching devices, then open the same topic in the same account. Avoid editing on both devices at once. Freeform content is included in notebook backups and the desktop copy. When a legacy backup lacks Freeform data, matching topics keep their current page.
+
 ## Investment plan
 
 Choose **Road to Thiès → Investment plan** or open `#invest`. Enter the amount already invested, the number of years and the annual return. The defaults are $100,000, five years and 6%.

@@ -1,0 +1,103 @@
+/* Freeform keeps a fixed coordinate system and scales the whole sheet together. */
+.noteDocument{display:flex;flex:1;min-height:0;flex-direction:column}
+#noteModes,.ff-tabs,.ff-tools,.ff-history,.ff-options,.ff-adjust,.ff-zoom{display:flex;align-items:center;gap:4px}
+#noteModes{margin-top:12px;gap:12px;flex-wrap:wrap}
+#noteModes small,.ff-hint{color:#53697c;font-size:.81rem;line-height:1.4}
+.ff-tabs{background:#eff3f7;border-radius:9px;padding:3px}
+#noteModes button,#freeform button{font-size:.84rem;min-height:38px;padding:7px 10px;gap:6px;border-radius:7px;white-space:nowrap;color:#38546b}
+#noteModes button:hover,#freeform button:hover:enabled{background:#e4eff8;color:#134887}
+#noteModes button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #21364d25;color:#1757a0}
+.ff-content::after{content:'';background:#16785e;border-radius:50%;width:7px;height:7px}
+#noteModes [data-ff=expand],.ff-zoom,.ff-history{margin-left:auto}
+#noteModes [data-ff=expand]{color:var(--teal)}
+#freeform{display:flex;flex-direction:column;min-height:0;margin-top:8px}
+.ff-tools,.ff-options{flex-wrap:wrap;padding:5px 0;gap:2px}
+.ff-tools{border-block:1px solid #e1e8ed}
+#freeform .ff-tools button[aria-pressed=true]{background:#204f94;color:white}
+#freeform .ff-history button,#freeform .ff-zoom button{min-width:36px;padding:5px}
+#freeform .ff-history button:disabled{opacity:.35}
+#freeform .ff-zoom button{font-size:.84rem;min-height:34px}
+#freeform button[data-ff=fit]{min-width:52px}
+#freeform button[data-ff=out]{font-size:1.25rem}
+#freeform button[data-ff=remove]{color:#ad372a}
+.ff-adjust{margin-right:10px;gap:8px}
+.ff-adjust input,.ff-adjust select{background:white;border:1px solid #d5dfe8;border-radius:6px;color:#294961;font-weight:500;min-height:34px}
+.ff-adjust select{font-size:14px;padding:3px 6px}
+.ff-adjust input{width:40px;padding:1px 4px;cursor:pointer}
+.ff-adjust input::-webkit-color-swatch{border:0;border-radius:4px}
+.ff-hint{display:block;padding-top:9px}
+.ff-hint.ff-error{color:var(--danger);font-weight:600}
+.ff-window{position:relative;height:clamp(380px,63dvh,980px);overflow:auto;overscroll-behavior:contain;background:#e9eef3;box-shadow:0 0 0 1px #d3dfe7;border-radius:5px;isolation:isolate}
+.ff-stage{position:relative;overflow:hidden;margin:0 auto;background:#fff;box-shadow:0 0 8px #16355015}
+.ff-sheet{position:relative;width:1024px;min-height:1280px;transform-origin:0 0;background:radial-gradient(circle,#c8d6e2 1px,transparent 1.4px) 12px 12px/24px 24px;cursor:text;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.ff-sheet #noteHost{position:absolute;left:44px;top:38px;width:936px;pointer-events:none}
+.ff-sheet #personalNote{background:transparent;padding:0;font-family:Arial,sans-serif;font-size:20px;min-height:0;max-height:none;height:auto!important;overflow:visible;resize:none}
+.ff-sheet #personalNote.ql-blank:before,.ff-sheet .pictureFrame,.ff-sheet .pictureGhost,.ff-sheet .pictureDrop{display:none}
+.ff-boxes,.ff-lines{position:absolute;inset:0;height:100%;width:100%;pointer-events:none}
+.ff-box{position:absolute;pointer-events:auto;font-family:Arial,sans-serif}
+.ff-box textarea{display:block;box-sizing:border-box;min-height:40px;padding:4px 6px;width:100%;font:inherit;line-height:1.32;border:0;background:transparent;outline:none;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.ff-box img{display:block;width:100%;height:auto;touch-action:none;cursor:move}
+.ff-box.ff-selected{outline:2px solid #558bd4;outline-offset:1px;border-radius:3px;z-index:1}
+.ff-box:hover:not(.ff-selected){outline:1px dashed #86a4c7}
+.ff-grip{position:absolute;display:none;align-items:center;justify-content:center;width:36px;height:36px;cursor:move;touch-action:none;pointer-events:auto;background:#1757ad;color:#fff;box-shadow:0 0 0 2px #fff;border-radius:50%}
+.ff-selected .ff-grip{display:flex}
+.ff-grip[data-grip=drag]{top:-29px;left:-5px}
+.ff-grip[data-grip=resize]{bottom:-19px;right:-8px;cursor:nwse-resize}
+.ff-grip[data-grip=resize]::before{content:'';width:10px;height:10px;border:solid white;border-width:0 3px 3px 0}
+.ff-sheet:not([data-tool=text]){touch-action:none;cursor:crosshair}
+.ff-sheet[data-tool=move]{cursor:grab}
+.ff-sheet[data-tool=move] .ff-box{cursor:move}
+.ff-sheet[data-tool=move] textarea,.ff-boxes[inert] *{pointer-events:none}
+body:has(.ff-expanded){overflow:hidden}
+.ff-expanded{position:fixed;inset:0;z-index:9;padding:14px max(16px,calc((100vw - 1380px)/2));overflow:auto;background:#fff}
+.ff-expanded .cal-book,.ff-expanded .noteTitleActions button{display:none}
+.ff-expanded .noteBodyHead{padding-bottom:7px}
+.ff-expanded #freeform{flex:1}
+.ff-expanded .ff-window{flex:1;min-height:180px}
+@media(max-width:850px){
+ .ff-expanded{padding:9px 12px 14px}
+ .ff-expanded .noteBodyHead h2{font-size:1rem}
+ #noteModes{gap:4px}
+ #noteModes button,#freeform .ff-tools button{padding:6px 8px}
+}
+@media(max-width:520px){
+ #noteModes [data-ff=expand]{font-size:0;gap:0}
+ .ff-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+ #freeform .ff-tools>button{padding:4px 0;flex-direction:column;font-size:.74rem;gap:3px}
+ .ff-history{grid-column:span 2;margin:auto;gap:10px}
+ #freeform .ff-options{gap:0}
+ .ff-adjust{margin:0;gap:4px}
+ #freeform button[data-ff=remove]{font-size:0;gap:0;padding:5px}
+ .ff-window{height:56dvh}
+}
+@media print{
+ #noteModes,.ff-options,.ff-tools,.ff-hint,.ff-grip,.ff-expanded .noteBodyHead,.notebookShell:has(#freeform:not([hidden])) .noteSidebar{display:none!important}
+ .ff-expanded{position:static;overflow:visible}
+ .ff-window{height:auto;overflow:visible}
+ .ff-box.ff-selected{outline:none}
+ .notebookShell:has(#freeform:not([hidden])){display:block}
+}
+/* Keep the topic switcher reachable without using a third of a portrait tablet. */
+@media(min-width:651px) and (max-width:1180px){
+ .notebookShell:has(#freeform:not([hidden])){grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+ .notebookShell:has(#freeform:not([hidden])) .noteSidebar{display:flex;align-items:center;flex-wrap:wrap;max-width:100%;border:0;border-bottom:1px solid var(--line)}
+ .notebookShell:has(#freeform:not([hidden])) .noteSidebarHead{border:0;gap:22px;padding:8px 16px}
+ .notebookShell:has(#freeform:not([hidden])) #noteSolar{margin:4px 8px 4px auto;padding:5px 10px}
+ .notebookShell:has(#freeform:not([hidden])) #newTopicForm{width:100%}
+ .notebookShell:has(#freeform:not([hidden])) #noteTopics{display:flex;width:100%;overflow-x:auto}
+ .notebookShell:has(#freeform:not([hidden])) .noteTopic{flex:0 0 auto;min-height:37px;width:auto;max-width:220px;font-size:.85rem;padding:6px 12px;border:0;border-bottom:3px solid transparent}
+ .notebookShell:has(#freeform:not([hidden])) .noteTopic[aria-current=true]{border-color:var(--teal)}
+ .notebookShell:has(#freeform:not([hidden])) .notePreview{display:none}
+ .notebookShell:has(#freeform:not([hidden])) .noteBody:not(.ff-expanded){padding:14px}
+}
+@media(max-width:650px){
+ .notebookShell{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+ #noteTopics{grid-template-columns:repeat(2,minmax(0,1fr));max-height:170px;overflow:auto}
+ .noteTopic{min-width:0}
+}
+.ff-box:has(textarea){z-index:1}
+.ff-sheet[data-tool=text] .ff-box:has(img):not(.ff-selected){pointer-events:none}
+.ff-box.ff-selected{z-index:2}
+.ff-sheet[data-tool=move] .ff-box textarea{user-select:none}
+.ff-sheet:not([data-tool=text]) .ff-box textarea::placeholder{color:transparent}
+.ff-box:not(.ff-selected) textarea::placeholder{color:transparent}
