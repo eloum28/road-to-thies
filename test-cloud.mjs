@@ -141,3 +141,39 @@ assert.ok(outdatedNotes.e.conflict);await outdatedNotes.e.resolve(false);
 assert.deepEqual(row.payload.plan.investment,{});
 assert.deepEqual(row.payload.notebook.topics,initial.notebook.topics);
 console.log('Investment sync, blank-plan guard, offline recovery, old writes, conflict and reset passed.');
+
+// Only confirmed deletions can turn a synced project-only plan into a blank one.
+function projectDevice(){
+ const device=guarded();
+ device.e.hooks.blankPlan=p=>!p.k&&!p.projects?.length;
+ return device;
+}
+const projectPlan=(...ids)=>({plan:{k:0,projects:ids.map(roadId=>({roadId}))},notebook:initial.notebook});
+row={payload:projectPlan('a','b'),revision:30};
+const editor=projectDevice();await editor.start();
+editor.e.edit(projectPlan('b'),'a');
+editor.e.edit(projectPlan(),'b');
+const pendingDeletes=editor.cache;
+const resumed=projectDevice();await resumed.start(blank,pendingDeletes);
+assert.deepEqual(row,{revision:31,payload:projectPlan()});
+assert.equal(resumed.cache.deletedProjects,undefined);
+
+// No deletion intent, incomplete coverage, a stale revision, or different plan fields must all fail closed.
+for(const cache of [{deletedProjects:undefined},{deletedProjects:['a']},{revision:29},{revision:0},
+ {payload:{...projectPlan(),plan:{...projectPlan().plan,bridgeTotal:99}}}]){
+ row={payload:projectPlan('a','b'),revision:30};
+ const guard=projectDevice();await guard.start(blank,{...pendingDeletes,...cache});
+ assert.deepEqual(row.payload.plan.projects,projectPlan('a','b').plan.projects);
+ assert.equal(guard.cache.deletedProjects,undefined);
+}
+row={payload:projectPlan('a','b'),revision:40};
+const fast=projectDevice();await fast.start();
+fast.e.edit(projectPlan('b'),'a');
+blockWrite=new Promise(r=>release=r);
+const saving=fast.e.cycle();
+fast.e.edit(projectPlan(),'b');release();await saving;blockWrite=null;
+assert.deepEqual(fast.cache.deletedProjects,['b']);
+await fast.e.cycle();
+assert.deepEqual(row,{revision:42,payload:projectPlan()});
+assert.equal(fast.cache.deletedProjects,undefined);
+console.log('Confirmed last project deletions, device recovery, blank-plan guards and in-flight edits passed.');

@@ -32,6 +32,7 @@ function readCloudCache(id){
   const raw=JSON.parse(pinCache.getItem(cloudCacheKey(id))||'null');
   if(!raw||!Number.isSafeInteger(raw.revision)||raw.revision<0||typeof raw.dirty!=='boolean')return null;
   return {payload:cleanSyncPayload(raw.payload),revision:raw.revision,dirty:raw.dirty,
+   deletedProjects:Array.isArray(raw.deletedProjects)?raw.deletedProjects.filter(rdIdOK):[],
    legacyDates:raw.legacyDates===true||!Object.hasOwn(raw.payload.notebook,'calendarLater')};
  }catch{return null}
 }
@@ -85,10 +86,10 @@ function scheduleCloudSave(){
  clearTimeout(cloudTimer);
  if(cloudEngine?.ready&&cloudEngine.dirty&&!cloudEngine.conflict)cloudTimer=setTimeout(tickCloud,650);
 }
-function persistCloud(payload){
+function persistCloud(payload,deletedProjectId){
  if(!cloudEngine?.ready)return cloudUser?false:null;
  const changedTotal=cloudEngine.payload.plan.bridgeTotal!==payload.plan.bridgeTotal;
- const local=cloudEngine.edit(payload);
+ const local=cloudEngine.edit(payload,deletedProjectId);
  if(changedTotal&&!cloudEngine.busy&&!window.tmPin?.locked)void cloudEngine.cycle();
  else scheduleCloudSave();return local||(!cloudEngine.dirty&&!cloudEngine.error);
 }

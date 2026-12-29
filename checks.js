@@ -198,3 +198,36 @@ assert.deepEqual(safeStyles({text:tableText,styles:[[0,1,{table:'row-a'}],[1,2,{
    assert.throws(()=>validate({...mock,investment}));
  console.log('Investment growth, losses, separate and deducted Zakat, budget independence, validation and sync passed.');
 }
+
+{
+ const original=s,book=JSON.stringify(notebook);
+ const project={...projectShape,name:'Test <project> & "parts"',cost:500,paid:100,due:'2027-03'};
+ s=validate({...mock,projects:[{...project,roadId:'first'},{...project,roadId:'second'}]});m=model(s);
+ const list=projectsView();
+ assert.equal((list.match(/>Edit<\/button>/g)||[]).length,2);
+ assert.equal((list.match(/>Delete<\/button>/g)||[]).length,2);
+ assert(list.includes('data-act="delete-project:second"')&&!list.includes('<project>'));
+ for(const key of ['cost','paid','due'])assert(list.includes('data-act="project:1:'+key+'"'));
+ // The test runner supplies an inert dialog. Simulate the confirmation and save.
+ let persisted;
+ modal.showModal=()=>{modal.open=true};
+ modal.close=()=>{modal.open=false};
+ modal.querySelector=selector=>selector==='.actions button'?{focus(){}}:null;
+ globalThis.persist=id=>{persisted=id};
+ globalThis.render=globalThis.toast=()=>{};
+ const select=document.querySelector;
+ document.querySelector=selector=>selector==='#modal'?modal:null;
+ askProjectDelete('unknown');assert(!modal.open);
+ askProjectDelete('second');
+ assert(modal.open&&modal.innerHTML.includes('Delete project?')&&modal.innerHTML.includes('Test &lt;project&gt;'));
+ assert.equal(s.projects.length,2);assert.equal(persisted,undefined);
+ cancelEditor();assert(!modal.open);assert.equal(s.projects.length,2);
+ askProjectDelete('second');saveEditor();
+ assert.equal(persisted,'second');assert.equal(s.projects.length,1);
+ assert.equal(s.projects[0].roadId,'first');assert.equal(m.scheduled,400);
+ assert.equal(JSON.stringify(notebook),book);
+ document.querySelector=select;
+ delete globalThis.persist;delete globalThis.render;delete globalThis.toast;
+ s=original;m=model(s);
+ console.log('Project actions, escaped names, cancellation, duplicate names and recalculated totals passed.');
+}
