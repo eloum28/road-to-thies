@@ -92,9 +92,35 @@ function setHomeCity(i,item){
  if(![0,1].includes(i)||!city)throw Error('Choose a valid city.');
  changeHomeRecord('city-'+i,city);
 }
+// Independent records let an offline width change coexist with a new color on another device.
+const penWidths=[2,4,7];
+const penDefaults={color:'#1757b5',width:4,smoothing:'balanced'};
+function cleanPenValue(field,value){
+ if(field==='color'&&typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value))return value.toLowerCase();
+ if(field==='width'&&penWidths.includes(value))return value;
+ if(field==='smoothing'&&['light','balanced','strong'].includes(value))return value;
+}
+function penPreferences(){
+ const prefs={...penDefaults};
+ if(homeState?.id===(cloudUser?.id||'')&&!globalThis.window?.tmPin?.locked){
+  for(const field of Object.keys(prefs))prefs[field]=homeState.config['pen-'+field]?.value??prefs[field];
+ }
+ return prefs;
+}
+function setPenPreference(field,value){
+ const clean=cleanPenValue(field,value);
+ if(clean===undefined||homeState?.id!==(cloudUser?.id||'')||globalThis.window?.tmPin?.locked)return;
+ const key='pen-'+field;
+ if(homeState.config[key]?.value!==clean)changeHomeRecord(key,{value:clean});
+}
 function homeClean(data){
  const out={};
  for(const [key,item] of Object.entries(data||{})){
+  if(key.startsWith('pen-')){
+   const value=cleanPenValue(key.slice(4),item?.value);
+   if(value!==undefined)out[key]={value};
+   continue;
+  }
   if(key==='city-0'||key==='city-1'){
    const city=cleanHomeCity(item);
    if(city)out[key]=city;
@@ -180,6 +206,9 @@ function changeShortcut(key,patch){
  workspaceCache(w);workspacePaint();void workspaceSyncRecord(w);
 }
 function workspaceSync(){
+ // A read may have completed behind the lock screen. Reapply it on resume even
+ // when the next poll has no newer revision and won't repaint the workspace.
+ $('#freeform')?.restorePen?.();
  return Promise.all([workspaceSyncRecord(workspaceState),workspaceSyncRecord(homeState)]);
 }
 async function workspaceSyncRecord(w){

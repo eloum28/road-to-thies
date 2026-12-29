@@ -84,7 +84,8 @@ function workspacePaint(){
  const dlg=$('#homeDialog');
  if(dlg?.open&&dlg.dataset.owner!==(cloudUser?.id||''))dlg.close();
  workspaceHeader();workspaceNav();
- // The links can arrive after the notebook mounts. Keep the live editor and its selection.
+ // Settings can arrive after the notebook mounts. Keep the live editor and its selection.
+ $('#freeform')?.restorePen?.();
  const solar=$('#noteSolar');
  if(solar)solar.hidden=typeof solarLinked!=='function'||!solarLinked();
  const calculator=$('#noteWhatIf');

@@ -49,7 +49,9 @@ Choose **Full screen** beside **Edit table** or inside the table editor to fill 
 
 In **Notebook**, open a topic and select **Freeform**. With **Text** selected, tap anywhere to type, including on a picture. Drag the picture itself to move it. Drag the arrows to move a text box or the lower corner to resize it. Use **Picture** to add an image, or paste one while the sheet is focused. In **Move**, drag pictures or text boxes to reposition them, or drag empty space to scroll. Use **Focus** for more writing space. Freeform keeps its own zoom controls for the whole sheet.
 
-Choose **Pen** to write with a stylus or mouse. **Smoothing** starts at **Balanced**. Choose **Strong** to steady shaky lines or **Light** to keep fine details and sharp turns. The setting applies to new strokes on the open page. Pressure changes the line width on supported pens.
+Choose **Pen** to write with a stylus or mouse. **Smoothing** starts at **Balanced**. Choose **Strong** to steady shaky lines or **Light** to keep fine details and sharp turns. Pressure changes the line width on supported pens.
+
+Freeform remembers your pen color, width and smoothing across notes and after reopening the app. These preferences sync with your TM Home account when signed in. Guest preferences stay in the current browser. Changes apply to new pen strokes and leave existing ink, text and highlighter settings alone.
 
 **Highlight** and **Eraser** work over text and pictures. Erasing removes a whole ink stroke. Drawing tools ignore finger touches. Undo and redo apply to the current Freeform editing session.
 

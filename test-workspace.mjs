@@ -259,3 +259,69 @@ ctx.workspaceAccount();
 assert.equal(storage.has(key),false);
 assert.equal(home().config['city-1'].name,'Thiès');
 console.log('City validation, guest separation, offline restore and independent city sync passed');
+
+// Pen preferences belong to the workspace, independently of topics and stored strokes.
+const pen=()=>structuredClone(ctx.penPreferences());
+const defaults={color:'#1757b5',width:4,smoothing:'balanced'};
+assert.deepEqual(pen(),defaults);
+const invalidPen={'pen-color':{value:'#123abc00'},'pen-width':{value:18},
+ 'pen-smoothing':{value:['strong']},'pen-extra':{value:'light'},'pen-':null};
+assert.deepEqual(Object.keys(ctx.homeClean(invalidPen)),[]);
+const beforePen=storage.get(home().key);
+for(const [field,value] of [['color','red'],['width','2'],['smoothing','max'],['__proto__',2]]){
+ ctx.setPenPreference(field,value);
+}
+assert.equal(storage.get(home().key),beforePen);
+ctx.setPenPreference('color','#0088AA');
+ctx.setPenPreference('width',2);
+ctx.setPenPreference('smoothing','light');
+const guestPen={color:'#0088aa',width:2,smoothing:'light'};
+assert.deepEqual(pen(),guestPen);
+assert.deepEqual(Object.keys(home().pending),[]);
+ctx.cloudUser={id:'writer'};
+ctx.setPenPreference('color','#ffffff'); // Old controls during an account transition.
+assert.deepEqual(pen(),defaults);
+ctx.workspaceAccount();
+await settle();
+assert.deepEqual(pen(),defaults);
+ctx.window={tmPin:{locked:true}};
+ctx.setPenPreference('width',7);
+assert.deepEqual(Object.keys(home().config),[]);
+delete ctx.window;
+home().api.read=async()=>{throw Error('offline')};
+ctx.setPenPreference('width',7);
+ctx.setPenPreference('smoothing','strong');
+await settle();
+const pendingPen=JSON.parse(storage.get(home().key));
+assert.deepEqual(pendingPen.pending,{'pen-width':{value:7},'pen-smoothing':{value:'strong'}});
+pendingPen.pending['pen-color']=pendingPen.config['pen-color']={value:'broken'};
+storage.set(home().key,JSON.stringify(pendingPen));
+ctx.cloudUser=null;
+ctx.workspaceAccount();
+assert.deepEqual(pen(),guestPen);
+ctx.cloudUser={id:'writer'};
+ctx.workspaceAccount();
+await settle();
+assert.deepEqual(pen(),{...defaults,width:7,smoothing:'strong'});
+assert.deepEqual(Object.keys(home().pending),['pen-width','pen-smoothing']);
+let penRemote={revision:2,payload:{'city-0':ny,'pen-color':{value:'#ff0088'},'pen-width':{value:2}}};
+home().api={
+ async read(rev){return penRemote.revision>rev?penRemote:null},
+ async write(payload,rev){
+  assert.equal(rev,penRemote.revision);
+  return penRemote={revision:rev+1,payload};
+ }
+};
+await ctx.workspaceSync();
+assert.equal(penRemote.revision,3);
+assert.deepEqual(pen(),{color:'#ff0088',width:7,smoothing:'strong'});
+assert.deepEqual(structuredClone(penRemote.payload),{'city-0':ny,'pen-color':{value:'#ff0088'},
+ 'pen-width':{value:7},'pen-smoothing':{value:'strong'}});
+assert.deepEqual(Object.keys(home().pending),[]);
+ctx.setPenPreference('width',7);
+await settle();
+assert.equal(penRemote.revision,3);
+ctx.cloudUser={id:'reader'};
+ctx.workspaceAccount();
+assert.deepEqual(pen(),defaults);
+console.log('Pen settings validation, account isolation, offline restore and independent sync passed');
