@@ -22,7 +22,7 @@ function mountFreeform(topic,prepare){
  ];
  const tips={
   text:'Tap anywhere to type, even on a picture. Drag a picture to move it. Use the arrows to move a text box.',
-  pen:'Write with your pen or mouse. Use Move to scroll with your finger.',
+  pen:'Your pen settings are saved for all notes. Use Move to scroll with your finger.',
   marker:'Highlight text or pictures. Use Move to scroll with your finger.',
   eraser:'Touch a pen or highlighter stroke to erase it. Text and pictures stay in place.',
   move:'Drag text or pictures to move them. Drag empty space to pan the page.'
@@ -44,7 +44,7 @@ function mountFreeform(topic,prepare){
   '<div class="ff-history">'+button('undo','Undo','undo')+button('redo','Redo','ffRedo')+'</div></div>'+
   '<div class="ff-options"><div class="ff-adjust"><input type="color" aria-label="Ink or text color">'+
   '<select data-for="text" aria-label="Text size">'+sizes(freeSizes,24,' px')+'</select>'+
-  '<select data-for="pen" aria-label="Pen width">'+sizes([2,4,7],4,' px')+'</select>'+
+  '<select data-for="pen" aria-label="Pen width">'+sizes(penWidths,penDefaults.width,' px')+'</select>'+
   '<label class="ff-smoothing" hidden>Smoothing <select aria-label="Pen smoothing">'+
   '<option value="light">Light</option><option value="balanced" selected>Balanced</option><option value="strong">Strong</option></select></label>'+
   '<select data-for="marker" aria-label="Highlighter width">'+sizes([18,28],18,' px')+'</select></div>'+
@@ -56,7 +56,8 @@ function mountFreeform(topic,prepare){
  const viewport=find('.ff-window'),stage=find('.ff-stage'),page=find('.ff-sheet'),boxes=find('.ff-boxes'),lines=find('.ff-lines');
  const color=find('.ff-adjust input'),picker=find('#freeform [type=file]'),hint=find('.ff-hint'),smoothing=find('.ff-smoothing');
  const size=tool=>find('[data-for="'+tool+'"]');
- const colors={text:'#172d49',pen:'#1757b5',marker:'#ffca19'};
+ const penWidth=size('pen'),penSmoothing=smoothing.querySelector('select');
+ const colors={text:'#172d49',pen:penDefaults.color,marker:'#ffca19'};
  const clamp=(value,min,max)=>Math.max(min,Math.min(max,Math.round(value)));
  const px=n=>n+'px';
  let board=topic.board||emptyBoard(),mode='text',active=null,gesture=null,zoom=0,scale=1,height=1280;
@@ -130,6 +131,14 @@ function mountFreeform(topic,prepare){
   find('#noteModes small').hidden=on;
   noteSaveStatus();status();
  }
+ // Sync may arrive after this note opens. Leave the current tool and existing ink alone.
+ panel.restorePen=()=>{
+  if(mode!=='pen'||!here())return;
+  const saved=penPreferences();
+  if(colors.pen!==saved.color)color.value=colors.pen=saved.color;
+  if(penWidth.value!==String(saved.width))penWidth.value=String(saved.width);
+  if(penSmoothing.value!==saved.smoothing)penSmoothing.value=saved.smoothing;
+ };
  function choose(next){
   if(gesture||!here())return;
   if(next!==mode)select(null);
@@ -141,6 +150,7 @@ function mountFreeform(topic,prepare){
   for(const el of find('.ff-adjust').querySelectorAll('select[data-for]'))el.hidden=el.dataset.for!==mode;
   smoothing.hidden=mode!=='pen';
   color.value=colors[mode]||colors.text;
+  panel.restorePen();
   guide();
  }
  function select(node){
@@ -293,7 +303,13 @@ function mountFreeform(topic,prepare){
  });
  viewport.ondragover=e=>e.preventDefault();
  viewport.ondrop=e=>{e.preventDefault();picture(e.dataTransfer.files[0],...point(e))};
- color.onchange=applyFormat;size('text').onchange=applyFormat;
+ function rememberPen(field,value){
+  if(mode==='pen'&&here())setPenPreference(field,value);
+ }
+ color.onchange=()=>{applyFormat();rememberPen('color',color.value)};
+ penWidth.onchange=()=>rememberPen('width',Number(penWidth.value));
+ penSmoothing.onchange=()=>rememberPen('smoothing',penSmoothing.value);
+ size('text').onchange=applyFormat;
  function line(s){
   const path=document.createElementNS('http://www.w3.org/2000/svg','path');
   path.setAttribute('fill',s.color);
@@ -371,7 +387,7 @@ function mountFreeform(topic,prepare){
    else{
     const stroke={color:colors[mode],width:Number(size(mode).value),points:[]};
     Object.assign(g,{type:'ink',stroke,path:line(stroke)});
-    if(mode==='pen')Object.assign(g,{pen:freeInk.pen(smoothing.querySelector('select').value),parts:[]});
+    if(mode==='pen')Object.assign(g,{pen:freeInk.pen(penSmoothing.value),parts:[]});
    }
   }else if(node&&(grip||mode==='move'||e.target.tagName==='IMG')){
    const original=boxData(node);
