@@ -119,6 +119,14 @@ td:first-child,th:first-child{position:sticky;left:0;text-align:left;background:
 th:first-child{background:#eceff3;z-index:2}
 .projects :is(td,th):nth-child(2),.projects :is(td,th):nth-child(3){text-align:left}
 .projects{container-type:inline-size}
+.projectRate{gap:11px;padding:7px 11px;border-color:#b9d4cd;color:#194d43;background:#f3faf7}
+.projectRate span{display:inline-flex;align-items:center;gap:6px;border-left:1px solid #bed6d0;padding-left:10px;font-size:.84rem;color:var(--teal)}
+.projectRateForm .link{margin-top:12px;min-height:32px}
+#modal:has(.projectRateForm){width:min(420px,95vw)}
+.projectCfa{display:block;font-weight:600;color:#475f68;font-size:.8rem;line-height:1.35;overflow-wrap:anywhere}
+.totals .projectCfa{color:#175c4c;font-size:1rem;margin-bottom:5px}
+.projectPayments td:nth-child(5) .projectCfa,.field .projectCfa{color:var(--accent,#175c4c)}
+.projectWarning .kv strong{text-align:right}
 .projects td{padding-block:9px}
 .projects :is(th,td):last-child{width:1%;text-align:center;padding-right:20px}
 .projects .projectGroup th:only-child{position:static;width:auto;text-align:left;background:#edf1f5;color:#485769;border-top:0;padding:9px 20px;font-size:.94rem;font-weight:700}
@@ -151,6 +159,7 @@ th:first-child{background:#eceff3;z-index:2}
 @media screen{
  @container (min-width:980px){
   .projects tbody tr{scroll-margin-top:3rem}
+  .projects td:has(.projectCfa) .projectValue{min-height:25px}
  }
  @container (min-width:980px) and (max-width:1160px){
   .projects :is(th,td){padding-inline:7px}
@@ -160,6 +169,8 @@ th:first-child{background:#eceff3;z-index:2}
   .projects table,.projects tbody{display:block;white-space:normal}
   .projects .projectGroup,.projects .projectGroup th:only-child{display:block}
   .projects .projectGroup th:only-child{padding-inline:16px}
+  .projects td:nth-child(n+4):nth-child(-n+6){align-self:start}
+  .projects .projectCfa{font-size:.75rem}
   .projectPayments tr:has(td){background:var(--tint);box-shadow:inset 4px 0 var(--stripe)}
   .projectPayments td:first-child{box-shadow:none}
   .projectPayments .badge{padding:4px 7px}
