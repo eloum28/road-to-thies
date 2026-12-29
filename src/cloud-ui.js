@@ -60,7 +60,7 @@ function cloudTransport(id){
  };
 }
 function cloudCanApply(){
- if($('#whatIfDialog')?.open)return false;
+ if($('#whatIfDialog')?.open||$('.noteTableDialog[open]'))return false;
  if(window.tmPin?.locked||$('#freeform')?.hasAttribute?.('data-busy')||document.activeElement?.closest?.('.ff-box textarea'))return false;
  const rename=$('#renameTopicForm'),add=$('#newTopicForm');
  return !modal.open&&!$('#calDialog').open&&!$('#calReview').open&&!document.activeElement?.closest?.('#investmentForm')&&!document.activeElement?.closest?.('#calQuick')&&!document.activeElement?.closest?.('#noteFormat')&&!dictationSession&&(!rename||rename.hidden)&&(!add||add.hidden)&&!['personalNote','newTopic','renameTopic'].includes(document.activeElement?.id);

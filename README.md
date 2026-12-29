@@ -32,6 +32,15 @@ To remove a topic, select it and choose **Delete** beside **Rename**. Check the 
 
 Choose **Focus** next to a topic title to fill the window with that note. You can type directly in the document. Use **−** and **+** to adjust text from 80% to 200%, or select the percentage to return to 100%. Zoom only changes the view. Open **Tools** for formatting, dictation, attachments or Freeform. Select **Exit focus** or press **Esc** to return to the topic list.
 
+## Notebook tables
+
+In **Document**, select a cell and choose **Edit table** above the note. You can also type directly in a cell. In Focus, **Tools** opens the toolbar.
+
+- **Make table** opens a blank grid. To convert selected lines into cells, select the lines first and set **Cells per row**.
+- **Math table** starts with quantity times unit price and a total. Any table supports formulas. Select a cell and type `=B2*C2` or `=SUM(D2:D5)`. **Calculate** offers sums, averages, minimums, maximums and counts. Formulas use cells in the same table. Error labels flag invalid references, division by zero and circular references.
+- Add rows above or below a cell, add columns on either side, or delete a row or column. Drag the divider beside a column letter or change **Width**. To paste a block of spreadsheet cells, start in the upper left cell of a large enough grid.
+- Choose **Insert table** or **Save table** to apply the draft. **Undo** reverses one applied edit. Formulas and widths stay with the note. The grid editor handles up to 38 columns and 2,000 cells within the note's existing 20,000-character limit.
+
 ## Freeform notes
 
 In **Notebook**, open a topic and select **Freeform**. With **Text** selected, tap anywhere to type, including on a picture. Drag the picture itself to move it. Drag the arrows to move a text box or the lower corner to resize it. Use **Picture** to add an image, or paste one while the sheet is focused. In **Move**, drag pictures or text boxes to reposition them, or drag empty space to scroll. Use **Focus** for more writing space. Freeform keeps its own zoom controls for the whole sheet.

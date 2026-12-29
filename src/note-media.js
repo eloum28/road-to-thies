@@ -71,7 +71,7 @@ export function attachTools(q,bar,selection,planSize){
  const picker=bar.querySelector('#noteUpload');
  const status=document.createElement('small');
  status.setAttribute('role','status');bar.after(status);
- const hint='Select a picture to wrap text, resize or edit it. Other files up to 2 MB.';
+ const hint='Select a cell for Edit table, or a picture to wrap, resize or edit it. Other files up to 2 MB.';
  status.textContent=hint;
  const warn=e=>{status.classList.add('noteWarning');status.textContent=e.message||'Could not add this item.'};
  function replace(range,delta){
@@ -123,8 +123,10 @@ export function attachTools(q,bar,selection,planSize){
    }
    if(html||text){
     const part=!html&&/^https?:\/\/[^\s]+$/i.test(text)?new Delta().insert(text,{link:text}):html?q.clipboard.convert({html,text}):plainTables(text);
-    if(part.ops[0]?.attributes?.table||part.ops.find(op=>op.insert.includes('\n'))?.attributes?.table){
-     if(q.getLine(range.index)[1])d.insert('\n');
+    if(part.ops.some(op=>op.attributes?.table)&&q.getModule('table').getTable(range)[0])
+     throw Error('Open Edit table to paste multiple cells into this table.');
+    if(part.ops.find(op=>typeof op.insert==='string'&&op.insert.includes('\n'))?.attributes?.table){
+     if(q.getLine(range.index)[1]||range.index&&q.getModule('table').getTable({index:range.index-1})[0])d.insert('\n');
     }
     for(const op of part.ops)if(typeof op.insert==='string')d.insert(op.insert,op.attributes);
    }
