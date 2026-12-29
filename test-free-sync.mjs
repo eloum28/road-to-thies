@@ -117,3 +117,19 @@ await desktop.cycle();await phone.cycle();
 assert.equal(row.revision,syncedRevision);
 assert.equal(desktop.dirty||phone.dirty,false);
 console.log('Topic appearance changes, legacy recovery and explicit reset across devices passed.');
+
+// Adding or removing strokes can skip the expensive full comparison.
+// Replacing a stroke with the same count still needs a content comparison.
+row={revision:60,payload:structuredClone(base)};
+const writer=await device(),reader=await device();
+for(const board of [drawn,{...drawn,strokes:[{...drawn.strokes[0],points:[9,0,5,25,41,7]}]},clear]){
+ const draft=structuredClone(writer.payload);
+ note(draft).board=structuredClone(board);
+ writer.edit(draft);
+ assert.equal(writer.dirty,true);
+ await writer.cycle();await reader.cycle();
+ assert.deepEqual(note(reader.display).board,board);
+ writer.edit(structuredClone(draft));
+ assert.equal(writer.dirty,false);
+}
+console.log('Ink additions, same-count changes, erasure and unchanged snapshots passed.');

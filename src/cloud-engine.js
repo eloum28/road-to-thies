@@ -134,7 +134,11 @@ class PlanSync {
   payload=restoreOptional(payload,this.payload);
   if(deletedProjectId&&this.payload.plan.projects?.some(p=>p.roadId===deletedProjectId))this.deletedProjects.add(deletedProjectId);
   if(this.deletedProjects.size)for(const p of payload.plan.projects||[])this.deletedProjects.delete(p.roadId);
-  if(!cloudEqual(this.payload,payload)){this.payload=payload;this.dirty=true;}
+  // A changed stroke count proves the snapshots differ. Avoid serializing
+  // both copies of a large account on each pen lift just to compare them.
+  const inkChanged=payload.notebook.topics.some((t,i)=>
+   t.board?.strokes?.length!==this.payload.notebook.topics[i]?.board?.strokes?.length);
+  if(inkChanged||!cloudEqual(this.payload,payload)){this.payload=payload;this.dirty=true;}
   this.cache();this.notify();
   return this.localSaved;
  }
