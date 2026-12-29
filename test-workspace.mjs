@@ -68,6 +68,7 @@ for(const page of ['apps','atlas']){
  for(const [url,expected] of [['',current],[legacy,current],[custom,custom]]){
   ui.workspaceState.config.atlas={url};
   const html=ui.workspaceView();
+  assert.ok(html.includes('<h3>TM Perspectives</h3>'));
   assert.ok(html.includes('href="'+expected+'"'));
   assert.ok(html.includes('tmnews.gestionimo.com · Opens separately'));
   assert.ok(!html.includes('href="'+legacy+'"'));

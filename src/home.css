@@ -17,7 +17,7 @@ body.atHome{display:block;background:#f6f8f7;color:#1a302f}
 .tm-routes,.tm-launch{display:flex;align-items:center;gap:3px}
 .tm-launch{position:relative;border-left:1px solid #d4dfda;padding-left:8px}
 .tm-launch>a svg{width:19px;height:18px}
-.tm-launch [data-launch="atlas"] svg{color:#af6016}
+.tm-launch [data-launch="atlas"] img{width:19px;height:19px}
 .tm-nav>div>:is(a,button){font-size:15px;font-weight:550;gap:6px;padding:10px 7px;border-radius:10px;color:#415451;white-space:nowrap}
 .tm-nav a[aria-current],.tm-nav>div>:is(a,button):hover{color:var(--tm-accent);background:#e1eee9}
 .tm-nav a[aria-current]{font-weight:700}
@@ -147,7 +147,7 @@ body.atHome{display:block;background:#f6f8f7;color:#1a302f}
 .tm-tile{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:9px;min-height:111px;padding:13px 6px;font-size:15px;line-height:1.25;font-weight:600;overflow-wrap:anywhere;letter-spacing:-.015em;transition:border-color .15s,box-shadow .15s}
 .tm-tile:hover{border-color:#93b8a9;box-shadow:0 3px 10px #1f523f12}
 .tm-tile i{display:grid;place-items:center;width:44px;height:44px;background:#eaf1f9;border-radius:14px;color:#336698}
-.tm-tile i[data-logo=sun]{color:#a34e15;background:#ffecd4}
+.tm-tile i[data-logo=compass]{background:white}
 .tm-tile i[data-logo=bank]{color:#306f60;background:#e2f2ec}
 .tm-tile i[data-logo=gmail]{background:#fdf0ed}
 .tm-tile i[data-logo=chat]{color:#0f6d59;background:#dcf4ec}

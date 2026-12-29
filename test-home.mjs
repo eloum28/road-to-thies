@@ -68,14 +68,17 @@ function checkMenu(current,kind='page'){
  assert.match(bar,/data-home-add="Banking".*Add a bank/);
  assert.doesNotMatch(nodes['#page'].innerHTML||'',/class="tm-nav"/);
  assert.deepEqual(Array.from(bar.matchAll(/<a href="#([^"]+)"( aria-current="[^"]+")?>/g),m=>m[1]),['home','roadmap','calendar','budget','apps']);
- const launches=Array.from(bar.matchAll(/<a data-launch="([^"]+)" href="([^"]+)" target="_blank" rel="noopener noreferrer"[^>]*>.*?<\/svg>([^<]+)<\/a>/g),m=>m.slice(1));
- assert.deepEqual(launches.map(([id,,label])=>[id,label]),[['atlas','Morning Atlas'],['inbox','Gmail'],['drive','Google Drive']]);
+ const launches=Array.from(bar.matchAll(/<a data-launch="([^"]+)" href="([^"]+)" target="_blank" rel="noopener noreferrer"[^>]*>(?:<img [^>]+>|<svg .*?<\/svg>)([^<]+)<\/a>/g),m=>m.slice(1));
+ assert.deepEqual(launches.map(([id,,label])=>[id,label]),[['atlas','TM Perspectives'],['inbox','Gmail'],['drive','Google Drive']]);
+ assert.ok(bar.includes('title="Open TM Perspectives in a new tab"><img src="https://tmnews.gestionimo.com/tm-perspectives-192.png" alt=""'));
  for(const [id,url] of launches)assert.equal(url,ctx.homeEntries(true).find(l=>l.id===id).url.replaceAll('&','&amp;'));
  assert.doesNotMatch(nodes['#nav'].innerHTML,/href="#(home|roadmap|calendar|budget|apps)"/);
  assert.equal((bar.match(/aria-current=/g)||[]).length,current?1:0);
  if(current)assert.ok(bar.includes('href="#'+current+'" aria-current="'+kind+'"'));
 }
 checkMenu('home');
+assert.match(start,/data-logo="compass"><img [^>]+><\/i><span>TM Perspectives<\/span>/);
+assert.ok(nodes['#nav'].innerHTML.includes('TM Perspectives'));
 for(const group of ['News','Banking','Investing','Faith','Tools'])assert.ok(start.includes('data-group="'+group+'"'));
 assert.match(start,/href="https:\/\/tmnews\.gestionimo\.com\/"/);
 assert.doesNotMatch(start,/morningatlas\.vercel\.app|hybrid\.gestionimo\.com|Private (?:topic|notebook|event|file|content)/);

@@ -9,7 +9,7 @@ const workApps={
  movement:['Office Move','Health',4,'Movement breaks and daily exercise routines.'],
  breathe:['Breathe Calm','Health',4,'Follow a guided breathing exercise.','https://breathe-calm.vercel.app/'],
  softbreath:['Soft Breath','Health',4,'Post-meal breathing reminders currently run in the Android app.'],
- atlas:['Morning Atlas','News',5,'Read the news in English or French. Use your preferred edition.','https://tmnews.gestionimo.com/']
+ atlas:['TM Perspectives','News',5,'Follow world news in English or French and compare local and international coverage.','https://tmnews.gestionimo.com/']
 };
 const appKeys=Object.keys(workApps);
 const workspaceGroups=[['Investments','bank'],['Retirement','clock'],['Health','shield'],['Road to Thiès','flag']];

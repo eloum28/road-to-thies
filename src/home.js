@@ -6,7 +6,6 @@ Object.assign(sym,{
  globe:'<circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M2.5 12h19"/>',
  mail:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/>',
  book:'<path d="M2 4q5-2 10 1 5-3 10-1v15q-5-2-10 1-5-3-10-1zM12 5v15"/>',
- sun:'<path d="M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 3v4M3 7l3 3m15-3-3 3M2 12l1 1m19-1-1 1"/>',
  chart:'<path d="M3 4v16h18M7 15l4-5 4 3 6-8m-6 0h6v6"/>',
  chat:'<path d="M21 11.5a9 9 0 0 1-13 8L3 21l1.5-5.1A9 9 0 1 1 21 11.5Z"/><path d="M8 12h.01m4 0h.01m4 0h.01" stroke-width="2.7"/>',
  tools:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3M3 12q9 4 18 0M12 12v4"/>',
@@ -20,9 +19,9 @@ const homeGroups={
  Investing:['Investing & retirement','chart'],Faith:['Quran & faith','book'],
  Tools:['Tools & projects','tools'],Email:['Email','mail'],Personal:['Personal','link']
 };
-const atlasOrigin='https://tmnews.gestionimo.com/';
+const atlasOrigin=workApps.atlas[4];
 const homeDefaults=[
- ['atlas','Quick','Morning Atlas',atlasOrigin,'sun'],
+ ['atlas','Quick',workApps.atlas[0],atlasOrigin,'compass'],
  ['banks','Quick','Banking','#home','bank'],
  ['inbox','Quick','Gmail','https://mail.google.com/mail/u/#inbox','gmail'],
  ['unread','Quick','Unread mail','https://mail.google.com/mail/u/#search/is%3Aunread','mail'],
@@ -87,6 +86,7 @@ function homeHref(url){
  return 'href="'+escapeHTML(url)+'"'+(external?' target="_blank" rel="noopener noreferrer"':'');
 }
 function homeMark(name){
+ if(name==='compass')return '<img src="'+atlasOrigin+'tm-perspectives-192.png" alt="" width="30" height="30">';
  if(name==='gmail')return '<svg width="25" height="23" viewBox="0 0 24 20" aria-hidden="true"><path fill="#4285f4" d="M0 4h5v15H2a2 2 0 0 1-2-2z"/><path fill="#34a853" d="M19 4h5v13a2 2 0 0 1-2 2h-3z"/><path fill="#ea4335" d="M0 6V4a3 3 0 0 1 5-2l7 5 7-5a3 3 0 0 1 5 2v2l-12 8z"/><path fill="#fbbc04" d="M19 2a3 3 0 0 1 5 2v2l-5 3.3z"/></svg>';
  if(name==='drive')return '<svg width="26" height="23" viewBox="0 0 26 23" aria-hidden="true"><path fill="#0f9d58" d="M9 1h8L5 22 1 15z"/><path fill="#f9ab00" d="M9 1h8l8 14h-8z"/><path fill="#4285f4" d="M9 15h16l-4 7H5z"/><path fill="#1967d2" d="M1 15h8l-4 7z"/><path fill="#ea4335" d="M17 15h8l-4 7z"/></svg>';
  return icon(name,24);
