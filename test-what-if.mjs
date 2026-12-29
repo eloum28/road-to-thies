@@ -4,7 +4,9 @@ import vm from 'node:vm';
 import {webcrypto as crypto} from 'node:crypto';
 
 const src=readFileSync('src/what-if.js','utf8');
-const frame=readFileSync('src/what-if-frame.js','utf8');
+const frame=readFileSync('src/what-if-scenarios.js','utf8')
+ .replace('/*scenario-style*/',()=>JSON.stringify(readFileSync('src/what-if-scenarios.css','utf8')))+
+ '\n'+readFileSync('src/what-if-frame.js','utf8');
 const url='https://tm-what-if-notes.example.chatgpt.site/';
 const link={group:'Quick',url};
 const ctx={
@@ -54,6 +56,29 @@ assert.equal(totals(sample.slice(1),amounts).needed,-20);
 assert.equal(totals([],amounts).needed,0);
 console.log('Editable calculator subtotals, additions, moves and removals passed.');
 
+// Compare by stable IDs within each section. Keep missing rows distinct from
+// zeros, including when an item was moved or renamed between snapshots.
+const comparePlans=vm.runInNewContext(frame+'\nwhatIfComparison');
+const defaults=[0,1].map(id=>({id,label:'Item '+id,initial:10+id,group:'mainPlan'}));
+const originalPlan={version:1,values:Array(14).fill(null)};
+const newId='x00000000000000a1';
+const trial={version:2,values:originalPlan.values.slice(),layout:[
+ {...defaults[1],label:'Renamed'}, {...defaults[0],group:'sources'},
+ {id:newId,label:'New item',group:'uses',initial:0}
+],extra:{[newId]:0}};
+const comparison=comparePlans([{id:'original',plan:originalPlan},{id:'trial',plan:trial}],
+ defaults,{mainPlan:[],sources:[],uses:[]});
+assert.equal(comparison.columns[0].net,-21);
+assert.equal(comparison.columns[1].net,-1);
+assert.equal(comparison.sections[0].lines[0].cells[1],undefined);
+assert.equal(comparison.sections[0].lines[1].cells[1].label,'Renamed');
+assert.equal(comparison.sections[0].lines[1].changed,true);
+assert.equal(comparison.sections[1].lines[0].cells[1].value,10);
+assert.equal(comparison.sections[2].lines[0].cells[0],undefined);
+assert.equal(comparison.sections[2].lines[0].cells[1].value,0);
+assert.equal(comparison.sections[2].lines[0].changed,true);
+console.log('Scenario totals, renamed and moved rows, explicit zero and missing cells passed.');
+
 const WhatIfSync=vm.runInNewContext(readFileSync('src/what-if-sync.js','utf8')+'\nWhatIfSync',{setTimeout,clearTimeout});
 let row=null,writes=0,offline=false;
 const api={
@@ -92,7 +117,7 @@ assert.equal(resumed.values[3],413);
 offline=false;
 b.edit(3,997);await b.sync();await resumed.sync();
 assert.equal(resumed.collisions.length,1);
-assert.equal(row.payload.values[3],997);
+assert.equal(row.payload.working.values[3],997);
 resumed.resolve(3,true);await resumed.sync();await b.sync();
 assert.equal(b.values[3],413);
 a.edit(3,884);await a.sync();
@@ -109,7 +134,7 @@ assert.equal(busy.values[4],912);
 assert.equal(busy.pending.size,1);
 busy.api=api;await busy.sync();
 assert.equal(busy.status,'Synced');
-assert.equal(row.payload.values[4],912);
+assert.equal(row.payload.working.values[4],912);
 await a.sync();a.reset();await a.sync();await b.sync();
 assert.ok(b.values.every(n=>n===null));
 b.edit(2,0);await b.sync();
@@ -151,8 +176,9 @@ left.edit(customId,0);
 left.edit(3,43); // Hidden original slots cannot be edited by stale controls.
 assert.equal(left.values[3],322);
 await left.sync();await right.sync();
-assert.equal(row.payload.version,2);
-assert.deepEqual(row.payload.layout,rows);
+assert.equal(row.payload.version,3);
+assert.equal(row.payload.working.version,2);
+assert.deepEqual(row.payload.working.layout,rows);
 assert.equal(right.extra[customId],0);
 assert.equal(right.values[1],17);
 assert.equal(right.values[3],322);
@@ -214,9 +240,9 @@ portable.setLayout(rows);recovered.setLayout([]);
 await portable.sync();await recovered.sync();
 assert.equal(recovered.collisions[0].index,'layout');
 recovered.resolve('layout',true);await recovered.sync();
-assert.deepEqual(row.payload.layout,[]);
-assert.deepEqual(row.payload.extra,{});
-assert.equal(row.payload.values[1],54);
+assert.deepEqual(row.payload.working.layout,[]);
+assert.deepEqual(row.payload.working.extra,{});
+assert.equal(row.payload.working.values[1],54);
 
 // A second change while a write is in progress must survive the acknowledgement.
 const rapid=device(null,{...api,async write(payload,rev){
@@ -229,13 +255,13 @@ rapid.setLayout(rows);await rapid.sync();
 assert.equal(rapid.extra[otherId],99);
 assert.equal(rapid.pending.size,2);
 rapid.api=api;await rapid.sync();
-assert.equal(row.payload.extra[otherId],99);
-assert.deepEqual(row.payload.layout,reordered);
+assert.equal(row.payload.working.extra[otherId],99);
+assert.deepEqual(row.payload.working.layout,reordered);
 const validRow=structuredClone(row);
 const savedWrites=writes;
 for(const invalid of [{version:3},{extra:{}},{layout:[rows[0],rows[0]]},
- {extra:{...row.payload.extra,[otherId]:-1}},{extra:{...row.payload.extra,bad:8}}]){
- row={revision:validRow.revision+1,payload:{...validRow.payload,...invalid}};
+ {extra:{...row.payload.working.extra,[otherId]:-1}},{extra:{...row.payload.working.extra,bad:8}}]){
+ row={revision:validRow.revision+1,payload:{...validRow.payload,working:{...validRow.payload.working,...invalid}}};
  await rapid.sync();
  assert.ok(rapid.offline);
  assert.equal(rapid.extra[otherId],99);
@@ -245,3 +271,141 @@ await rapid.sync();
 assert.equal(writes,savedWrites);
 assert.equal(rapid.status,'Synced');
 console.log('Custom calculator rows, default amounts, cache migrations, concurrent edits and deletion review passed.');
+
+// A legacy account stays read-only until the first deliberate change. A newer
+// server plan replaces an unedited cached one before it becomes the Original.
+const oldPlan=structuredClone(row.payload.working);
+row={revision:8,payload:structuredClone(oldPlan)};
+row.payload.values[0]=212;
+const baseline=structuredClone(row.payload);
+const cachedPlan=JSON.stringify({version:2,rev:7,remote:oldPlan,draft:oldPlan,conflicts:[]});
+const notebook=device(cachedPlan),desk=notebook.state,phone=device().state;
+const sid=n=>'s'+n.toString(16).padStart(16,'0');
+assert.equal(phone.original,null);
+assert.ok(phone.saveScenario(sid(0),'Wait'));
+await desk.sync();await phone.sync();
+assert.equal(writes,savedWrites);
+assert.deepEqual(structuredClone(desk.original),baseline);
+assert.deepEqual(structuredClone(phone.original),baseline);
+for(const change of [s=>s.reset(),s=>s.setLayout([]),s=>s.saveScenario(sid(1),'First')]){
+ const variant=device(notebook.cache).state;
+ change(variant);
+ variant.edit(0,33);
+ assert.deepEqual(structuredClone(variant.original),baseline);
+}
+for(const name of ['','  ','\n','ab\tcd','A'.repeat(49),'Original','WORKING  copy','oRiGiNaL'])
+ assert.ok(desk.saveScenario(sid(1),name));
+assert.ok(desk.saveScenario('original','First'));
+assert.ok(desk.deleteScenario('original'));
+assert.ok(desk.renameScenario('original','First'));
+assert.equal(desk.pending.size,0);
+desk.edit(0,111);
+assert.equal(desk.saveScenario(sid(1),' First '),'');
+assert.equal(desk.scenarios[0].name,'First');
+assert.ok(desk.saveScenario(sid(2),'FIRST'));
+assert.ok(desk.saveScenario(sid(1),'Second'));
+desk.edit(0,22);desk.setLayout(rows);
+desk.original.layout.length=0;
+desk.scenarios[0].plan.values[0]=0;
+assert.equal(desk.scenarios[0].plan.values[0],111);
+assert.deepEqual(structuredClone(desk.original),baseline);
+assert.deepEqual(structuredClone(device(notebook.cache).state.original),baseline);
+await desk.sync();await phone.sync();
+assert.deepEqual(row.payload.original,baseline);
+assert.equal(phone.loadScenario(sid(1)),'');
+assert.deepEqual(structuredClone(phone.working),row.payload.scenarios[0].plan);
+assert.equal(phone.loadScenario('original'),'');
+assert.deepEqual(structuredClone(phone.working),baseline);
+await phone.sync();await desk.sync();
+assert.deepEqual(row.payload.working,baseline);
+
+// Two independent snapshots and their edits merge. Contested names and a
+// deletion against a rename require a choice and preserve independent saves.
+desk.edit(0,36);phone.edit(1,69);
+assert.equal(desk.saveScenario(sid(2),'Second'),'');
+assert.equal(phone.saveScenario(sid(3),'Third'),'');
+await desk.sync();await phone.sync();await desk.sync();
+assert.equal(desk.values[1],69);
+assert.equal(phone.values[0],36);
+assert.equal(desk.scenarios.length,3);
+assert.equal(desk.scenarios[2].plan.values[0],baseline.values[0]);
+assert.equal(desk.renameScenario(sid(1),'New name'),'');
+assert.equal(phone.deleteScenario(sid(2)),'');
+await phone.sync();await desk.sync();await phone.sync();
+assert.equal(desk.scenarios.length,2);
+assert.equal(phone.scenarios[0].name,'New name');
+assert.equal(desk.deleteScenario(sid(1)),'');
+assert.equal(desk.saveScenario(sid(4),'Fourth'),'');
+assert.equal(phone.renameScenario(sid(1),'Renamed'),'');
+await phone.sync();await desk.sync();
+assert.equal(desk.collisions[0].index,'scenarios');
+assert.ok(desk.loadScenario('original'));
+const review=device(notebook.cache).state;
+assert.equal(review.collisions[0].index,'scenarios');
+review.resolve('scenarios',false);await review.sync();await phone.sync();
+assert.equal(phone.scenarios[0].name,'Renamed');
+assert.equal(phone.scenarios.at(-1).name,'Fourth');
+assert.equal(review.saveScenario(sid(5),'Unique'),'');
+assert.equal(phone.saveScenario(sid(6),'unique'),'');
+await phone.sync();await review.sync();
+assert.equal(review.collisions[0].index,'scenarios');
+review.resolve('scenarios',true);await review.sync();await phone.sync();
+assert.equal(phone.scenarios.at(-1).id,sid(5));
+
+// A load is an explicit replacement, not a list of independent field edits.
+assert.equal(review.loadScenario('original'),'');
+phone.edit(1,429);await phone.sync();await review.sync();
+assert.equal(review.collisions[0].index,'working');
+assert.equal(review.remoteWorking.values[1],429);
+assert.deepEqual(structuredClone(review.working),baseline);
+review.resolve('working',true);
+phone.edit(0,924);
+await review.sync();await phone.sync();
+assert.equal(phone.collisions[0].index,'working');
+phone.resolve('working',false);
+assert.deepEqual(structuredClone(phone.working),baseline);
+assert.deepEqual(row.payload.original,baseline);
+assert.equal(phone.pending.size,0);
+
+const limited=device().state;
+await limited.sync();
+for(let n=limited.scenarios.length;n<20;n++)assert.equal(limited.saveScenario(sid(100+n),'Option '+n),'');
+assert.ok(limited.saveScenario(sid(200),'Extra'));
+assert.equal(limited.scenarios.length,20);
+const protectedRow=structuredClone(row);
+row.revision++;row.payload.original.values[1]=978;
+await phone.sync();
+assert.ok(phone.offline);
+assert.deepEqual(structuredClone(phone.original),baseline);
+row=protectedRow;
+await phone.sync();
+assert.equal(phone.status,'Synced');
+
+// If a scenario is written while offline, a restart keeps its exact values.
+// A subsequent rename during the upload remains queued after acknowledgement.
+const travelDevice=device();
+await travelDevice.state.sync();
+offline=true;
+travelDevice.state.edit(0,89);
+assert.equal(travelDevice.state.saveScenario(sid(87),'Away'),'');
+travelDevice.state.edit(0,0);
+await travelDevice.state.sync();
+const retry=device(travelDevice.cache,{...api,async write(payload,rev){
+ assert.equal(retry.renameScenario(sid(87),'Updated'),'');
+ return api.write(payload,rev);
+}}).state;
+assert.equal(retry.scenarios.at(-1).plan.values[0],89);
+assert.equal(retry.working.values[0],0);
+offline=false;
+await retry.sync();
+assert.ok(retry.pending.has('scenarios'));
+retry.api=api;await retry.sync();
+assert.equal(row.payload.scenarios.at(-1).name,'Updated');
+assert.equal(row.payload.scenarios.at(-1).plan.values[0],89);
+assert.deepEqual(row.payload.original,baseline);
+const locked=device(travelDevice.cache);
+locked.enabled=false;
+assert.ok(locked.state.deleteScenario(sid(87)));
+assert.ok(locked.state.loadScenario('original'));
+assert.equal(locked.state.scenarios.at(-1).name,'Away');
+console.log('Protected Original, snapshot validation, concurrent scenario edits and working-copy loads passed.');

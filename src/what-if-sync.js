@@ -46,15 +46,63 @@ function whatIfReshape(state,layout){
  for(const {id,initial} of layout)if(whatIfCustom(id))extra[id]=state.extra?.[id]??initial;
  return {version:2,values,layout,extra};
 }
+const whatIfScenarioId=id=>typeof id==='string'&&/^s[0-9a-f]{16}$/.test(id);
+function whatIfScenarios(items){
+ if(!Array.isArray(items)||items.length>20)throw Error('You can keep up to 20 saved scenarios.');
+ const ids=new Set(),names=new Set(['original','working copy']);
+ return Array.from(items,({id,name,plan})=>{
+  if(!whatIfScenarioId(id)||ids.has(id))throw Error('Choose a new scenario.');
+  if(typeof name!=='string'||!name.trim()||name.trim().length>48||/[\x00-\x1f\x7f-\x9f\u2028-\u202e]/.test(name))
+   throw Error('Enter a scenario name of 1 to 48 characters on one line.');
+  name=name.trim();
+  const key=name.normalize('NFKC').replace(/\s+/g,' ').toLowerCase();
+  if(names.has(key))throw Error('That name is already in use. Choose another name.');
+  names.add(key);ids.add(id);
+  return {id,name,plan:whatIfData(plan)};
+ });
+}
+// Older records have no frozen Original. Do not create one from a placeholder
+// while waiting for the first read, or write a migration merely by opening.
+function whatIfRecord(payload){
+ if(payload.version!==3)return {working:whatIfData(payload),original:null,scenarios:[]};
+ return {working:whatIfData(payload.working),original:whatIfData(payload.original),
+  scenarios:whatIfScenarios(payload.scenarios)};
+}
+function whatIfPayload(working,original,scenarios){
+ return original?{version:3,working,original,scenarios}:working;
+}
+function whatIfMergeScenarios(before,mine,theirs,alternative){
+ if(whatIfSame(mine,theirs))return [mine,null];
+ if(whatIfSame(before,theirs))return [mine,alternative];
+ if(alternative)return [mine,theirs];
+ // Keep independent edits in both choices when one scenario is contested.
+ const here=[],there=[];
+ for(const id of new Set([...theirs,...mine].map(s=>s.id))){
+  const find=list=>list.find(s=>s.id===id);
+  const base=find(before),a=find(mine),b=find(theirs);
+  const local=whatIfSame(base,a)?b:a,remote=whatIfSame(base,b)?a:b;
+  if(local)here.push(local);
+  if(remote)there.push(remote);
+ }
+ try{
+  const merged=whatIfScenarios(here);
+  return [merged,whatIfSame(here,there)?null:whatIfScenarios(there)];
+ }catch{
+  // Independent additions can exceed the limit or use the same name.
+  return [mine,theirs];
+ }
+}
 class WhatIfSync{
  constructor(api,hooks,cache){
   this.api=api;this.hooks=hooks;
   this.rev=0;this.remote={version:1,values:Array(whatIfCount).fill(null)};
   this.draft=whatIfData(this.remote);this.conflicts=new Set();
+  this.baseline=this.serverBaseline=null;
+  this.snapshots=[];this.serverSnapshots=[];this.alternative=null;this.loadToken=null;
   this.ready=false;this.busy=false;this.offline=false;this.local=false;
   if(cache){
-   const {version,rev,base,edits,remote,draft,conflicts}=JSON.parse(cache);
-   if(![1,2].includes(version)||!Number.isSafeInteger(rev)||rev<0)throw Error('Invalid calculator cache');
+   const {version,rev,base,edits,remote,draft,conflicts,alternative,loading}=JSON.parse(cache);
+   if(![1,2,3].includes(version)||!Number.isSafeInteger(rev)||rev<0)throw Error('Invalid calculator cache');
    this.rev=rev;
    if(version===1){
     this.remote=whatIfData({version,values:base});this.draft=whatIfData(this.remote);
@@ -65,9 +113,16 @@ class WhatIfSync{
      if(base[index]!==from&&base[index]!==value)this.conflicts.add(index);
     }
    }else{
-    this.remote=whatIfData(remote);this.draft=whatIfData(draft);
+    const server=whatIfRecord(remote),local=whatIfRecord(draft);
+    if(server.original&&!whatIfSame(server.original,local.original))throw Error('Invalid saved Original');
+    this.remote=server.working;this.draft=local.working;
+    this.serverBaseline=server.original;this.baseline=local.original;
+    this.serverSnapshots=server.scenarios;this.snapshots=local.scenarios;
+    if(loading)this.loadToken={};
+    if(alternative)this.alternative=whatIfScenarios(alternative);
     const pending=this.pending;
-    if(!Array.isArray(conflicts)||conflicts.length>81||!conflicts.every(i=>pending.has(i)))
+    if(!Array.isArray(conflicts)||conflicts.length>83||!conflicts.every(i=>pending.has(i)&&i!=='original')||
+     conflicts.includes('scenarios')!==!!this.alternative)
      throw Error('Invalid calculator conflicts');
     this.conflicts=new Set(conflicts);
    }
@@ -80,14 +135,24 @@ class WhatIfSync{
  get extra(){return {...this.draft.extra}}
  get remoteLayout(){return this.remote.layout??null}
  remoteValue(index){return whatIfRead(this.remote,index)}
+ get working(){return whatIfData(this.draft)}
+ get remoteWorking(){return whatIfData(this.remote)}
+ get original(){return this.ready?whatIfData(this.baseline??this.draft):null}
+ get scenarios(){return whatIfScenarios(this.snapshots)}
+ get remoteScenarios(){return whatIfScenarios(this.alternative??this.serverSnapshots)}
+ freezeOriginal(){this.baseline??=this.working}
  get pending(){
   const pending=new Set();
+  if(this.baseline&&!this.serverBaseline)pending.add('original');
+  if(!whatIfSame(this.snapshots,this.serverSnapshots))pending.add('scenarios');
+  if(this.loadToken&&!whatIfSame(this.draft,this.remote))pending.add('working');
   if(!whatIfSame(this.layout,this.remoteLayout))pending.add('layout');
   for(const i of whatIfIds(this.draft))if(whatIfRead(this.draft,i)!==this.remoteValue(i))pending.add(i);
   return pending;
  }
  get collisions(){
-  return [...this.conflicts].map(index=>index==='layout'?{index}:{index,value:whatIfRead(this.draft,index)});
+  return [...this.conflicts].map(index=>['layout','working','scenarios'].includes(index)?
+   {index}:{index,value:whatIfRead(this.draft,index)});
  }
  get status(){
   if(this.conflicts.size)return 'Review changes';
@@ -105,37 +170,85 @@ class WhatIfSync{
   this.local=false;
   const done=ok=>{if(this.cacheToken===token){this.local=ok;this.changed()}};
   try{
-   const saved=this.hooks.cache(JSON.stringify({version:2,rev:this.rev,remote:this.remote,
-    draft:this.draft,conflicts:[...this.conflicts]}));
+   const saved=this.hooks.cache(JSON.stringify({version:3,rev:this.rev,
+    remote:whatIfPayload(this.remote,this.serverBaseline,this.serverSnapshots),
+    draft:whatIfPayload(this.draft,this.baseline,this.snapshots),alternative:this.alternative,
+    loading:!!this.loadToken,conflicts:[...this.conflicts]}));
    Promise.resolve(saved).then(()=>done(true),()=>done(false));
   }catch{done(false)}
   this.changed();
  }
  queue(ms){
   const pending=this.pending;
+  if(!this.writing&&!pending.has('working'))this.loadToken=null;
   for(const id of this.conflicts)if(!pending.has(id))this.conflicts.delete(id);
   this.save();this.schedule(ms);
  }
  edit(index,value){
   if(!this.ready||!this.valid(index,value)||!this.hooks.enabled())return;
+  this.freezeOriginal();
   whatIfWrite(this.draft,index,value);
   this.queue(360);
  }
  setLayout(layout){
   if(!this.ready||!this.hooks.enabled())return false;
-  try{this.draft=whatIfReshape(this.draft,whatIfLayout(layout))}
+  try{layout=whatIfLayout(layout)}
   catch{return false}
+  this.freezeOriginal();
+  this.draft=whatIfReshape(this.draft,layout);
   this.queue(0);return true;
  }
  reset(){
   if(!this.ready||!this.hooks.enabled())return;
+  this.freezeOriginal();
   if(this.layout)for(const {id,initial} of this.layout)whatIfWrite(this.draft,id,initial);
   else this.draft.values.fill(null);
   this.queue(0);
  }
+ scenarioError(){
+  if(!this.ready||!this.hooks.enabled())return 'Wait for the calculator to finish loading.';
+  if(this.conflicts.size)return 'Review the changes from your other device first.';
+  return '';
+ }
+ setScenarios(items){
+  const error=this.scenarioError();
+  if(error)return error;
+  try{items=whatIfScenarios(items)}catch(e){return e.message}
+  this.freezeOriginal();
+  this.snapshots=items;
+  this.queue(0);
+  return '';
+ }
+ saveScenario(id,name){
+  return this.setScenarios([...this.snapshots,{id,name,plan:this.working}]);
+ }
+ renameScenario(id,name){
+  if(!this.snapshots.some(s=>s.id===id))return 'Choose a saved scenario to rename.';
+  return this.setScenarios(this.snapshots.map(s=>s.id===id?{...s,name}:s));
+ }
+ deleteScenario(id){
+  if(!this.snapshots.some(s=>s.id===id))return 'Choose a saved scenario to delete.';
+  return this.setScenarios(this.snapshots.filter(s=>s.id!==id));
+ }
+ loadScenario(id){
+  const error=this.scenarioError();
+  if(error)return error;
+  const plan=id==='original'?this.original:this.snapshots.find(s=>s.id===id)?.plan;
+  if(!plan)return 'Choose an available scenario to load.';
+  if(whatIfSame(plan,this.draft))return '';
+  this.freezeOriginal();
+  this.draft=whatIfData(plan);this.loadToken={};
+  this.queue(0);
+  return '';
+ }
  resolve(index,useLocal){
   if(!this.hooks.enabled()||!this.conflicts.delete(index))return;
-  if(!useLocal){
+  if(index==='scenarios'){
+   if(!useLocal)this.snapshots=this.alternative;
+   this.alternative=null;
+  }else if(index==='working'){
+   if(!useLocal){this.draft=this.remoteWorking;this.loadToken=null}
+  }else if(!useLocal){
    if(index==='layout'){
     // Adopting the other layout keeps our edits to rows that still exist.
     const ids=new Set(whatIfIds(this.draft)),next=whatIfData(this.remote);
@@ -149,7 +262,7 @@ class WhatIfSync{
   clearTimeout(this.timer);
   this.timer=setTimeout(()=>void this.sync(),ms);
  }
- merge(next){
+ mergeWorking(next){
   // Compare the two edits against the last remote snapshot. Structural changes
   // are atomic. A deletion against a pending amount requires an explicit choice.
   const before=this.remote,mine=this.draft;
@@ -174,13 +287,35 @@ class WhatIfSync{
   }
   this.remote=next;this.draft=merged;this.conflicts=conflicts;
  }
+ merge({working,original,scenarios}){
+  const [snapshots,alternative]=whatIfMergeScenarios(
+   this.serverSnapshots,this.snapshots,scenarios,this.alternative);
+  // Loading replaces a whole plan. Never silently blend an unrelated remote
+  // amount into the chosen snapshot, even if the amounts changed in different rows.
+  const changed=!whatIfSame(working,this.remote),local=!whatIfSame(this.draft,this.remote);
+  const loaded=this.loadToken||this.serverBaseline&&(
+   whatIfSame(working,this.serverBaseline)||this.serverSnapshots.some(s=>whatIfSame(working,s.plan)));
+  if(!whatIfSame(working,this.draft)&&(this.conflicts.has('working')||changed&&local&&loaded)){
+   this.remote=working;this.loadToken={};this.conflicts=new Set(['working']);
+  }else if(changed||!this.loadToken){
+   if(whatIfSame(working,this.draft))this.loadToken=null;
+   this.mergeWorking(working);
+  }else this.conflicts.clear();
+  this.serverSnapshots=scenarios;this.snapshots=snapshots;this.alternative=alternative;
+  if(alternative)this.conflicts.add('scenarios');
+  this.serverBaseline=original;
+  if(original)this.baseline=original;
+ }
  observe(row){
   if(!row&&this.rev)throw Error('Saved amounts unavailable');
   if(row){
    if(!Number.isSafeInteger(row.revision)||row.revision<1||row.revision<this.rev)
     throw Error('Invalid calculator revision');
-   const next=whatIfData(row.payload);
-   if(row.revision===this.rev&&!whatIfSame(next,this.remote))throw Error('Inconsistent revision');
+   const next=whatIfRecord(row.payload);
+   if(this.serverBaseline&&!whatIfSame(next.original,this.serverBaseline))throw Error('Original changed');
+   if(row.revision===this.rev&&(!whatIfSame(next.working,this.remote)||
+    !whatIfSame(next.original,this.serverBaseline)||!whatIfSame(next.scenarios,this.serverSnapshots)))
+    throw Error('Inconsistent revision');
    if(row.revision>this.rev)this.merge(next);
    this.rev=row.revision;
   }
@@ -201,13 +336,17 @@ class WhatIfSync{
    if(!this.pending.size||this.conflicts.size)return;
    // Keep the live draft separate from our snapshot. New edits while writing
    // stay pending against the acknowledged snapshot, even after a reorder.
-   const sent=whatIfData(this.draft);
+   const loading=this.loadToken;
+   const sent={version:3,working:this.working,original:this.original,scenarios:this.scenarios};
    this.writing=true;
    const written=await this.api.write(sent,this.rev);
    if(!this.hooks.enabled())return;
    if(!written){this.again=true;return}
    if(written.revision!==this.rev+1)throw Error('Unexpected revision');
-   this.remote=sent;this.rev=written.revision;
+   this.remote=sent.working;this.rev=written.revision;
+   this.serverBaseline=this.baseline=sent.original;
+   this.serverSnapshots=sent.scenarios;
+   if(this.loadToken===loading)this.loadToken=null;
    this.save();
    if(this.pending.size)this.again=true;
   }catch{this.offline=true}

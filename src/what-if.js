@@ -98,18 +98,31 @@ async function openWhatIf(){
    const amount=n=>money(n??fields[index]?.initial??0);
    const layout=index==='layout';
    review.dataset.index=JSON.stringify(index);
-   review.querySelector('span').textContent=layout?'Rows changed on both devices. Which set should sync?':
-    label+' changed on both devices. Which amount should sync?';
-   const count=rows=>(rows||fields).length+' rows';
-   review.querySelector('[data-keep=here]').textContent='This device · '+(layout?count(store.layout):amount(value));
-   review.querySelector('[data-keep=there]').textContent='Other device · '+(layout?count(store.remoteLayout):amount(store.remoteValue(index)));
+   if(index==='working'||index==='scenarios'){
+    const list=index==='scenarios';
+    review.querySelector('span').textContent=list?'Saved scenarios changed on both devices. Which list should sync?':
+     'The working copy changed on both devices. Which copy should sync?';
+    const local=store.scenarios,remote=store.remoteScenarios;
+    const summary=(items,other)=>{
+     const different=items.filter(item=>!other.some(s=>whatIfSame(s,item)));
+     return items.length+' saved'+(different.length?' · '+different[0].name:'');
+    };
+    review.querySelector('[data-keep=here]').textContent='This device'+(list?' · '+summary(local,remote):'');
+    review.querySelector('[data-keep=there]').textContent='Other device'+(list?' · '+summary(remote,local):'');
+   }else{
+    review.querySelector('span').textContent=layout?'Rows changed on both devices. Which set should sync?':
+     label+' changed on both devices. Which amount should sync?';
+    const count=rows=>(rows||fields).length+' rows';
+    review.querySelector('[data-keep=here]').textContent='This device · '+(layout?count(store.layout):amount(value));
+    review.querySelector('[data-keep=there]').textContent='Other device · '+(layout?count(store.remoteLayout):amount(store.remoteValue(index)));
+   }
   }
   if(!store.ready){
    if(store.offline)info.textContent='Waiting for your saved amounts. Reconnect to continue.';
    return;
   }
   if(!ready)return;
-  const state={values:store.values,layout:store.layout,extra:store.extra,seq};
+  const state={working:store.working,original:store.original,scenarios:store.scenarios,seq};
   const stamp=JSON.stringify(state);
   if(last!==stamp){last=stamp;port.postMessage(state)}
  }
@@ -125,7 +138,21 @@ async function openWhatIf(){
   if(msg.op==='painted'&&store.ready){info.hidden=true;frame.hidden=false;return}
   if(!ready||!store.ready||!Number.isSafeInteger(msg.seq)||msg.seq!==seq+1)return;
   seq=msg.seq;
-  if(msg.op==='layout'){
+  if(msg.op==='scenario'){
+   const {action,id,name}=msg;
+   const current=id==='original'?store.original:store.scenarios.find(s=>s.id===id);
+   let error;
+   if((action==='load'||action==='save')&&!whatIfSame(store.working,msg.before))
+    error='The working copy changed. Cancel and check the latest amounts first.';
+   else if(action!=='save'&&(!current||!whatIfSame(current,msg.previous)))
+    error='This scenario changed. Cancel and check the latest version first.';
+   else if(action==='save')error=store.saveScenario(id,name);
+   else if(action==='rename')error=store.renameScenario(id,name);
+   else if(action==='delete')error=store.deleteScenario(id);
+   else if(action==='load')error=store.loadScenario(id);
+   else error='Unknown action.';
+   if(error)port.postMessage({seq,error});
+  }else if(msg.op==='layout'){
    // Avoid silently replacing changes received while the editor was open.
    if(JSON.stringify(msg.before)!==JSON.stringify(store.layout)||!store.setLayout(msg.layout)){
     port.postMessage({seq,error:'Check your row names and try again. If rows changed elsewhere, cancel and reopen the editor.'});
