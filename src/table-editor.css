@@ -1,0 +1,71 @@
+#noteFormat :is(#makeTable,#mathTable){color:#174e96;border-color:#c4d7ef;background:#f4f8ff;font-weight:600}
+#noteFormat #mathTable{color:#146451;border-color:#b5dbcf;background:#f0faf6}
+.tableContext{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;font-size:.87rem;color:#355065;overflow-wrap:anywhere}
+#noteFormat+small:not(.noteWarning):has(+.tableContext:not([hidden])){display:none}
+.tableContext .primary{min-height:34px;font-size:.84rem;padding:5px 12px}
+#personalNote table{table-layout:fixed;font-size:inherit}
+#personalNote td:first-child{position:static}
+#personalNote td[data-editing]{outline:2px solid #3574bf;outline-offset:-2px}
+#personalNote td[data-result]:not([data-editing]),#personalNote td[data-result]:not([data-editing]) *{font-size:0;line-height:0}
+#personalNote td[data-result]:not([data-editing]){padding:8px 10px;text-align:right}
+#personalNote td[data-result]:not([data-editing])::after{content:attr(data-result);color:#0b6954;font-size:calc(1rem * var(--text-scale,1));line-height:1.6;font-weight:600}
+#personalNote td[data-result^="#"]:not([data-editing])::after{color:var(--danger)}
+.noteTableDialog{width:min(1080px,96vw);max-width:100vw;max-height:94dvh;border:none;border-radius:14px;padding:0;color:var(--ink);box-shadow:0 18px 64px #10294133;background:white}
+.noteTableDialog[open]{display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain}
+.noteTableDialog::backdrop{background:#15233477}
+.noteTableDialog :is(.gridHead,.gridTools,.gridTools>div,.gridFormula,.gridActions){display:flex;align-items:center;gap:8px}
+.noteTableDialog :is(.gridHead,.gridTools,.gridFormula,.gridActions,.gridHint){flex:none;padding:12px 20px}
+.gridHead{border-bottom:1px solid var(--line)}
+.gridSize,.gridHint{color:#52667a;font-size:.83rem}
+.gridHead .gridClose{margin-left:auto;font-size:1.5rem;color:#4c6276;min-width:36px}
+.noteTableDialog .gridTools{flex-wrap:wrap;gap:10px 18px;background:#f6f8fb;font-size:.85rem}
+.noteTableDialog .gridTools>div{gap:5px}
+.gridTools b{margin-right:4px}
+.gridTools :is(input,button),.gridFormula select{background:white;color:#264561;border:1px solid #cbd7e4;border-radius:6px;min-height:35px;padding:5px 9px;font:inherit;font-weight:500}
+.gridTools button:enabled:hover{background:#e5eefb;color:#174e96}
+.gridTools input{width:70px}
+.noteTableDialog .gridDanger{color:var(--danger)}
+.gridFormula b{color:#194e93;text-align:center;min-width:38px;font-size:.88rem}
+.gridFormula i{color:#64748b;font-family:Georgia,serif}
+.gridFormula input{min-width:0;flex:1;border:1px solid #bfcede;border-radius:5px;padding:7px 10px}
+.gridFormula select{font-size:.87rem}
+.gridFormula output{color:#12634c;max-width:22%;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:.9rem}
+.gridFormula output:empty{display:none}
+.gridViewport{min-height:144px;max-height:54dvh;overflow:auto;margin:0 20px;border:1px solid #cbd7e4;border-radius:7px;overscroll-behavior:contain;scroll-padding:37px 8px 4px 44px}
+.gridViewport table{table-layout:fixed;min-width:100%;font-size:.94rem;line-height:1.3}
+.gridViewport :is(th,td){padding:0;border:0;border-right:1px solid #dae1e9;border-bottom:1px solid #dae1e9}
+.gridViewport th,.gridViewport th:first-child{height:34px;text-align:center;background:#edf2f7;color:#50637a;padding:0}
+.gridViewport th:first-child{width:42px}
+.gridViewport tbody th{z-index:1;top:auto}
+.gridViewport thead th{z-index:2}
+.gridViewport thead th:first-child{z-index:3}
+.gridViewport [data-resize]{position:absolute;right:0;top:0;height:100%;width:18px;cursor:col-resize;touch-action:none;user-select:none}
+.gridViewport [data-resize]::after{content:"";display:block;margin:9px 4px 9px auto;width:2px;height:16px;border-inline:1px solid #8b9fb5}
+.gridViewport td input{display:block;padding:10px 12px;background:transparent;border:none;width:100%;outline:none;min-width:0;text-overflow:ellipsis}
+.gridViewport tbody tr:first-child td{font-weight:600;background:#f2f7fd;color:#214672}
+.gridViewport td.gridCurrent{box-shadow:inset 0 0 0 2px #2c67b9}
+.gridViewport input.calculated{color:#08654e;background:#e5f7f280;text-align:right;font-weight:600}
+.gridViewport input.calculated:focus{text-align:left}
+.gridViewport input.invalid{color:#a23128;background:#ffeee880}
+.gridHint b{color:#264663}
+.noteTableDialog [role=alert]{font-size:.88rem;color:#942d22;padding:6px 20px;background:#fff2f1}
+.gridActions{justify-content:flex-end;border-top:1px solid var(--line)}
+.gridActions .gridDanger{margin-right:auto}
+@media(max-width:760px){
+ .noteTableDialog{width:100vw;max-height:100dvh;border-radius:8px}
+ .noteTableDialog :is(.gridHead,.gridTools,.gridFormula,.gridActions,.gridHint){padding:8px 10px}
+ .gridViewport{margin:0 10px;font-size:1rem}
+ .gridViewport input{font-size:16px}
+ .gridTools button{padding:5px 7px}
+ .noteTableDialog .gridTools{gap:6px 14px}
+ .noteTableDialog .gridFormula{flex-wrap:wrap}
+ .gridFormula input{min-width:110px}
+ .gridFormula select{max-width:115px;margin-left:auto}
+ .gridActions button{font-size:.84rem;padding-inline:8px}
+}
+@media(max-height:520px){
+ .noteTableDialog .gridTools{overflow:auto;flex-wrap:nowrap;white-space:nowrap}
+ .noteTableDialog .gridHint{display:none}
+ .gridActions{position:sticky;bottom:0;background:white;z-index:4}
+}
+@media print{.tableContext,.noteTableDialog[open]{display:none!important}}
