@@ -103,3 +103,20 @@ for(const item of [removed,remaining]){
 assert.equal(migrateNotebook(null,{topics:[],removedDefaults:['unknown']}).topics.length,blank.notebook.topics.length);
 assert.equal(migrateNotebook(null,{...original,removedDefaults:[starter.id]}).topics[0].text,starter.text);
 console.log('Notebook removal, event retention, backup, empty notebook and multi-year sync passed.');
+
+// Only restore the local reading view after a refresh of the same topic.
+const focus={id:starter.id,free:false,percent:150,scroll:480};
+let resumed=null;
+c.document.querySelector=selector=>({
+ '.ff-expanded':{readFocus:()=>focus},
+ '.noteBody':{restoreFocus:state=>{resumed=state}}
+})[selector];
+c.render=()=>{resumed=null};
+c.notebook=original;
+c.applySyncPayload(getSyncPayload(plan,original));
+assert.equal(resumed,focus);
+assert.equal(JSON.stringify(c.getSyncPayload()),JSON.stringify(getSyncPayload(plan,original)));
+c.applySyncPayload(getSyncPayload(plan,removed));
+assert.equal(resumed,null);
+assert.equal(c.notebook.selected,neighbor.id);
+console.log('Focus survives same-topic sync, stays local and closes on remote removal.');

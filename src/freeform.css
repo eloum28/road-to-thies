@@ -8,8 +8,7 @@
 #noteModes button:hover,#freeform button:hover:enabled{background:#e4eff8;color:#134887}
 #noteModes button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #21364d25;color:#1757a0}
 .ff-content::after{content:'';background:#16785e;border-radius:50%;width:7px;height:7px}
-#noteModes [data-ff=expand],.ff-zoom,.ff-history{margin-left:auto}
-#noteModes [data-ff=expand]{color:var(--teal)}
+.ff-zoom,.ff-history{margin-left:auto}
 #freeform{display:flex;flex-direction:column;min-height:0;margin-top:8px}
 .ff-tools,.ff-options{flex-wrap:wrap;padding:5px 0;gap:2px}
 .ff-tools{border-block:1px solid #e1e8ed}
@@ -48,10 +47,40 @@
 .ff-sheet[data-tool=move]{cursor:grab}
 .ff-sheet[data-tool=move] .ff-box{cursor:move}
 .ff-sheet[data-tool=move] textarea,.ff-boxes[inert] *{pointer-events:none}
+/* Focus uses the same editor and history with the workspace out of the tab order. */
+.noteBodyHead{align-items:center}
+.noteFocus,.noteZoom{display:flex;align-items:center;gap:8px}
+.noteFocus{margin-right:auto}
+.noteFocus button{font-size:.86rem;min-height:38px;gap:6px;padding:6px 12px;border-radius:7px;color:#315070;white-space:nowrap}
+.noteFocus button:hover:enabled,.noteFocus [aria-expanded=true]{background:#e9f1fc;color:#17478f}
+.noteFocus [data-ff=expand]{color:white;background:var(--teal)}
+.noteFocus [data-ff=expand]:hover:enabled{background:#17478f;color:white}
+.noteZoom{gap:0;border:1px solid var(--line);border-radius:8px}
+.noteZoom button{min-width:36px;min-height:36px;padding:4px 6px;font-variant-numeric:tabular-nums}
+.noteZoom [data-ff=smaller]{font-size:1.3rem}
+.noteZoom [data-ff=resetZoom]{min-width:54px}
+.noteBody:not(.ff-expanded) .noteFocus>:not([data-ff=expand]),
+.noteBody:has(#freeform:not([hidden])) .noteFocus>:not([data-ff=expand]){display:none}
 body:has(.ff-expanded){overflow:hidden}
-.ff-expanded{position:fixed;inset:0;z-index:9;padding:14px max(16px,calc((100vw - 1380px)/2));overflow:auto;background:#fff}
-.ff-expanded .cal-book,.ff-expanded .noteTitleActions button{display:none}
-.ff-expanded .noteBodyHead{padding-bottom:7px}
+body:has(.ff-expanded) :is(#tmHeader,.workspaceRail,footer,.notebookIntro,.noteSidebar,#moveNotice){visibility:hidden}
+.ff-expanded{position:fixed;inset:0;z-index:9;padding:14px max(24px,calc((100vw - 1380px)/2));overflow:auto;overscroll-behavior:contain;background:white}
+.ff-expanded .cal-book,.ff-expanded .noteTitleActions button,.ff-expanded #renameTopicForm,
+.ff-expanded #noteModes small,.ff-expanded #noteFormat+small:not(.noteWarning){display:none}
+.ff-expanded .noteBodyHead{flex:none;padding-bottom:11px}
+.ff-expanded #noteHeading{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:55%}
+.ff-expanded .noteFocus{order:1;margin:0 0 0 auto}
+.ff-expanded .noteTitleActions{min-width:0;max-width:100%}
+.ff-expanded .noteSave{white-space:normal}
+.ff-expanded:not(.noteToolsOpen):has(.noteDocument:not([hidden])) #noteModes,
+.ff-expanded:not(.noteToolsOpen) #noteFormat,
+.ff-expanded:not(.noteToolsOpen) .dictationBar:not(:has(#noteDictate[aria-pressed=true],#noteDictate:disabled)){display:none}
+.ff-expanded .noteDocument{--text-scale:var(--reading-scale,1.2);width:100%;max-width:1150px;margin:0 auto}
+.ff-expanded .noteDocument #personalNote{min-height:150px;max-height:none;resize:none;font-size:calc(1rem * var(--text-scale));padding-top:clamp(14px,3.5vh,40px)}
+.ff-expanded #noteModes:has([data-ff=document][aria-pressed=true]){width:100%;max-width:1150px;margin-inline:auto}
+.ff-expanded #noteFormat{max-height:36dvh;overflow:auto;flex:none}
+@media(max-height:600px){.ff-expanded #noteFormat{flex-wrap:nowrap}}
+.ff-expanded #noteFormat>*{flex:none;white-space:nowrap}
+.ff-expanded #noteFormat+small.noteWarning{color:var(--danger)}
 .ff-expanded #freeform{flex:1}
 .ff-expanded .ff-window{flex:1;min-height:180px}
 @media(max-width:850px){
@@ -61,7 +90,6 @@ body:has(.ff-expanded){overflow:hidden}
  #noteModes button,#freeform .ff-tools button{padding:6px 8px}
 }
 @media(max-width:520px){
- #noteModes [data-ff=expand]{font-size:0;gap:0}
  .ff-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
  #freeform .ff-tools>button{padding:4px 0;flex-direction:column;font-size:.74rem;gap:3px}
  .ff-history{grid-column:span 2;margin:auto;gap:10px}
@@ -70,8 +98,18 @@ body:has(.ff-expanded){overflow:hidden}
  #freeform button[data-ff=remove]{font-size:0;gap:0;padding:5px}
  .ff-window{height:56dvh}
 }
+@media(max-width:660px){
+ .ff-expanded .noteBodyHead{gap:7px;justify-content:space-between}
+ .ff-expanded:has(.noteDocument:not([hidden])) .noteFocus{width:100%;justify-content:space-between;gap:3px}
+ .ff-expanded #noteHeading{max-width:62%}
+ .ff-expanded .noteTitleActions{max-width:36%}
+ .ff-expanded .noteFocus button{padding-inline:6px}
+ .ff-expanded .noteFocus [data-ff=tools] svg{display:none}
+ .ff-expanded .noteZoom button{min-width:33px}
+ .ff-expanded .noteZoom [data-ff=resetZoom]{min-width:48px}
+}
 @media print{
- #noteModes,.ff-options,.ff-tools,.ff-hint,.ff-grip,.ff-expanded .noteBodyHead,.notebookShell:has(#freeform:not([hidden])) .noteSidebar{display:none!important}
+ #noteModes,.ff-options,.ff-tools,.ff-hint,.ff-grip,.noteFocus,.ff-expanded .noteBodyHead,.notebookShell:has(#freeform:not([hidden])) .noteSidebar,.notebookShell:has(.ff-expanded) .noteSidebar{display:none!important}
  .ff-expanded{position:static;overflow:visible}
  .ff-window{height:auto;overflow:visible}
  .ff-box.ff-selected{outline:none}

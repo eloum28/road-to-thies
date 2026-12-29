@@ -120,7 +120,13 @@ $('#importer').onchange=async e=>{
 modal.addEventListener('input',e=>changeField(e.target));
 modal.addEventListener('cancel',e=>{e.preventDefault();cancelEditor()});
 modal.addEventListener('submit',e=>{e.preventDefault();saveEditor()});
-window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#whatIfDialog')?.open){fileMenu(false);const form=$('#renameTopicForm');if(form&&!form.hidden)notebookAction('note-rename-cancel')}});
+window.addEventListener('keydown',e=>{
+ if(e.key!=='Escape'||e.defaultPrevented||e.isComposing||$('dialog[open]')||window.tmPin?.locked)return;
+ const exit=$('.ff-expanded [data-ff=expand]');
+ if(exit){e.preventDefault();exit.click();return}
+ fileMenu(false);
+ const form=$('#renameTopicForm');if(form&&!form.hidden)notebookAction('note-rename-cancel');
+});
 window.addEventListener('resize',drawChart);
 window.addEventListener('hashchange',()=>{modal.close();$('#homeDialog').close();setNav(false);render();scrollTo(0,0)});
 if(typeof whatIfPoll==='function'){
