@@ -1,7 +1,7 @@
 // Only the signed-in TM Home caches use the account's random key.
 // The key stays in memory. Guest and offline desktop storage are independent.
 const pinCache=(()=>{
- const scopes=['account','mybudget','workspace','home-links','solar','what-if'];
+ const scopes=['account','mybudget','workspace','home-links','solar','what-if','nour'];
  const prefix='tm-pin:1:';
  let active=null,generation=0,writes=Promise.resolve(),pending=0;
  const bytes=text=>new TextEncoder().encode(text);
@@ -108,7 +108,23 @@ const pinCache=(()=>{
   persist(entry,null);
   entry.version++;entry.value=null;
  }
- return {open,getItem,setItem,removeItem,
+ // Protect large, immutable book files without putting them in localStorage.
+ async function bookBytes(id,name,bytes,writing){
+  const current=active;
+  if(!current?.records.has(storeKey+'.nour.'+id)||!current.key)return null;
+  const context='nour-book:'+id+':'+name;
+  let result;
+  if(writing){
+   const iv=crypto.getRandomValues(new Uint8Array(12));
+   const sealed=await crypto.subtle.encrypt(params(context,iv),current.key,bytes);
+   result=new Uint8Array(iv.length+sealed.byteLength);
+   result.set(iv);result.set(new Uint8Array(sealed),iv.length);
+  }else{
+   result=new Uint8Array(await crypto.subtle.decrypt(params(context,bytes.subarray(0,12)),current.key,bytes.subarray(12)));
+  }
+  return active===current?result:null;
+ }
+ return {open,getItem,setItem,removeItem,bookBytes,
   close(){generation++;active=null},
   async flush(){await drain();if(failed())throw Error('Could not save the encrypted device copy.')},
   get busy(){return pending>0},

@@ -71,6 +71,27 @@ assert.equal(context.location.hash,'');
 assert.equal(changed,true);
 console.log('Search opens TM Budget in Notebook and rejects a replaced shortcut.');
 
+let inline=0;
+context.view='home';
+context.openNour=()=>{inline++};
+context.homeEntries=()=>[{id:'reader',url:'#nour',label:'My reading',group:'Quick'}];
+const nour=collect().find(row=>row.key==='nour');
+assert.equal(nour.kind,'Apps');
+for(const query of ['Nour Quran','Coran','Tajweed','Tafsir'])assert.equal(find(query)[0],'My reading');
+context.go(nour,[]);
+assert.equal(context.location.hash,'#nour');
+context.location.hash='#roadmap';
+context.view='roadmap';
+context.go(nour,[]);
+assert.equal(inline,1);
+assert.equal(context.location.hash,'#roadmap');
+changed=false;
+context.homeEntries=()=>[];
+context.go(nour,[]);
+assert.equal(inline,1);
+assert.ok(changed);
+console.log('Search opens Nour inside Notebook, keeps the editor and rejects stale shortcuts.');
+
 assert.equal(spokenQuery('Find my packing list.'),'packing list');
 assert.equal(spokenQuery('Cherche les dates de Thiès !'),'dates de Thiès');
 assert.equal(spokenQuery('Search for a project'),'a project');

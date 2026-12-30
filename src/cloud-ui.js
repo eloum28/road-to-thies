@@ -61,7 +61,7 @@ function cloudTransport(id){
 }
 function cloudCanApply(){
  if(typeof moveBusy==="function"&&moveBusy())return false;
- if($('#whatIfDialog')?.open||$('#tmBudgetDialog')?.open||$('.noteTableDialog[open]'))return false;
+ if($('#whatIfDialog')?.open||$('#tmBudgetDialog')?.open||$('#nourDialog')?.open||$('.noteTableDialog[open]'))return false;
  if(window.tmPin?.locked||$('#freeform')?.hasAttribute?.('data-busy')||document.activeElement?.closest?.('.ff-box textarea'))return false;
  const rename=$('#renameTopicForm'),add=$('#newTopicForm');
  return !modal.open&&!$('#calDialog').open&&!$('#calReview').open&&!document.activeElement?.closest?.('#investmentForm')&&!document.activeElement?.closest?.('#calQuick')&&!document.activeElement?.closest?.('#noteFormat')&&!dictationSession&&(!rename||rename.hidden)&&(!add||add.hidden)&&!['personalNote','newTopic','renameTopic'].includes(document.activeElement?.id);
@@ -104,6 +104,7 @@ async function activateCloud(session){
   if(cloudUser){
    if(typeof moveClose==='function')moveClose();
    if(typeof solarClose==='function')solarClose();
+   if(typeof nourSuspend==='function')nourSuspend();
    cloudEngine?.stop();cloudEngine=null;cloudUser=null;clearTimeout(cloudTimer);
    // Clear the previous account's rendered views before showing sign-in.
    if(modal.open)modal.close();

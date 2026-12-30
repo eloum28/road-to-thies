@@ -263,6 +263,10 @@ function notebookAction(key,id){
  if(key==='note-appearance'){openTopicAppearance();return}
  if(key==='note-what-if'){void openWhatIf();return}
  if(key==='note-tm-budget'){void openTmBudget();return}
+ if(key==='note-nour'){
+  if(dictationSession){toast('Stop dictation before opening Nour Quran.');return}
+  void openNour();return;
+ }
  if(key==='note-up'||key==='note-down'){
   if(moveTopic(notebook,notebook.selected,key==='note-up'?-1:1)){
    persist();

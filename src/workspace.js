@@ -50,8 +50,7 @@ function workRow(k,single){
  '<button class="outline" data-work-pin="'+k+'" aria-pressed="'+!!prefs.pin+'">'+(prefs.pin?'Unpin':'Pin')+'</button>'+
  (single?'':'<a href="#'+k+'">Details</a>')+'</div></article>';
 }
-// Open the account's saved Nour reader in its own tab so its sign-in and
-// offline library stay on the same origin, even after a notebook refresh.
+// The account's Quick shortcut enables the private reader in Notebook.
 function isNourShortcut(link){
  return link.group==='Quick'&&/^https:\/\/nour-quran(?:-[a-z]{2})?\.[a-z0-9-]+\.chatgpt\.site\/(?:\?study=1)?$/i.test(link.url);
 }
@@ -60,8 +59,7 @@ function nourLink(){
  return homeLinks().find(isNourShortcut)?.url||'';
 }
 function nourButton(){
- const nour=nourLink();
- return '<a id="noteNour" data-hosted target="_blank" rel="noopener noreferrer" aria-label="Open Nour Quran in a new tab"'+(nour?' href="'+escapeHTML(nour)+'"':' hidden')+'>'+icon('book',20)+'Nour Quran'+icon('external',16)+'</a>';
+ return '<button type="button" id="noteNour" data-hosted data-act="note-nour" aria-haspopup="dialog"'+(nourLink()?'':' hidden')+'>'+icon('book',20)+'Nour Quran'+icon('next',16)+'</button>';
 }
 // Resolve the account's private TM Budget bookmark independently of My Budget.
 function isTmBudgetShortcut(link){
@@ -77,9 +75,10 @@ function tmBudgetButton(){
 // Resolve the account's Notebook tools once per list. Keep stored bookmarks intact for Customize.
 function workspaceDestinations(){
  const calculator=typeof whatIfLink==='function'&&whatIfLink();
- const budget=tmBudgetLink();
+ const budget=tmBudgetLink(),reader=nourLink();
  return ({group,url})=>{
   if(group==='Quick'&&url===calculator)return '#what-if';
+  if(group==='Quick'&&reader&&url===reader)return '#nour';
   if(group==='Quick'&&url===budget)return '#tm-budget';
   return typeof solarURL==='function'?solarURL(url):url;
  };
@@ -92,7 +91,7 @@ function workspaceQuickLinks(){
  return '<h2>Quick access</h2><section>'+links.map(link=>{
   const dest=destination(link),internal=dest.startsWith('#');
   const detail=dest==='#solar'?'Solar planner · TM Home':internal?'Notebook · TM Home':new URL(dest).hostname;
-  const action=dest==='#what-if'?'Open calculator':dest==='#tm-budget'?'Open budget':dest==='#solar'?'Open planner':'Open ↗';
+  const action=dest==='#nour'?'Open reader':dest==='#what-if'?'Open calculator':dest==='#tm-budget'?'Open budget':dest==='#solar'?'Open planner':'Open ↗';
   return '<article class="workRow"><div><h3>'+escapeHTML(link.label)+'</h3><small>'+escapeHTML(detail)+'</small></div>'+
    '<div class="workActions"><a class="primary" '+homeHref(dest)+' aria-label="Open '+escapeHTML(link.label)+(internal?'':' in a new tab')+'">'+action+'</a></div></article>';
  }).join('')+'</section>';
@@ -112,13 +111,12 @@ function workspacePaint(){
  workspaceHeader();workspaceNav();
  // Settings can arrive after the notebook mounts. Keep the live editor and its selection.
  $('#freeform')?.restorePen?.();
- const anchor=$('#noteNour');
- if(anchor){
-  const url=nourLink();
-  if(url)anchor.href=url;
-  else anchor.removeAttribute('href');
-  anchor.hidden=!url;
+ const nour=$('#noteNour');
+ if(nour){
+  nour.hidden=!nourLink();
+  if(nour.hidden&&typeof dismissNour==='function')dismissNour();
  }
+ if(typeof nourReady==='function')nourReady();
  const budget=$('#noteTmBudget');
  if(budget){
   budget.hidden=!tmBudgetLink();
@@ -155,7 +153,7 @@ function workspaceHasDraft(){
 document.addEventListener('click',e=>{
  const pin=e.target.closest('[data-work-pin]');
  if(pin){const key=pin.dataset.workPin;changeShortcut(key,{pin:!workspaceState.config[key]?.pin})}
- const link=e.target.closest('#tmHeader a,#nav a,.workHome a[href^="#"],#homeDialog a[href^="#"],#page a[href="#move"],#page a[href="#solar"],#page a[href="#what-if"],#page a[href="#tm-budget"]');
+ const link=e.target.closest('#tmHeader a,#nav a,.workHome a[href^="#"],#homeDialog a[href^="#"],#page a[href="#move"],#page a[href="#solar"],#page a[href="#what-if"],#page a[href="#tm-budget"],#page a[href="#nour"]');
  if(!link||link.target==='_blank'||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
  if(link.hash!=='#'+view&&(workspaceHasDraft()||dictationSession)&&
     !window.confirm('Leave this page? Unfinished edits or dictation may be lost.')){

@@ -36,11 +36,12 @@ function updateStorageLabel(){
 function render(){
  if(typeof dismissWhatIf==='function')dismissWhatIf();
  if(typeof dismissTmBudget==='function')dismissTmBudget();
+ if(typeof dismissNour==='function')dismissNour();
  endDictation(true);
  calendarBeforeRender();
  view=(Object.hasOwn(tabs,location.hash.slice(1))||Object.hasOwn(workApps,location.hash.slice(1)))?location.hash.slice(1):'home';
  if(view!=='solar'&&typeof solarClose==='function')solarClose();
- if(window.tmPin&&(location.hash==='#what-if'||location.hash==='#tm-budget'))view='roadmap';
+ if(window.tmPin&&(location.hash==='#what-if'||location.hash==='#tm-budget'||location.hash==='#nour'))view='roadmap';
  if(view!=='move'&&typeof moveClose==='function')moveClose();
  document.body.classList.toggle('atMove',view==='move');
  document.body.classList.toggle('atHome',view==='home');
@@ -65,6 +66,7 @@ function render(){
  }
  if(typeof whatIfReady==='function')whatIfReady();
  if(typeof tmBudgetReady==='function')tmBudgetReady();
+ if(typeof nourReady==='function')nourReady();
  updateStorageLabel();
  drawChart();
 }
@@ -138,6 +140,11 @@ if(typeof whatIfPoll==='function'){
  for(const event of ['online','focus','pagehide'])window.addEventListener(event,whatIfPoll);
  document.addEventListener('visibilitychange',whatIfPoll);
  setInterval(whatIfPoll,6000);
+}
+if(typeof nourPoll==='function'){
+ for(const event of ['online','focus','pagehide'])window.addEventListener(event,nourPoll);
+ document.addEventListener('visibilitychange',nourPoll);
+ setInterval(nourPoll,15000);
 }
 render();
 document.fonts.ready.then(drawChart);

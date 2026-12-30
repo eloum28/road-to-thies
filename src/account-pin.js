@@ -32,6 +32,7 @@ window.tmPin=(()=>{
   if(!on&&typeof moveSession!=='undefined'&&moveSession)moveSession.host.inert=false;
   if(on&&typeof whatIfSuspend==='function')whatIfSuspend();
   if(on&&typeof dismissTmBudget==='function')dismissTmBudget();
+  if(on&&typeof nourSuspend==='function')nourSuspend();
  }
  curtain(true);
  // Keep PINs out of browser form fields. Only the real sign-in page should
@@ -207,6 +208,7 @@ window.tmPin=(()=>{
   }
   if(typeof whatIfResume==='function')whatIfResume();
   if(typeof tmBudgetReady==='function')tmBudgetReady();
+  if(typeof nourResume==='function')nourResume();
  }
  async function check(a,initial=false){
   if(!a||a!==account||(!initial&&(blocked||busy||checking)))return;
@@ -239,6 +241,7 @@ window.tmPin=(()=>{
     if(typeof solarResume==='function')solarResume();
     if(typeof whatIfResume==='function')whatIfResume();
     if(typeof tmBudgetReady==='function')tmBudgetReady();
+    if(typeof nourResume==='function')nourResume();
    }
   }catch{
    if(a===account&&a.seq===ticket&&(initial||(!blocked&&!busy))){
