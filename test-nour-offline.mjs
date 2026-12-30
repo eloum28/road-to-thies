@@ -111,6 +111,11 @@ for(const output of [recipe,main,html]){
  assert.ok(output.includes('function nourAudioHub(channel)'));
  assert.ok(output.includes('const player=recordedWord(s,v,i+1,dialog)'));
  assert.ok(output.includes('Offline word audio'));
+ assert.ok(output.includes('function nourReciterStore()'));
+ assert.ok(output.includes('media-src blob:;'));
+ assert.ok(output.includes('reciterFiles')&&output.includes('reciterFolder'));
+ assert.ok(output.includes('reciterButton()')&&output.includes('Play next surah'));
+ assert.ok(!output.includes('media-src https:'));
  assert.ok(output.includes('QuranHive Word-by-Word Audio Dataset'));
  assert.ok(!output.includes('data:audio/'));
 }

@@ -138,6 +138,16 @@ Enter a full reference such as **3:50** or **٣:٥٠** in the Surah field. You c
 
 Tap the button showing your destination, for example **Go to 3:135**. The selected ayah appears just below the toolbar, which shows the same reference. This works even for the first and last ayahs. **Go to Tafsir** opens your preferred commentary without moving your reading position. Close to return or choose **Read verse** to continue from that ayah. These controls also work offline.
 
+## My reciter in Nour
+
+Open any surah and tap the headphones in the reading toolbar, or use **Backups → My reciter**. For a standalone copy, download Nour 1.12.0 or later and open the new file first.
+
+1. Choose **Choose MP3s** to select one or more recordings. On browsers that support it, **Choose folder** scans subfolders too. If the files are in a cloud drive, give the file picker internet access while selecting them or download them to the device first.
+2. Use one complete MP3 per surah with its number at the start of the filename, such as `001.mp3`. Review the surahs and total size. Choose **Import** and leave Nour open while the files are saved. Nour keeps the first match for each number and skips surahs already saved. To replace a recording, remove the local copy and import the new one. After an interruption, select the files again to add the missing surahs.
+3. Select a saved surah (✓) and press Play. Close the panel to read with the mini player. Tap the track title to reopen it. **Play next surah** continues into the next numbered recording if available. Listening resumes by time within the surah. This leaves bookmarks and last-read ayahs unchanged. Individual words still use their own recordings.
+
+Nour stores MP3 copies, the optional reciter name and listening positions in this browser profile on this device. Anyone with access to that profile can listen. The app never uploads these files or includes them in sync, reading backups or the downloaded HTML. Notebook and the installed reader share the same storage in a browser profile. Import separately in a standalone file and on each other device. Keep the originals and test offline before travel. Browser cleanup and storage limits can remove local copies.
+
 ## Word details in Nour
 
 Tap an Arabic word in an ayah, continuous reading, Tafsir or word-by-word study. You can also tap a gloss. The panel shows the surah, ayah and word number, followed by the color-coded word and its meaning. Lemmas and roots appear when recorded. Choose **More details** for the grammatical breakdown and relevant Tajweed rules. Close the panel to return to the same place.

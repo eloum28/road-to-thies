@@ -1,0 +1,44 @@
+.readerbar .reciter-launch{background:var(--soft);color:var(--g2);border-radius:12px}
+.readerbar .reciter-launch span{display:none}
+@media(min-width:1100px){
+ .readerbar .reciter-launch{padding:0 12px;font-weight:630;font-size:.9rem}
+ .readerbar .reciter-launch span{display:inline}
+}
+@media(min-width:681px) and (max-width:910px){
+ .readerbar #where{display:none}
+ .readerbar .textbtn{margin-right:auto}
+}
+#reciterPanel{width:min(510px,96vw);max-height:92dvh}
+#reciterPanel [hidden],#reciterDock[hidden],#reciterStatus:empty,#reciterEmpty:empty{display:none}
+#reciterTitle{display:flex;align-items:center;gap:10px}
+#reciterTitle svg{color:var(--g)}
+#reciterPanel .rc-body{display:grid;gap:17px;grid-template-columns:minmax(0,1fr);padding:19px 22px 24px;font-size:.96rem}
+#reciterPanel p,#reciterPanel small{color:var(--muted);line-height:1.45}
+#reciterPanel p{font-size:.91rem;margin-top:6px}
+#reciterPanel .rc-card,#reciterReview,#reciterPrompt{background:var(--soft);padding:15px;border-radius:17px;min-width:0}
+#reciterPanel label{font-size:.92rem;font-weight:620}
+#reciterPanel select,#reciterName{border:1px solid var(--edge);background:var(--paper);border-radius:12px;width:100%;height:46px;padding:0 10px;margin-top:7px;font-weight:490}
+#reciterPanel .rc-card small,#reciterStatus{color:var(--g2);font-weight:610}
+#reciterStatus{overflow-wrap:anywhere;font-size:.9rem}
+#reciterSound audio{display:block;width:100%;margin-top:12px;height:48px;accent-color:var(--g)}
+#reciterTools{margin:9px 0 -6px;gap:5px;flex-wrap:wrap}
+#reciterTools label{display:flex;align-items:center;font-weight:530;gap:7px;cursor:pointer}
+#reciterTools input{margin:0;width:17px;height:17px;accent-color:var(--g)}
+#reciterTools button,#reciterClear{min-height:42px;color:var(--g2);font-weight:640;font-size:.88rem}
+#reciterPanel .rc-buttons{display:flex;align-items:stretch;gap:9px;flex-wrap:wrap;margin-top:12px}
+#reciterPanel .rc-buttons button{min-height:45px;padding:9px 12px;display:flex;gap:5px;align-items:center;justify-content:center;flex:1 1 auto;border-radius:12px;color:var(--g2);background:var(--paper);border:1px solid var(--line);font-weight:640;font-size:.91rem}
+#reciterPanel .rc-buttons .rc-main{background:var(--g);color:var(--paper);border-color:var(--g)}
+#reciterPanel button:disabled{opacity:.5;cursor:default}
+#reciterReview progress{width:100%;accent-color:var(--g)}
+#reciterSummary small{display:block;max-height:15dvh;overflow:auto;margin-top:6px}
+#reciterDock{position:fixed;z-index:12;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(410px,94vw);padding:8px 10px;display:flex;gap:12px;align-items:center;background:var(--paper);border-radius:18px;box-shadow:0 4px 24px #28214a24;border:1px solid var(--line)}
+#reciterDock .rc-control{display:grid;place-items:center;color:var(--paper);background:var(--g);border-radius:50%;flex:none;width:44px;height:44px}
+#reciterDock .rc-track{display:grid;flex:1;text-align:left;min-width:0}
+#reciterDock .rc-track>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body:has(#reciterDock:not([hidden])) main{padding-bottom:86px}
+@media(max-width:680px){
+ #reciterPanel{width:100vw}
+ #reciterPanel .rc-body{padding:14px 16px 20px;gap:15px}
+ #reciterPanel .rc-card{padding:13px}
+ body:not(.reading) #reciterDock{bottom:calc(74px + env(safe-area-inset-bottom))}
+}
