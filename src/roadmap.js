@@ -147,6 +147,7 @@ function notebookView(){
  '<a id="noteMove" href="#move">'+icon('calendar',20)+'Move planner'+icon('next',16)+'</a>'+
  '<a id="noteSolar" data-hosted href="#solar"'+(typeof solarLinked==='function'&&solarLinked()?'':' hidden')+'>'+icon('solar',20)+'Solar planner'+icon('next',16)+'</a>'+
  '<button type="button" id="noteWhatIf" data-hosted data-act="note-what-if" aria-haspopup="dialog"'+(typeof whatIfLink==='function'&&whatIfLink()?'':' hidden')+'>'+icon('calculator',20)+'What-If Calculator'+icon('next',16)+'</button>'+
+ (typeof nourButton==='function'?nourButton():'')+
  '<form id="newTopicForm" hidden><label for="newTopic">New topic</label><input id="newTopic" name="topic" maxlength="120" placeholder="Topic name" required><div class="newTopicActions">'+button('note-cancel','Cancel','','link')+'<button class="primary" type="submit">Add</button></div></form>'+
  '<div id="noteTopics" aria-label="Notebook topics">'+notebook.topics.map(t=>{
     const preview=noteExcerpt(t);

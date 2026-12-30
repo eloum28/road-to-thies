@@ -122,8 +122,8 @@ body:has(.ff-expanded) :is(#tmHeader,.workspaceRail,footer,.notebookIntro,.noteS
  .notebookShell:has(#freeform:not([hidden])) .noteSidebar{display:flex;align-items:center;flex-wrap:wrap;max-width:100%;border:0;border-bottom:1px solid var(--line)}
  .notebookShell:has(#freeform:not([hidden])) .noteSidebarHead{border:0;gap:22px;padding:8px 16px}
  .notebookShell:has(#freeform:not([hidden])) #noteSolar{margin:4px 8px 4px auto;padding:5px 10px}
- .notebookShell:has(#freeform:not([hidden])) #noteWhatIf{margin:4px 8px 4px auto;padding:5px 10px;width:auto}
- .notebookShell:has(#freeform:not([hidden])) #noteSolar:not([hidden])+#noteWhatIf{margin-left:0}
+ .notebookShell:has(#freeform:not([hidden])) :is(#noteWhatIf,#noteNour){margin:4px 8px 4px auto;padding:5px 10px;width:auto}
+ .notebookShell:has(#freeform:not([hidden])) :is(#noteSolar,#noteWhatIf):not([hidden])~:is(#noteWhatIf,#noteNour){margin-left:0}
  .notebookShell:has(#freeform:not([hidden])) #newTopicForm{width:100%}
  .notebookShell:has(#freeform:not([hidden])) #noteTopics{display:flex;width:100%;overflow-x:auto}
  .notebookShell:has(#freeform:not([hidden])) .noteTopic{flex:0 0 auto;min-height:37px;width:auto;max-width:220px;font-size:.85rem;padding:6px 12px;border:0;border-bottom:3px solid transparent}

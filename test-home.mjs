@@ -570,3 +570,46 @@ assert.equal(ctx.homeEntries().find(l=>l.id===fixtureID).url,calcURL);
 ctx.dictationSession={};
 assert.ok(prevented('#what-if'));
 console.log('Calculator Quick access and Home use the same tab while preserving the editable bookmark.');
+
+// One private shortcut supplies all three launch surfaces, even when it syncs
+// after the notebook has opened. Never replace the note editor in that case.
+const reader='https://nour-quran-sn.example.chatgpt.site/';
+const nour={label:'Nour Quran',group:'Quick',url:reader+'?study=1'};
+ctx.fixtureConfig={[fixtureID]:nour};
+ctx.cloudUser={id:'reader-check'};
+vm.runInContext('homeState={id:cloudUser.id,config:fixtureConfig}',ctx);
+assert.equal(ctx.nourLink(),nour.url);
+const nourEntry=ctx.homeEntries().find(l=>l.id===fixtureID);
+assert.equal(nourEntry.glyph,'book');
+const roadmap=vm.createContext({notebook:{topics:[]},s:{},date:noop,button:noop,icon:noop,
+ escapeHTML:vm.runInContext('escapeHTML',ctx),nourButton:ctx.nourButton});
+vm.runInContext(readFileSync('src/roadmap.js','utf8'),roadmap);
+for(const html of [ctx.homeShortcut(nourEntry),ctx.workspaceQuickLinks(),roadmap.notebookView()]){
+ assert.ok(html.includes('href="'+nour.url+'"'));
+ assert.match(html,/target="_blank" rel="noopener noreferrer"/);
+ assert.match(html,/Nour Quran/);
+}
+const anchor=nodes['#noteNour']={hidden:true,removeAttribute(key){delete this[key]}};
+const page=nodes['#page'].innerHTML;
+ctx.view='roadmap';
+ctx.workspacePaint();
+assert.equal(anchor.hidden,false);
+assert.equal(anchor.href,nour.url);
+for(const change of [{group:'Personal'},{url:reader+'?token=abc'},{url:reader+'login'},
+ {url:'https://nour-quran-sn.example.chatgpt.site.invalid/'},{deleted:true}]){
+ ctx.fixtureConfig[fixtureID]={...nour,...change};
+ ctx.workspacePaint();
+ assert.equal(anchor.hidden,true);
+ assert.equal(anchor.href,undefined);
+}
+ctx.fixtureConfig[fixtureID]={...nour,url:reader};
+ctx.workspacePaint();
+assert.equal(anchor.href,reader);
+assert.ok(!anchor.hidden);
+ctx.cloudUser={id:'other'};
+ctx.workspacePaint();
+assert.equal(anchor.hidden,true);
+assert.equal(anchor.href,undefined);
+assert.doesNotMatch(roadmap.notebookView(),/chatgpt\.site/);
+assert.equal(nodes['#page'].innerHTML,page);
+console.log('Nour opens from Home, My apps and Notebook and follows private shortcut changes.');
