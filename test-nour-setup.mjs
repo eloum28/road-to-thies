@@ -98,6 +98,15 @@ click('revoke');await expect('Disconnect all offline readers');
 assert.equal(revoked,false);
 click('confirm-all');await expect('Device sync disconnected');
 assert.ok(revoked&&state.revoked);
+// A browser copy that missed remote revocation must not replay edits via
+// the PIN-unlocked session when Notebook opens again.
+state={...state,revoked:false,reading:{h:{2:[10,888]},b:{}}};
+const old=session.store.reading;
+const reopened=api.nourTools({querySelector:()=>make()},session,()=>true);
+for(let i=0;i<100&&!state.revoked;i++)await delay(5);
+assert.equal(state.revoked,true);
+assert.equal(session.store.reading,old);
+reopened.close();
 launch.onclick();await expect('Reconnect this device');
 click('remove');await expect('Remove this copy?');
 assert.equal(removed,false);

@@ -62,11 +62,13 @@ const NourDevice=(()=>{
     revoked:false,lastSync:r?.lastSync||0,pending:!r||r.revoked||r.pending||!same(next,r.reading)});
   });
  }
- async function edit(owner,reading,prefs=null){
+ async function edit(owner,reading,prefs=null,linkedOnly=false){
   const incoming=reading==null?null:NourSync.checked(reading);
   const settings=NourSync.preferences(prefs);
   return update((r,store)=>{
    if(!r||r.owner!==owner)throw changed();
+   // A disconnected copy remains editable within the standalone reader only.
+   if(linkedOnly&&r.revoked)return view(r);
    const previous=NourSync.checked(r.reading);
    const next=incoming?NourSync.merge(previous,incoming):previous;
    const merged={...r.prefs,...settings},dirty=!same(previous,next);

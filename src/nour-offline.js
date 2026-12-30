@@ -93,16 +93,15 @@ function nourTools(host,session,active){
     if(error||data!==true)throw Error();
    }
    if(!available())throw Error();
-   const result=await NourDevice.install({owner,token,edition:nourRelease,bytes:session.bytes,reading:store.reading,prefs:store.prefs});
+   await NourDevice.install({owner,token,edition:nourRelease,bytes:session.bytes,reading:store.reading,prefs:store.prefs});
    stored=true;
    if(!available())return;
-   mark(true);
-   store.edit(result.reading);
    const synced=await NourDevice.sync(nourConfig);
    if(!available())return;
    busy=false;
    if(!synced||synced.revoked){mark(false);setup(synced);return}
-   store.edit(synced.reading);
+   mark(true);
+   store.edit(synced.reading);mirror(store);
    setup(synced);
   }catch{
    if(token&&!stored){
@@ -140,10 +139,9 @@ function nourTools(host,session,active){
  function mirror(source){
   if(!enabled||!available()||seen===source.reading&&settings===source.prefs)return;
   seen=source.reading;settings=source.prefs;
-  void NourDevice.edit(owner,seen,settings).then(r=>{
+  void NourDevice.edit(owner,seen,settings,true).then(r=>{
    if(!available())return;
    if(r.revoked){mark(false);return}
-   store.edit(r.reading);
    if(r.pending)void nourBackground();
   }).catch(()=>{mark(false);launch.title='Check offline storage'});
  }
@@ -163,7 +161,11 @@ function nourTools(host,session,active){
   owner=hash;
   const saved=await NourDevice.get();
   if(!available()||saved?.owner!==owner||saved.revoked)return;
-  mark(saved.edition===nourRelease);store.edit(saved.reading);mirror(store);
+  // Revocation may have happened on another device while this browser was
+  // closed. Only a confirmed sync can carry edits back into the Notebook.
+  const current=await NourDevice.sync(nourConfig);
+  if(!available()||current?.owner!==owner||current.revoked)return;
+  mark(current.edition===nourRelease);store.edit(current.reading);mirror(store);
  }).catch(()=>{});
  return {mirror,close(){closed=true;sheet.close();sheet.remove()}};
 }
