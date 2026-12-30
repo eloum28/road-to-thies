@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test.mjs && node test-ink.mjs && node test-freeform.mjs && node test-table-math.mjs && node test-free-sync.mjs && node test-dictation.mjs && node test-cloud.mjs && node test-pin-cache.mjs && node test-account-pin.mjs && node test-calendar.mjs && node test-workspace.mjs && node test-home.mjs && node test-api-cities.mjs && node test-search.mjs && node test-solar.mjs && node test-what-if.mjs && node test-tm-budget.mjs && node test-nour-sync.mjs && node test-nour.mjs && node test-nour-device.mjs && node test-nour-setup.mjs && node test-fullscreen.mjs && node test-move.mjs && node build.mjs && node test-nour-offline.mjs"
+    "test": "node test.mjs && node test-ink.mjs && node test-freeform.mjs && node test-table-math.mjs && node test-free-sync.mjs && node test-dictation.mjs && node test-cloud.mjs && node test-pin-cache.mjs && node test-account-pin.mjs && node test-calendar.mjs && node test-workspace.mjs && node test-home.mjs && node test-api-cities.mjs && node test-search.mjs && node test-solar.mjs && node test-what-if.mjs && node test-tm-budget.mjs && node test-nour-sync.mjs && node test-nour.mjs && node test-nour-device.mjs && node test-nour-setup.mjs && node test-fullscreen.mjs && node test-move.mjs && node build.mjs && node test-nour-offline.mjs && node test-nour-ask.mjs"
   },
   "engines": {
     "node": "22.x"

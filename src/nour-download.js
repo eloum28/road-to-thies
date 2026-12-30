@@ -1,6 +1,7 @@
 // The untouched verified book is the compiler input. This separate display
 // copy can request a download over its existing private message channel.
 function nourDownloadFrame(html){
+ html=nourApplyEdits(html,nourAskEdits);
  const start=html.indexOf('function offline(keep=false){');
  const backup=html.indexOf('<div class="block"><h3>${t(\'Reading backup\'',start);
  const action="if(a==='offline'){offline();return}";
@@ -28,20 +29,25 @@ async function nourCompileFile(html,recipe){
  // Use only the site origin, never an account URL, query string or fragment.
  const origin=location.origin;
  if(!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origin))throw Error('origin');
- const chunks=[];
- let offset=0;
- for(const [start,end,insert] of recipe.changes){
-  const at=html.indexOf(start,offset);
-  const next=end===null?at+start.length:html.indexOf(end,at);
-  if(at<offset||next<at||!start||typeof insert!=='string')throw Error('edition');
-  chunks.push(html.slice(offset,at),insert.replaceAll('__NOUR_HOME__',origin).replaceAll('__NOUR_REVISION__',revision.slice(0,8)));
-  offset=next;
- }
- chunks.push(html.slice(offset));
- const file=chunks.join('');
+ const file=nourApplyEdits(html,recipe.changes,
+    insert=>insert.replaceAll('__NOUR_HOME__',origin).replaceAll('__NOUR_REVISION__',revision.slice(0,8)));
  if(!file.includes('function pairFile()')||!file.includes('startRoute();')||
     /receiveNour\(|port\.postMessage\(|__NOUR_|__FILE_CONFIG__/.test(file))throw Error('edition');
  return file.trimEnd()+'\n<!--nour-complete-'+revision.slice(0,16)+'-->\n';
+}
+
+function nourApplyEdits(html,changes,resolve=text=>text){
+ const chunks=[];
+ let offset=0;
+ for(const [start,end,insert] of changes){
+  const at=html.indexOf(start,offset);
+  const next=end===null?at+start.length:html.indexOf(end,at);
+  if(at<offset||next<at||!start||typeof insert!=='string')throw Error('edition');
+  chunks.push(html.slice(offset,at),resolve(insert));
+  offset=next;
+ }
+ chunks.push(html.slice(offset));
+ return chunks.join('');
 }
 
 async function nourLatestFile(html,signal){

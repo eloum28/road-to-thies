@@ -1,0 +1,40 @@
+import {strict as assert} from 'node:assert';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const read=path=>readFileSync(path,'utf8');
+const src=read('src/nour-ask.js');
+const release=JSON.parse(read('dist/nour/standalone.json'));
+const notebook=read('dist/index.html');
+const changes=notebook.match(/^const nourAskEdits=(.+);$/m);
+assert.ok(changes&&read('dist/nour/index.html').includes(changes[0]));
+const edits=JSON.parse(changes[1]);
+assert.ok(edits.find(x=>x[2].includes(src)));
+for(const edit of edits)assert.ok(release.changes.some(x=>JSON.stringify(x)===JSON.stringify(edit)));
+assert.doesNotMatch(src,/fetch\(|\.postMessage\(|localStorage|sessionStorage|document\.cookie|\.sendBeacon\(/);
+const prefs={lang:'en',translation:'en',commentary:'en'};
+const fake={
+ M:[{name:'Example',count:2}],QURAN:[[['arabic A','french A','english A'],['arabic B','french B','english B']]],
+ pref:prefs,t:(en,fr)=>prefs.lang==='fr'?fr:en,sr:()=>prefs.lang==='fr'?'Sourate':'Surah',
+ chapterStudy:()=>({fr:['fr notes A','fr notes B'],en:['en notes A',null],ar:['ar notes A','ar notes B']}),
+ tafLang:()=>prefs.commentary,esc:x=>x
+};
+const {askPrompt,askButton}=vm.runInNewContext(src+'\n;({askPrompt,askButton})',fake);
+assert.match(askButton(1,2,'ayah'),/data-act="ask:1:2"/);
+assert.match(askButton(1,2,'tafsir'),/data-act="askTafsir:1:2"/);
+assert.match(askButton(1,0,'surah'),/data-act="ask:1:0"/);
+const question='Example & question? #1 = 50%';
+const first=askPrompt(1,1,'ayah','question',question);
+assert.ok(first.includes(question)&&first.includes('1:1')&&first.includes('arabic A')&&first.includes('english A'));
+assert.doesNotMatch(first,/notes|arabic B|french A/);
+const chapter=askPrompt(1,0,'surah','deepen','');
+assert.match(chapter,/1:1–2/);
+assert.doesNotMatch(chapter,/arabic A|notes|Example & question/);
+assert.match(askPrompt(1,2,'tafsir','analyze',''),/Al-Mukhtaṣar \(FR\) — fr notes B/);
+prefs.commentary='ar';prefs.lang='fr';prefs.translation='both';
+const deep=askPrompt(1,2,'tafsir','deepen','');
+for(const value of ['Réponds en français','ar notes B','french B','english B'])assert.ok(deep.includes(value));
+assert.ok(!deep.includes('notes A'));
+assert.notEqual(deep,askPrompt(1,2,'tafsir','analyze',''));
+prefs.translation='none';
+assert.doesNotMatch(askPrompt(1,2,'ayah','analyze',''),/english B|french B/);
+console.log('Nour study actions, prompt references, language fallback and distribution checks passed.');

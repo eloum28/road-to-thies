@@ -130,6 +130,12 @@ On the existing private planner, open Plan files → Save JSON backup. In the ne
 
 The app is a monthly estimate. Exact withdrawal eligibility, taxes, and the availability of benefits are not guaranteed.
 
+## Studying a passage with ChatGPT
+
+Choose **Ask ChatGPT** at a surah heading or in Tafsir. In verse view, use **ChatGPT** beside the bookmark. In continuous view, tap the verse number to open its menu. Choose **Analyze**, **Question** or **Go deeper**. Check the selected passage and preview before opening the link. Whole-surah prompts use the chapter name and verse range. Tafsir prompts include the commentary displayed in the reader.
+
+Nour prepares the prompt on the device. It is excluded from bookmarks, history, exports and sync. Opening ChatGPT with a prompt may submit it immediately and put it in browser history. For a long prompt or if the link opens a blank chat, use **Copy** and paste the preview. You can prepare and copy while offline. Opening ChatGPT requires internet.
+
 ## Nour Quran offline
 
 For a standalone file, open **Notebook → Nour Quran → Offline → Download Nour-Quran.html** while online. The same button is in the reader’s download menu above **Reading backup**. If the browser asks, choose **Save Nour-Quran.html**. Open the resulting file in a browser with local storage enabled. Read offline immediately or pair it for sync. **Export** saves reading data only.
