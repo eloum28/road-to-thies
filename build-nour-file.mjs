@@ -25,17 +25,19 @@ pref.tafSize??=pref.commentary==='ar'?Math.max(24,Math.round(pref.arabic*.84)):p
  tools:['${selector}${textBody}',null,"${words?selector+askButton(s,v,'words'):''}${textBody}"],
  surah:add('${studyTools()}',"${askButton(s,0,'surah')}"),
  ayah:add('<span data-holder="${n}">',"${askButton(s,n,'ayah')}"),
- arabic:["'Taille de l’arabe'),23,55)",null,"'Taille de l’arabe'),23,100)"],
+ sample:['  content=`<div class="preview"><p class="ar"', '   <div class="settings-switch">', '  content=verseSizeControls()+`\n'],
+ arabic:["slider('arabic',t('Arabic size'", "chooser('mode',t('Reading mode'",''],
  words:["'Taille du mot à mot'),13,23)",null,"'Taille du mot à mot'),13,100)"],
- translation:["'Taille de la traduction'),15,30)",null,"'Taille de la traduction'),15,100)"],
+ translation:["slider('latin',t('Translation size'", "chooser('commentary',t('Tafsir language'", "translationSlider()+\n   "],
  language:["t('Tafsir language','Langue du tafsir')",null,"t('Al-Mukhtaṣar language','Langue d’Al-Mukhtaṣar')"],
- settings:add(" chooser('lang',t('App language'", " tafChoices(true)+slider('tafSize',t('Tafsir text size','Taille du texte du tafsir'),15,100)+\n"),
+ settings:add(" chooser('lang',t('App language'", " tafChoices(true)+slider('tafSize',t('Tafsir commentary size','Taille du commentaire'),15,100)+\n"),
  menu:add("${btn('pin:'+k,", "${askButton(s,v,'menu')}"),
  credits:add('<div class="block"><h3>${wbName()}</h3>', '${tafCredits()}'),
  action:add(" if(['home','recent','saved','read'].includes(a))", " if(a==='tafBook'||a==='tafDefault'){tafAction(a,b);return}\n if(a==='ask'||a==='askTafsir'){askChat(s,v,a==='askTafsir');return}\n"),
  sizeInput:[" if(n.id==='arabic'||n.id==='latin'||n.id==='glossSize'){","document.addEventListener('focusin'",` if(['arabic','latin','glossSize','tafSize'].includes(n.id)){
    pref[n.id]=+n.value;put('prefs',pref);setStyle();
    $(n.id+'Size').textContent=n.value+' px';
+   revealSizeSample(n.id);
    if(view==='read'&&n.id!=='tafSize')align()
  }
 });
@@ -45,7 +47,7 @@ export const studyReader='const nourAskEdits='+JSON.stringify(Object.values(askE
 
 export function buildNourFile(edition,config){
  const source='a553760487f7889b7d4ac336f0f54bbfeccbdfb0cfd3c9d8c26c5469901790cb';
- const version='1.7';
+ const version='1.7.1';
  const {url,publishableKey}=config;
  if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||!/^sb_publishable_[\w.-]+$/.test(publishableKey))throw Error('Invalid reader configuration');
  const sections=read('js.tpl').replace('__FILE_CONFIG__',()=>JSON.stringify({url,publishableKey})).split(/^\/\/ @file (\w+)\n/gm);
@@ -78,7 +80,7 @@ export function buildNourFile(edition,config){
  changes.push(askEdits.ayah);
  change('document.body.className=', '\n', "document.body.className=view==='read'?(focus?'reading focus':'reading'):(focus?'expanded':'');");
  change('// Route within this frame','function panel(',parts.route);
- changes.push(askEdits.arabic,askEdits.words,askEdits.translation,askEdits.language,askEdits.settings);
+ changes.push(askEdits.sample,askEdits.arabic,askEdits.words,askEdits.translation,askEdits.language,askEdits.settings);
  replace("t('Offline reading and backups','Lecture hors ligne et sauvegardes'),'linkbtn','cloud'","t('Notebook sync and backups','Synchronisation et sauvegardes'),'linkbtn','download'");
  changes.push(askEdits.menu,askEdits.credits);
  replace('Nour · 1.1 · ${BUILD.slice(0,8)}',"Nour · "+version+" · ${t('Offline edition','Édition hors ligne')} · __NOUR_REVISION__");

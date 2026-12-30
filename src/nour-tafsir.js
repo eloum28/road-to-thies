@@ -72,7 +72,7 @@ function tafReading(s,v,selector){
  return `${tafChoices()}${update}${note}${book==='mukhtasar'?selector:''}
  <div class="taf-sizes">
  ${slider('arabic',t('Arabic','Arabe'),23,100)}
- ${slider('tafSize',t('Text size','Texte'),15,100)}
+ ${slider('tafSize',t('Tafsir size','Tafsir'),15,100)}
  </div>
  <div class="ar taf-verse" dir="rtl" lang="ar">${verseArabic(s,v)}</div>
  <section class="commentary"><div class="taf-byline"><div class="ed-head"><strong>${tafNames[book]} · ${range}</strong>
@@ -86,3 +86,33 @@ function tafCredits(){
  <small>${t('English texts from QUL via Tafsir API v1.4.1. Some entries cover several ayahs. For personal reading only.','Textes anglais issus de QUL via Tafsir API v1.4.1. Certaines entrées couvrent plusieurs versets. Lecture personnelle uniquement.')}</small></div>`:''
 }
 
+
+// The first settings pane and Translation tab are alternate views of the
+// same preference. A single slider is mounted at a time.
+function translationSlider(){
+ return slider('latin',t('Translation size','Taille de la traduction'),15,100)
+}
+function verseSizeControls(){
+ const translated=pref.mode!=='flow'&&pref.translation!=='none';
+ return `<div class="verse-sizes">
+  <div class="preview" id="verseSample">
+   <p class="ar" dir="rtl" lang="ar">${verseArabic(1,1,'sample')}</p>
+   ${translated?translation(QURAN[0][0]):''}
+  </div>
+  ${slider('arabic',t('Arabic size','Taille de l’arabe'),23,100)}
+  ${translated?translationSlider():''}
+ </div>`
+}
+function revealSizeSample(key){
+ if(modal!=='prefs'||prefSection!=='arabic'||(key!=='arabic'&&key!=='latin'))return;
+ const preview=$('verseSample');
+ if(!preview?.querySelector)return;
+ if(key==='arabic'){preview.scrollTop=0;return}
+ const line=preview.querySelector('.translation');
+ if(!line)return;
+ const box=preview.getBoundingClientRect(),text=line.getBoundingClientRect();
+ // Scroll only the sample, so the slider stays under the user's finger.
+ if(text.top<box.top||text.bottom>box.bottom){
+  preview.scrollTop+=text.top-box.top-8;
+ }
+}

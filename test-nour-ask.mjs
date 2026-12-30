@@ -38,9 +38,22 @@ const fake={
 };
 const {askPrompt,askButton}=vm.runInNewContext(tafsir+'\n'+src+'\n;({askPrompt,askButton})',fake);
 const sliders=[];
-Object.assign(fake,{btn:()=>'',icon:()=>'',verseArabic:()=>'',slider:(id,title,min,max)=>{sliders.push([id,min,max]);return ''}});
+Object.assign(fake,{btn:()=>'',icon:()=>'',verseArabic:()=>'',translation:row=>'<p class="translation">'+row[2]+'</p>',
+ slider:(id,title,min,max)=>{sliders.push([id,min,max]);return '<input id="'+id+'">'}});
 vm.runInNewContext("tafReading(1,1,'')",fake);
 assert.deepEqual(sliders,[['arabic',23,100],['tafSize',15,100]]);
+// On entry, the slider under Arabic must target the actual verse translation.
+sliders.length=0;
+const panel=vm.runInNewContext('verseSizeControls()',fake);
+assert.match(panel,/class="translation">english A/);
+assert.deepEqual(sliders,[['arabic',23,100],['latin',15,100]]);
+assert.ok(panel.includes(vm.runInNewContext('translationSlider()',fake)));
+for(const [mode,translation] of [['flow','en'],['verses','none']]){
+ fake.pref={...prefs,mode,translation};
+ const result=vm.runInNewContext('verseSizeControls()',fake);
+ assert.doesNotMatch(result,/id="latin"|class="translation"/);
+}
+fake.pref=prefs;
 assert.match(askButton(1,2,'ayah'),/data-act="ask:1:2"/);
 assert.match(askButton(1,2,'tafsir'),/data-act="askTafsir:1:2"/);
 assert.match(askButton(1,0,'surah'),/data-act="ask:1:0"/);
