@@ -20,6 +20,16 @@
 /* Keep the controls in reach even at large sizes. Break only text that
    cannot fit on an otherwise empty line. */
 .inside .preview{max-height:min(28dvh,240px);overflow:auto;min-width:0}
+.verse-sizes{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.verse-sizes .block{gap:2px;min-width:0}
+.verse-sizes .field{flex-wrap:wrap}
+.verse-sizes output{font-variant-numeric:tabular-nums;white-space:nowrap}
+.inside .block>.preview:has(>.translation){height:132px;overflow-anchor:none}
+#verseSample{height:clamp(160px,23dvh,188px);overflow-anchor:none;overscroll-behavior:contain}
+#verseSample:not(:has(.translation)){height:110px}
+#verseSample .translation{line-height:1.55}
+#verseSample .ar+.translation{margin-top:6px;border-top:1px solid var(--edge);padding-top:8px}
+.reader .translation,.inside .translation{font-size:var(--latin)}
 .reader .ar,.inside .ar,.flow,.reader .translation{overflow-wrap:anywhere}
 .interlinear .paired .ar{max-width:100%;white-space:normal}
 .interlinear .paired .gloss{max-width:min(10.5em,100%);min-width:min(4.75em,100%)}

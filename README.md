@@ -142,7 +142,7 @@ Open **Tafsir** on any ayah and select **Al-Mukhtaṣar**, **Ma’arif al-Qur’
 
 The reader shows the range when a commentary covers several ayahs. For 40 opening ayahs without a reliable Ma’arif entry, it labels the gap and displays Al-Mukhtaṣar. Study prompts use the displayed commentary and its source.
 
-Use **Arabic** and **Text size** in Tafsir to resize the ayah and commentary independently. The Arabic size also applies in the main reader. Settings has separate sliders for Arabic, translation, word meanings and tafsir. Each goes up to 100 px. A fresh download starts with your selected sizes and remembers later adjustments in the browser.
+In verse view, open **Settings** and use **Translation size** just below **Arabic size**. The preview shows the Arabic and the translation together. The same control on the **Translation** tab changes the English and French lines under every ayah. **Tafsir size** controls the commentary, and word meanings have their own setting. Each size goes up to 100 px. A fresh download starts with your selected sizes and remembers later adjustments in the browser.
 
 Choose **Offline → Update offline copy** in Notebook to upgrade an existing installation. Download a new standalone file to replace an older edition. A fresh file starts with the selected book, and remembers subsequent choices in its own local storage. Preferences stay local to your browser. Only bookmarks and reading positions sync. Keep the personal-use edition private.
 
