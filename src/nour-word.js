@@ -202,10 +202,10 @@ function wordTip(el){
   }
   switch(btn.dataset.wact){
    case 'close':dismissWord();break;
-   case 'listen':stopVoice();player.play();break;
+   case 'listen':pauseReciter();stopVoice();player.play();break;
    case 'audio':audioPanel(s);break;
-   case 'device':player.stop();play();break;
-   case 'system':player.stop();play(true);break;
+   case 'device':pauseReciter();player.stop();play();break;
+   case 'system':pauseReciter();player.stop();play(true);break;
    case 'share':void shareWord();break;
    case 'more':{
     const details=find('#wordDetails');

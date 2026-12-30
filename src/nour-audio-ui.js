@@ -6,6 +6,7 @@ function audioSend(op,values={}){
   const {port1,port2}=new MessageChannel();
   connectRecordings(port2);voicePort=port1;
   voicePort.onmessage=({data})=>{
+   if(data.kind==='reciter'){receiveReciter(data);return}
    if(data.kind==='state'){
     voiceState=data;
     audioPaint?.(data.info);
@@ -16,7 +17,9 @@ function audioSend(op,values={}){
  voicePort.postMessage({op,...values})
 }
 function audioEntry(){
- return '<div class="block">'+btn('recordings',t('Offline word audio','Audio hors ligne des mots'),'linebtn','download')+
+ return '<div class="block">'+btn('reciter',reciterTitle(),'linebtn','headphones')+
+  '<small>'+t('Import your own surah MP3s for offline listening.','Importez vos sourates en MP3 pour les écouter hors ligne.')+'</small></div>'+
+  '<div class="block">'+btn('recordings',t('Offline word audio','Audio hors ligne des mots'),'linebtn','download')+
   '<small>'+t('Save QuranHive recordings in this browser by surah or for all 114 surahs.','Enregistrez ici les mots récités de QuranHive par sourate ou pour les 114 sourates.')+'</small></div>'
 }
 function audioCredit(){

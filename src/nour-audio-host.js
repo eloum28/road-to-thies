@@ -1,5 +1,5 @@
 // The HTTPS reader and the downloaded file each own their own audio store.
-// This port accepts only audio operations and numeric references. No URLs,
+// This port accepts word requests and local reciter operations. No URLs,
 // account details, reading state or voice preferences cross the audio port.
 function nourAudioHub(channel){
  const index=nourRecordingIndex,source=nourAudioSource(index);
@@ -14,7 +14,7 @@ function nourAudioHub(channel){
  const pad=n=>String(n).padStart(3,'0');
  const code=(s,v,w)=>[s,v,w].map(pad).join('_');
  let database,closed=false,playing,job,known=new Set(),canSave=true,seq=0;
- let recentDirectory;
+ let recentDirectory,reciterStore;
  const send=(message,files=[])=>{if(!closed)channel.postMessage(message,files)};
  const stopped=()=>{throw Error('stopped')};
  function guard(signal){if(closed||signal.aborted)stopped()}
@@ -168,6 +168,18 @@ function nourAudioHub(channel){
  function stop(){playing?.abort();playing=null}
  async function handle({data:m}){
   if(closed||!m)return;
+  if(m.op==='reciter'&&Number.isSafeInteger(m.ticket)){
+   const reply={kind:'reciter',ticket:m.ticket};
+   try{
+    reciterStore??=nourReciterStore();
+    const result=await reciterStore.handle(m);
+    send({...reply,result})
+   }catch(e){
+    const error=['invalid','space','missing'].includes(e?.message)?e.message:'storage';
+    send({...reply,error})
+   }
+   return
+  }
   if(m.op==='status'){await refresh();report();return}
   if(m.op==='stop'){stop();return}
   if(m.op==='pause'){job?.ctl.abort();return}
@@ -193,6 +205,6 @@ function nourAudioHub(channel){
  }
  channel.onmessage=e=>{handle(e).catch(()=>report('storage'))};
  return ()=>{
-  closed=true;stop();job?.ctl.abort();channel.close();database?.then(db=>db.close(),()=>{})
+  closed=true;reciterStore?.close();stop();job?.ctl.abort();channel.close();database?.then(db=>db.close(),()=>{})
  }
 }
