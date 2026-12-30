@@ -40,7 +40,10 @@ const NourDevice={
   installs++;
   return state={owner,reading,edition,pending:true};
  },
- async edit(){return state},
+ async edit(owner,reading,prefs){
+  state.prefs={...state.prefs,...prefs};
+  return state
+ },
  async sync(){return state={...state,pending:false,revoked}},
  async forget(config,owner){
   assert.equal(owner,state.owner);
@@ -86,6 +89,13 @@ verify=true;
 click('enable');await expect('Available offline');
 assert.equal(workerMessages,2);
 assert.equal(enrollments,1);assert.equal(installs,1);
+session.store.prefs={...session.store.prefs,tafsir:'kathir'};
+tools.mirror(session.store);
+assert.equal(state.prefs.tafsir,'kathir');
+state.prefs.tafsir='maarif';
+session.store.reading={...session.store.reading};
+tools.mirror(session.store);
+assert.equal(state.prefs.tafsir,'maarif','A progress update preserves the offline choice');
 assert.ok(sheet.innerHTML.includes('href="/nour/"'));
 assert.ok(!sheet.innerHTML.includes(hash));
 await api.nourPinLink(pin);

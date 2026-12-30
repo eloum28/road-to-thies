@@ -29,7 +29,8 @@
   find('nourRetry').hidden=saved.revoked;
   find('nourRetry').disabled=syncing||!online();
   find('nourRepair').hidden=!saved.revoked;
-  find('nourInstruction').textContent=editionReady?
+  find('nourInstruction').textContent=saved.edition!==nourRelease?
+   'For the new tafsirs, open Nour in Notebook while online, then select Offline → Update offline copy.':editionReady?
    'Bookmark this page or use your browser’s Install app or Add to Home screen option. Open this shortcut even when TM Home is locked.':
    'Keep this window open until the reader is saved. Connect to the internet to check the offline files.';
  }
@@ -87,10 +88,10 @@
   try{
    saved=await NourDevice.get();
    if(!saved)return showError('Open Nour in Notebook once while online. Choose Offline, then Enable offline, to save the Quran and connect your reading progress on this device.');
-   if(saved.edition!==nourRelease)return showError('Refresh the saved book in Notebook under Offline. Your saved reading is still here.');
+   if(!saved.edition)return showError('Refresh the saved book in Notebook under Offline. Your saved reading is still here.');
    const bytes=await NourDevice.book();
-   const html=await nourUnpack(bytes);
-   downloader=nourDownloader(html,()=>!!(saved&&ready));
+   const html=await nourUnpack(bytes,saved.edition);
+   downloader=nourDownloader(html,()=>!!(saved&&ready),()=>saved?.prefs?.tafsir);
    // Open from local storage first. A slow network must never delay reading.
    void nourWorker().then(()=>{editionReady=true;render()}).catch(()=>{editionReady=false;render()});
    releaseFull=nourFullscreen(host,find('nourFull'));

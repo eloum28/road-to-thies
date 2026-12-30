@@ -7,19 +7,25 @@ const read=name=>readFileSync('src/nour-portable.'+name,'utf8');
 // older tabs. Only UI code is included in this release, never the open passage.
 const add=(at,content)=>[at,at,content];
 export const askEdits={
- style:add('</style>','\n'+readFileSync('src/nour-ask.css','utf8')),
+ style:add('</style>','\n'+readFileSync('src/nour-ask.css','utf8')+'\n'+readFileSync('src/nour-tafsir.css','utf8')),
  code:add('function studyTools()',readFileSync('src/nour-ask.js','utf8')+'\n'),
- tafsir:add('${textBody}',"${askButton(s,v,words?'words':'tafsir')}"),
+ tafsir:['function externalTafsir(s,v){','function adjacent(',readFileSync('src/nour-tafsir.js','utf8')+'\n'],
+ body:[' const dt=chapterStudy(s),words=kind===',' const opts={en:'," const words=kind==='onewords',lang=words?wordLang():tafLang();\n"],
+ passage:[' `<div class="ar taf-verse"',' const nav=[-1,1]'," tafReading(s,v,selector);\n"],
+ tools:['${selector}${textBody}',null,"${words?selector+askButton(s,v,'words'):''}${textBody}"],
  surah:add('${studyTools()}',"${askButton(s,0,'surah')}"),
  ayah:add('<span data-holder="${n}">',"${askButton(s,n,'ayah')}"),
+ language:["t('Tafsir language','Langue du tafsir')",null,"t('Al-Mukhtaṣar language','Langue d’Al-Mukhtaṣar')"],
+ settings:add(" chooser('lang',t('App language'", " tafChoices(true)+\n"),
  menu:add("${btn('pin:'+k,", "${askButton(s,v,'menu')}"),
- action:add(" if(['home','recent','saved','read'].includes(a))", " if(a==='ask'||a==='askTafsir'){askChat(s,v,a==='askTafsir');return}\n")
+ credits:add('<div class="block"><h3>${wbName()}</h3>', '${tafCredits()}'),
+ action:add(" if(['home','recent','saved','read'].includes(a))", " if(a==='tafBook'||a==='tafDefault'){tafAction(a,b);return}\n if(a==='ask'||a==='askTafsir'){askChat(s,v,a==='askTafsir');return}\n")
 };
 export const studyReader='const nourAskEdits='+JSON.stringify(Object.values(askEdits)).replaceAll('<','\\u003c')+';';
 
 export function buildNourFile(edition,config){
- const source='210181b05c3f69560a5dbfd4a0a01a8f1a2ef7ebd697c081497cd6ca2e85ac65';
- const version='1.5';
+ const source='a553760487f7889b7d4ac336f0f54bbfeccbdfb0cfd3c9d8c26c5469901790cb';
+ const version='1.6';
  const {url,publishableKey}=config;
  if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||!/^sb_publishable_[\w.-]+$/.test(publishableKey))throw Error('Invalid reader configuration');
  const sections=read('js.tpl').replace('__FILE_CONFIG__',()=>JSON.stringify({url,publishableKey})).split(/^\/\/ @file (\w+)\n/gm);
@@ -44,15 +50,16 @@ export function buildNourFile(edition,config){
  change('// Only preferences and reading state cross the channel.','const fr=()=>',parts.local);
  change('function statusMarkup()','function drawHead()',parts.controls);
  replace("${tool('prefs','settings',t('Settings','Réglages'))}","${tool('prefs','settings',t('Settings','Réglages'))}${view==='read'?'':screenControl()}");
- changes.push(askEdits.code,askEdits.tafsir);
+ changes.push(askEdits.code,askEdits.tafsir,askEdits.body,askEdits.passage,askEdits.tools);
  insert(" if($('where'))"," if(view==='read'&&location.hash!=='#'+s+':'+v){try{history.replaceState(history.state,'','#'+s+':'+v)}catch{}}\n");
  changes.push(askEdits.surah);
  change("${tool('focus',focus?",'</div>`;', '${screenControl()}');
  changes.push(askEdits.ayah);
  change('document.body.className=', '\n', "document.body.className=view==='read'?(focus?'reading focus':'reading'):(focus?'expanded':'');");
  change('// Route within this frame','function panel(',parts.route);
+ changes.push(askEdits.language,askEdits.settings);
  replace("t('Offline reading and backups','Lecture hors ligne et sauvegardes'),'linkbtn','cloud'","t('Notebook sync and backups','Synchronisation et sauvegardes'),'linkbtn','download'");
- changes.push(askEdits.menu);
+ changes.push(askEdits.menu,askEdits.credits);
  replace('Nour · 1.1 · ${BUILD.slice(0,8)}',"Nour · "+version+" · ${t('Offline edition','Édition hors ligne')} · __NOUR_REVISION__");
  change('function offline(keep=false){',"<div class=\"block\"><h3>${t('Reading backup'",parts.options);
  change('`,keep);', " $('upload').onchange",'\n'+parts.link);

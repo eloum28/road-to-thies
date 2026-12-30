@@ -40,9 +40,9 @@ await a.store.sync();
 assert.equal(a.store.status,'Synced');
 assert.equal(api.writes,0);
 const prefs={lang:'fr',tone:'sepia',mode:'flow',translation:'both',arabic:55,latin:17,
- speed:102,tajweed:false,interlinear:true,gloss:'fr',commentary:'ar',glossSize:23};
+ speed:102,tajweed:false,interlinear:true,gloss:'fr',commentary:'ar',tafsir:'maarif',glossSize:23};
 a.store.setPrefs({...prefs,other:'discard'});
-a.store.setPrefs({lang:'invalid',mode:'wrong',speed:8,arabic:'55',glossSize:24,tajweed:0,unsafe:true});
+a.store.setPrefs({lang:'invalid',mode:'wrong',tafsir:'wrong',speed:8,arabic:'55',glossSize:24,tajweed:0,unsafe:true});
 assert.deepEqual(plain(a.store.prefs),prefs);
 assert.equal(a.saves,1);
 assert.equal(a.store.pending,false);
