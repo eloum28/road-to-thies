@@ -3,7 +3,7 @@
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem('nour-'+k))??d}catch{return d}};
 let noStorage=false;
 function put(k,value){try{localStorage.setItem('nour-'+k,JSON.stringify(value));return true}catch{noStorage=true;return false}}
-const pref=Object.assign({lang:navigator.language.startsWith('fr')?'fr':'en',tone:'light',mode:'verses',translation:navigator.language.startsWith('fr')?'fr':'en',arabic:matchMedia('(max-width:680px)').matches?31:36,latin:17,speed:24,tajweed:true,interlinear:false,gloss:'auto',commentary:'auto',tafsir:'__NOUR_TAFSIR__',glossSize:15},get('prefs',{}));
+const pref=Object.assign({lang:navigator.language.startsWith('fr')?'fr':'en',tone:'light',mode:'verses',translation:navigator.language.startsWith('fr')?'fr':'en',arabic:matchMedia('(max-width:680px)').matches?31:36,latin:17,speed:24,tajweed:true,interlinear:false,gloss:'auto',commentary:'auto',tafsir:'__NOUR_TAFSIR__',glossSize:15},/*nourFontDefaults*/{},get('prefs',{}));
 let records=mergeState({},get('progress',{})),current=[1,1],view='home',tab='s',term='',maxResults=30,modal='',selected=[],focus=false,auto=0,scanning=false,index=null,notifyTimer,searchTimer,submitTimer,freezeUntil=0,prevScroll=0;
 // @file controls
 // Keep the rendered chapter mounted when moving in and out of full screen.

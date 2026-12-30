@@ -120,7 +120,7 @@ assert.equal(await api.nourFileDigest(JSON.stringify(release)),revision);
 const sample='<main>sample</main>';
 async function example(version){
  const payload={...release,source:await api.nourFileDigest(sample),version,
-  changes:[['sample',null,'function pairFile(){} startRoute(); __NOUR_HOME__ __NOUR_REVISION__ __NOUR_TAFSIR__ '+version]]};
+  changes:[['sample',null,'function pairFile(){} startRoute(); __NOUR_HOME__ __NOUR_REVISION__ __NOUR_TAFSIR__ /*nourFontDefaults*/{} '+version]]};
  return {...payload,revision:await api.nourFileDigest(JSON.stringify(payload))};
 }
 const attempt=signal=>api.nourLatestFile(sample,signal||new AbortController().signal);
@@ -133,6 +133,11 @@ for(const version of ['1.4','1.5']){
  assert.ok(!output.includes('#private'));
 }
 assert.notEqual(attempts[0],attempts[1]);
+const sizes={arabic:100,latin:37,glossSize:26,tafSize:88};
+const fresh=await api.nourCompileFile(sample,delivered,'kathir',{...sizes,session:'do-not-embed'});
+assert.ok(fresh.includes(JSON.stringify(sizes))&&!fresh.includes('do-not-embed'));
+const malformed=await api.nourCompileFile(sample,delivered,null,{arabic:101,latin:14,glossSize:'</script>',tafSize:47.5});
+assert.doesNotMatch(malformed,/arabic|latin|glossSize|tafSize|<\/script>/);
 for(const key of ['maarif','kathir','mukhtasar',null,'<script>bad</script>']){
  const file=await api.nourCompileFile(sample,delivered,key);
  assert.ok(file.includes(['maarif','kathir'].includes(key)?key:'mukhtasar'));

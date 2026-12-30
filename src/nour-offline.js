@@ -34,9 +34,9 @@ function nourTools(host,session,active,html){
  sheet.id='nourSetup';sheet.setAttribute('data-hosted','');
  sheet.setAttribute('aria-labelledby','nourSetupTitle');
  let enabled=false,owner,busy=false,seen,settings,closed=false;
- let lastBook=store.prefs?.tafsir;
+ let lastPrefs=store.prefs;
  const available=()=>!closed&&active()&&session.active();
- const downloader=html?nourDownloader(html,available,()=>store.prefs?.tafsir):null;
+ const downloader=html?nourDownloader(html,available,()=>store.prefs):null;
  function mark(on){
   enabled=on;launch.classList.toggle('isReady',on);
   launch.title=on?'Offline reader and device settings':'Set up offline reading';
@@ -194,11 +194,13 @@ function nourTools(host,session,active,html){
  function mirror(source){
   if(!enabled||!available()||seen===source.reading&&settings===source.prefs)return;
   seen=source.reading;settings=source.prefs;
-  // Preserve a default selected in the installed app when Notebook merely
-  // reopens or syncs progress. Forward an explicit change in Notebook.
+  // Do not overwrite local reading sizes or the selected tafsir just because
+  // Notebook reopened. Still forward explicit changes made in Notebook.
   const updates={...settings};
-  if(updates.tafsir===lastBook)delete updates.tafsir;
-  lastBook=settings?.tafsir;
+  for(const key of ['tafsir','arabic','latin','glossSize','tafSize']){
+   if(updates[key]===lastPrefs?.[key])delete updates[key];
+  }
+  lastPrefs=settings;
   void NourDevice.edit(owner,seen,updates,true).then(r=>{
    if(!available())return;
    if(r.revoked){mark(false);return}

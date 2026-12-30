@@ -39,10 +39,12 @@ const api=shared(),a=device(api),b=device(api);
 await a.store.sync();
 assert.equal(a.store.status,'Synced');
 assert.equal(api.writes,0);
-const prefs={lang:'fr',tone:'sepia',mode:'flow',translation:'both',arabic:55,latin:17,
- speed:102,tajweed:false,interlinear:true,gloss:'fr',commentary:'ar',tafsir:'maarif',glossSize:23};
+const prefs={lang:'fr',tone:'sepia',mode:'flow',translation:'both',arabic:100,latin:100,
+ speed:102,tajweed:false,interlinear:true,gloss:'fr',commentary:'ar',tafsir:'maarif',glossSize:100,tafSize:100};
 a.store.setPrefs({...prefs,other:'discard'});
-a.store.setPrefs({lang:'invalid',mode:'wrong',tafsir:'wrong',speed:8,arabic:'55',glossSize:24,tajweed:0,unsafe:true});
+a.store.setPrefs({lang:'invalid',mode:'wrong',tafsir:'wrong',speed:8,arabic:'55',glossSize:101,tajweed:0,unsafe:true});
+a.store.setPrefs({arabic:101,latin:101,glossSize:12,tafSize:101});
+a.store.setPrefs({arabic:22,latin:14,glossSize:100.5,tafSize:14});
 assert.deepEqual(plain(a.store.prefs),prefs);
 assert.equal(a.saves,1);
 assert.equal(a.store.pending,false);
