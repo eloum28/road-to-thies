@@ -28,6 +28,8 @@ window.tmPin=(()=>{
  }
  function curtain(on){
   document.documentElement.toggleAttribute('data-tm-locked',on);
+  if(on&&typeof moveSession!=='undefined'&&moveSession)moveSession.host.inert=true;
+  if(!on&&typeof moveSession!=='undefined'&&moveSession)moveSession.host.inert=false;
   if(on&&typeof whatIfSuspend==='function')whatIfSuspend();
  }
  curtain(true);

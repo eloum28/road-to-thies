@@ -63,3 +63,12 @@
  #files span,#files svg:last-child{display:none}
  #files{min-height:42px;min-width:42px;justify-content:center}
 }
+
+#noteMove{display:flex;align-items:center;gap:9px;margin:10px;padding:11px 12px;border-radius:9px;border:1px solid #bad3ff;color:#174993;background:#e9f2ff;font-weight:600;text-decoration:none}
+#noteMove:hover{background:#d8e9ff}
+#noteMove svg:last-child{margin-left:auto}
+body.atMove{display:block}
+.atMove .workspaceRail,.atMove>footer{display:none}
+body.atMove #page{margin:0;padding:0;max-width:none;width:100%;display:block}
+html[data-tm-locked] #movePlanner{display:none!important}
+@media print{#noteMove{display:none}}

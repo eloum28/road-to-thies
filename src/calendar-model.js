@@ -33,7 +33,7 @@ function cleanCalendar(list){
   if(typeof area!=='string'||area.length>80||topic!==''&&!rdIdOK(topic))throw Error('Choose a topic or enter an area of up to 80 characters.');
   if(typeof done!=='boolean'||after!==''&&!rdIdOK(after))throw Error('Invalid event status or prerequisite.');
   if(!Array.isArray(files)||files.length>5)throw Error('Attach up to five files per event.');
-  return {id,title:title.trim(),date,time,topic,area:area.trim(),note,follow,after,done,files:files.map(file=>{
+  return {...(entry.waiting===true&&!done?{waiting:true}:{}),id,title:title.trim(),date,time,topic,area:area.trim(),note,follow,after,done,files:files.map(file=>{
    if(!file||!file.name||typeof file.data!=='string'||file.data.length>1500000||!validAttachment({...file,width:100}))throw Error('Invalid or oversized event attachment.');
    return {name:file.name,data:file.data};
   })};
@@ -47,6 +47,7 @@ function importNotebook(legacy,provided,current){
  const book=migrateNotebook(legacy,provided);
  book.topics=restoreTopicFields(book.topics,current.topics);
  if(!Object.hasOwn(book,'calendar')&&current.calendar)book.calendar=cleanCalendar(current.calendar);
+ if(!book.movePlanner&&current.movePlanner)book.movePlanner=current.movePlanner;
  return book;
 }
 

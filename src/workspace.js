@@ -22,7 +22,7 @@ function workspaceNav(){
  if(pinned.length)html+='<small>Pinned</small>'+pinned.map(k=>link(k,'pin')).join('');
  html+='<small>Sections</small>';
  for(const [title,ico] of workspaceGroups){
-  const keys=ico==='flag'?['overview','invest','projects','debt']:appKeys.filter(k=>workApps[k][1]===title);
+  const keys=ico==='flag'?['move','overview','invest','projects','debt']:appKeys.filter(k=>workApps[k][1]===title);
   if(ico==='flag'&&typeof solarLinked==='function'&&solarLinked())keys.push('solar');
   const open=workOpen.has(title)||keys.includes(view);
   html+='<details '+(open?'open':'')+'><summary>'+icon(ico,17)+title+icon('down',14)+'</summary>'+keys.map(k=>link(k)).join('')+'</details>';
@@ -75,7 +75,7 @@ function workspaceView(){
  const k=Object.hasOwn(workApps,view)?view:null;
  const title=k?workApps[k][1]:'My apps';
  const intro='<div class="workIntro"><div><h1>'+title+'</h1><p>Pin apps for quick access. Links marked ↗ open in a new tab.</p></div><small id="workStatus" role="status"></small></div>';
- if(!k)return '<div class="workHome">'+intro+workspaceQuickLinks()+['Investments','Retirement','Health','News'].map(group=>'<h2>'+group+'</h2><section>'+appKeys.filter(id=>workApps[id][1]===group).map(id=>workRow(id,false)).join('')+'</section>').join('')+'</div>';
+ if(!k)return '<div class="workHome">'+intro+'<section><article class="workRow"><div><h3>Move planner</h3><p>Road to Thiès</p></div><a class="primary" href="#move">Open planner</a></article></section>'+workspaceQuickLinks()+['Investments','Retirement','Health','News'].map(group=>'<h2>'+group+'</h2><section>'+appKeys.filter(id=>workApps[id][1]===group).map(id=>workRow(id,false)).join('')+'</section>').join('')+'</div>';
  return '<div class="workHome"><a href="#apps">← My apps</a>'+intro+'<section>'+workRow(k,true)+'</section>'+
  '<form id="workForm"><label for="workURL">Personal shortcut</label><p>Use a regular HTTPS address without login codes or access tokens. Leave blank to restore the default.</p><input type="url" id="workURL" maxlength="2047" placeholder="https://…" value="'+escapeHTML(workspaceState?.config[k]?.url||'')+'"><button class="primary">Save shortcut</button></form></div>';
 }
@@ -110,13 +110,13 @@ document.addEventListener('submit',e=>{
  delete e.target.dataset.dirty;changeShortcut(view,{url});
 });
 function workspaceHasDraft(){
- return $('#workForm')?.dataset.dirty||budgetWindow()?.editingBudget?.()||(typeof solarEditing==='function'&&solarEditing())||$('#calQuick input')?.value.trim()||
+ return (typeof moveBusy==='function'&&moveBusy())||$('#workForm')?.dataset.dirty||budgetWindow()?.editingBudget?.()||(typeof solarEditing==='function'&&solarEditing())||$('#calQuick input')?.value.trim()||
   ['#renameTopicForm','#newTopicForm'].some(sel=>$(sel)&&!$(sel).hidden);
 }
 document.addEventListener('click',e=>{
  const pin=e.target.closest('[data-work-pin]');
  if(pin){const key=pin.dataset.workPin;changeShortcut(key,{pin:!workspaceState.config[key]?.pin})}
- const link=e.target.closest('#tmHeader a,#nav a,.workHome a[href^="#"],#homeDialog a[href^="#"],#page a[href="#solar"],#page a[href="#what-if"]');
+ const link=e.target.closest('#tmHeader a,#nav a,.workHome a[href^="#"],#homeDialog a[href^="#"],#page a[href="#move"],#page a[href="#solar"],#page a[href="#what-if"]');
  if(!link||link.target==='_blank'||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
  if(link.hash!=='#'+view&&(workspaceHasDraft()||dictationSession)&&
     !window.confirm('Leave this page? Unfinished edits or dictation may be lost.')){

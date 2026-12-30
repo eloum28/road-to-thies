@@ -11,7 +11,8 @@ Object.assign(sym,{
 function calendarEntries(){return notebook.calendar||[]}
 function calendarLabel(e){return e.area||notebook.topics.find(t=>t.id===e.topic)?.title||'General'}
 const calGet=id=>calendarEntries().find(e=>e.id===id);
-const calWaiting=e=>!e.done&&e.after&&!calGet(e.after)?.done;
+const calWaiting=e=>!e.done&&(e.waiting||e.after&&!calGet(e.after)?.done);
+const calWaitingText=e=>e.waiting?'Waiting':('Waiting for “'+calGet(e.after).title+'”');
 const calOpenFollow=e=>!e.done&&e.follow&&e.date!==e.follow;
 const calDate=d=>new Date(d+'T12:00:00Z');
 const calShift=(day,n)=>new Date(calDate(day).valueOf()+n*86400000).toISOString().slice(0,10);
@@ -88,14 +89,14 @@ function calItems(day,list=calendarEntries()){
 }
 function calCheck(e){
  const waiting=calWaiting(e);
- const text=waiting?'Waiting for '+calGet(e.after).title:(e.done?'Reopen ':'Complete ')+e.title;
+ const text=waiting?calWaitingText(e):(e.done?'Reopen ':'Complete ')+e.title;
  return calBtn('toggle',e.id,e.done?icon('done',16):waiting?icon('lock',13):'','cal-check',
  `aria-label="${escapeHTML(text)}" title="${escapeHTML(text)}" aria-pressed="${e.done}" ${waiting?'disabled':''}`);
 }
 function calRow(e,day,selected,detail=true,showDate=false){
  const reminder=e.date!==day;
  const preview=selected&&e.note?`<small class="cal-preview">${escapeHTML(e.note.slice(0,170))}</small>`:'';
- const sub=calWaiting(e)?'Waiting for “'+calGet(e.after).title+'”':reminder?'Follow up · '+calFmt(e.date):calTime(e);
+ const sub=calWaiting(e)?calWaitingText(e):reminder?'Follow up · '+calFmt(e.date):calTime(e);
  return `<div class="cal-row${e.done?' is-done':''}${selected?' is-selected':''}">
   ${calCheck(e)}
   ${calBtn('select',e.id,`<span><b>${showDate?`<time>${calFmt(e.date)}</time> `:''}${reminder?icon('bell',15)+' ':''}${escapeHTML(e.title)} ${e.note||e.files.length?icon('note',15):''}</b>${sub?`<small>${escapeHTML(sub)}</small>`:''}${preview}</span>${detail?`<em>${escapeHTML(calendarLabel(e))}</em>`:''}`,'cal-row-open',`aria-pressed="${selected}"`)}
@@ -146,7 +147,7 @@ function calAgenda(rows,selected,compact=false){
 }
 function calSummary(e,day=e.date){
  return calBtn('jump',e.id,`<time>${calFmt(day,{month:'short',day:'numeric',year:'numeric'})}</time>
- <span>${day!==e.date?'Follow up · ':''}${escapeHTML(e.title)}${calWaiting(e)?'<small>Waiting for “'+escapeHTML(calGet(e.after).title)+'”</small>':''}</span>${icon('next',16)}`,'cal-summary',`data-date="${day}"`);
+ <span>${day!==e.date?'Follow up · ':''}${escapeHTML(e.title)}${calWaiting(e)?'<small>'+escapeHTML(calWaitingText(e))+'</small>':''}</span>${icon('next',16)}`,'cal-summary',`data-date="${day}"`);
 }
 function calFocus(list,rows,selected){
  const start=calShift(cal.day,-((calDate(cal.day).getUTCDay()+6)%7));
@@ -293,7 +294,7 @@ function calReview(search=false,topic=''){
  ${block('Still open',all.filter(e=>!e.done&&e.date<start))}
  ${follow.length?'<h3>Follow-ups due</h3>'+follow.map(e=>calSummary(e,e.follow)).join(''):''}
  ${block('Next seven days',week.filter(e=>!e.done))}
- ${block('Waiting on another step',waiting)}
+ ${block('Waiting',waiting)}
  ${block('Done this week',week.filter(e=>e.done))}
  ${!week.length?'<p>No events scheduled for the next seven days.</p>':''}`;
  dialog.innerHTML=`<div class="cal-between"><h2 id="calReviewTitle">${escapeHTML(title)}</h2>${calIcon('dismiss','','close','Close')}</div>
