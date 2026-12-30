@@ -9,6 +9,19 @@ const changes=notebook.match(/^const nourAskEdits=(.+);$/m);
 assert.ok(changes&&read('dist/nour/index.html').includes(changes[0]));
 const edits=JSON.parse(changes[1]);
 for(const code of [src,tafsir])assert.ok(edits.find(x=>x[2].includes(code)));
+// A reopened embedded reader receives its sizes over the private channel.
+// The file uses its saved settings without the host.
+const sizeInit=edits.find(([at])=>at==='const fr=()=>pref.lang')[2];
+const large={arabic:100,latin:89,glossSize:77,tafSize:93};
+const embedded={pref:{arabic:31,latin:17,glossSize:15},initial:{prefs:large}};
+vm.runInNewContext(sizeInit,embedded);
+assert.deepEqual(embedded.pref,large);
+const local={pref:{...large}};
+vm.runInNewContext(sizeInit,local);
+assert.deepEqual(local.pref,large);
+const oldCopy={pref:{arabic:34,latin:21}};
+vm.runInNewContext(sizeInit,oldCopy);
+assert.equal(oldCopy.pref.tafSize,21);
 assert.doesNotMatch(tafsir,/fetch\(|XMLHttpRequest|https?:|innerHTML/);
 for(const edit of edits)assert.ok(release.changes.some(x=>JSON.stringify(x)===JSON.stringify(edit)));
 assert.doesNotMatch(src,/fetch\(|\.postMessage\(|localStorage|sessionStorage|document\.cookie|\.sendBeacon\(/);
@@ -24,6 +37,10 @@ const fake={
  tafLang:()=>prefs.commentary,esc:x=>x
 };
 const {askPrompt,askButton}=vm.runInNewContext(tafsir+'\n'+src+'\n;({askPrompt,askButton})',fake);
+const sliders=[];
+Object.assign(fake,{btn:()=>'',icon:()=>'',verseArabic:()=>'',slider:(id,title,min,max)=>{sliders.push([id,min,max]);return ''}});
+vm.runInNewContext("tafReading(1,1,'')",fake);
+assert.deepEqual(sliders,[['arabic',23,100],['tafSize',15,100]]);
 assert.match(askButton(1,2,'ayah'),/data-act="ask:1:2"/);
 assert.match(askButton(1,2,'tafsir'),/data-act="askTafsir:1:2"/);
 assert.match(askButton(1,0,'surah'),/data-act="ask:1:0"/);

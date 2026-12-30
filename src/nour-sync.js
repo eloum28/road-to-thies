@@ -40,7 +40,7 @@ const NourSync=(()=>{
    tafsir:['mukhtasar','maarif','kathir'],
    tajweed:[true,false],interlinear:[true,false]};
   for(const [k,choices] of Object.entries(options))if(choices.includes(p?.[k]))out[k]=p[k];
-  for(const [k,min,max] of [['arabic',23,55],['latin',15,30],['glossSize',13,23],['speed',6,102]]){
+  for(const [k,min,max] of [['arabic',23,100],['latin',15,100],['glossSize',13,100],['tafSize',15,100],['speed',6,102]]){
    const value=p?.[k];
    if(Number.isInteger(value)&&min<=value&&value<=max&&(k!=='speed'||value%6===0))out[k]=value;
   }

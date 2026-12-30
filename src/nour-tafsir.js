@@ -70,6 +70,10 @@ function tafReading(s,v,selector){
  const language=fallback?`<small class="fallback">${t('No separate English entry. Showing the French commentary.','Commentaire anglais indisponible. Voici le commentaire français.')}</small>`:'';
  const update=tafFull?'':`<small class="fallback">${t('For all three tafsirs, open Nour in Notebook and choose Offline → Update offline copy.','Pour les trois tafsirs, ouvrez Nour dans le carnet, puis Hors ligne → Mettre à jour la copie.')}</small>`;
  return `${tafChoices()}${update}${note}${book==='mukhtasar'?selector:''}
+ <div class="taf-sizes">
+ ${slider('arabic',t('Arabic','Arabe'),23,100)}
+ ${slider('tafSize',t('Text size','Texte'),15,100)}
+ </div>
  <div class="ar taf-verse" dir="rtl" lang="ar">${verseArabic(s,v)}</div>
  <section class="commentary"><div class="taf-byline"><div class="ed-head"><strong>${tafNames[book]} · ${range}</strong>
  <small>${tafDescription(book)}</small></div>${askButton(s,v,'tafsir')}</div>

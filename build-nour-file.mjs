@@ -8,6 +8,16 @@ const read=name=>readFileSync('src/nour-portable.'+name,'utf8');
 const add=(at,content)=>[at,at,content];
 export const askEdits={
  style:add('</style>','\n'+readFileSync('src/nour-ask.css','utf8')+'\n'+readFileSync('src/nour-tafsir.css','utf8')),
+ // The original frame validates preferences against its old, smaller limits.
+ // Restore valid sizes from the incoming preferences in both reader formats.
+ sizes:add('const fr=()=>pref.lang',`const savedSizes=typeof initial==='undefined'?pref:initial.prefs;
+for(const [key,min] of Object.entries({arabic:23,latin:15,glossSize:13,tafSize:15})){
+ const n=savedSizes?.[key];
+ if(Number.isInteger(n)&&n>=min&&n<=100)pref[key]=n;
+}
+pref.tafSize??=pref.commentary==='ar'?Math.max(24,Math.round(pref.arabic*.84)):pref.latin;
+`),
+ sizeStyle:add(" root.style.setProperty('--arabic'", " root.style.setProperty('--tafSize',pref.tafSize+'px');\n"),
  code:add('function studyTools()',readFileSync('src/nour-ask.js','utf8')+'\n'),
  tafsir:['function externalTafsir(s,v){','function adjacent(',readFileSync('src/nour-tafsir.js','utf8')+'\n'],
  body:[' const dt=chapterStudy(s),words=kind===',' const opts={en:'," const words=kind==='onewords',lang=words?wordLang():tafLang();\n"],
@@ -15,17 +25,27 @@ export const askEdits={
  tools:['${selector}${textBody}',null,"${words?selector+askButton(s,v,'words'):''}${textBody}"],
  surah:add('${studyTools()}',"${askButton(s,0,'surah')}"),
  ayah:add('<span data-holder="${n}">',"${askButton(s,n,'ayah')}"),
+ arabic:["'Taille de l’arabe'),23,55)",null,"'Taille de l’arabe'),23,100)"],
+ words:["'Taille du mot à mot'),13,23)",null,"'Taille du mot à mot'),13,100)"],
+ translation:["'Taille de la traduction'),15,30)",null,"'Taille de la traduction'),15,100)"],
  language:["t('Tafsir language','Langue du tafsir')",null,"t('Al-Mukhtaṣar language','Langue d’Al-Mukhtaṣar')"],
- settings:add(" chooser('lang',t('App language'", " tafChoices(true)+\n"),
+ settings:add(" chooser('lang',t('App language'", " tafChoices(true)+slider('tafSize',t('Tafsir text size','Taille du texte du tafsir'),15,100)+\n"),
  menu:add("${btn('pin:'+k,", "${askButton(s,v,'menu')}"),
  credits:add('<div class="block"><h3>${wbName()}</h3>', '${tafCredits()}'),
- action:add(" if(['home','recent','saved','read'].includes(a))", " if(a==='tafBook'||a==='tafDefault'){tafAction(a,b);return}\n if(a==='ask'||a==='askTafsir'){askChat(s,v,a==='askTafsir');return}\n")
+ action:add(" if(['home','recent','saved','read'].includes(a))", " if(a==='tafBook'||a==='tafDefault'){tafAction(a,b);return}\n if(a==='ask'||a==='askTafsir'){askChat(s,v,a==='askTafsir');return}\n"),
+ sizeInput:[" if(n.id==='arabic'||n.id==='latin'||n.id==='glossSize'){","document.addEventListener('focusin'",` if(['arabic','latin','glossSize','tafSize'].includes(n.id)){
+   pref[n.id]=+n.value;put('prefs',pref);setStyle();
+   $(n.id+'Size').textContent=n.value+' px';
+   if(view==='read'&&n.id!=='tafSize')align()
+ }
+});
+`]
 };
 export const studyReader='const nourAskEdits='+JSON.stringify(Object.values(askEdits)).replaceAll('<','\\u003c')+';';
 
 export function buildNourFile(edition,config){
  const source='a553760487f7889b7d4ac336f0f54bbfeccbdfb0cfd3c9d8c26c5469901790cb';
- const version='1.6';
+ const version='1.7';
  const {url,publishableKey}=config;
  if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||!/^sb_publishable_[\w.-]+$/.test(publishableKey))throw Error('Invalid reader configuration');
  const sections=read('js.tpl').replace('__FILE_CONFIG__',()=>JSON.stringify({url,publishableKey})).split(/^\/\/ @file (\w+)\n/gm);
@@ -48,16 +68,17 @@ export function buildNourFile(edition,config){
  insert('</style>','\n'+read('css'));
  change('function receiveNour(event){','const $=id=>','');
  change('// Only preferences and reading state cross the channel.','const fr=()=>',parts.local);
+ changes.push(askEdits.sizes);
  change('function statusMarkup()','function drawHead()',parts.controls);
  replace("${tool('prefs','settings',t('Settings','Réglages'))}","${tool('prefs','settings',t('Settings','Réglages'))}${view==='read'?'':screenControl()}");
- changes.push(askEdits.code,askEdits.tafsir,askEdits.body,askEdits.passage,askEdits.tools);
+ changes.push(askEdits.sizeStyle,askEdits.code,askEdits.tafsir,askEdits.body,askEdits.passage,askEdits.tools);
  insert(" if($('where'))"," if(view==='read'&&location.hash!=='#'+s+':'+v){try{history.replaceState(history.state,'','#'+s+':'+v)}catch{}}\n");
  changes.push(askEdits.surah);
  change("${tool('focus',focus?",'</div>`;', '${screenControl()}');
  changes.push(askEdits.ayah);
  change('document.body.className=', '\n', "document.body.className=view==='read'?(focus?'reading focus':'reading'):(focus?'expanded':'');");
  change('// Route within this frame','function panel(',parts.route);
- changes.push(askEdits.language,askEdits.settings);
+ changes.push(askEdits.arabic,askEdits.words,askEdits.translation,askEdits.language,askEdits.settings);
  replace("t('Offline reading and backups','Lecture hors ligne et sauvegardes'),'linkbtn','cloud'","t('Notebook sync and backups','Synchronisation et sauvegardes'),'linkbtn','download'");
  changes.push(askEdits.menu,askEdits.credits);
  replace('Nour · 1.1 · ${BUILD.slice(0,8)}',"Nour · "+version+" · ${t('Offline edition','Édition hors ligne')} · __NOUR_REVISION__");
@@ -68,6 +89,7 @@ export function buildNourFile(edition,config){
  replace("if(a==='back'){goBack();return}","if(a==='back'){if(focus)leaveScreen();goBack();return}");
  replace("if(a==='focus'){focus=!focus;draw();afterDraw();return}","if(a==='focus'){await toggleScreen();return}");
  insert(" if(a==='export')",parts.actions);
+ changes.push(askEdits.sizeInput);
  replace("if(view==='read'){if(focus)act('focus');else goBack()}","if(focus){e.preventDefault();leaveScreen();return}\n   if(view==='read')goBack()");
  change("document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAuto()",'</script>',parts.boot);
  const payload={format:1,edition,source,version,changes};

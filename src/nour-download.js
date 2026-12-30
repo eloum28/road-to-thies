@@ -20,7 +20,7 @@ async function nourFileDigest(text){
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
  return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
 }
-async function nourCompileFile(html,recipe,tafsir){
+async function nourCompileFile(html,recipe,tafsir,prefs){
  if(recipe?.format!==1||recipe.edition!==nourRelease||!Array.isArray(recipe.changes)||
     !/^\d+\.\d+(?:\.\d+)?$/.test(recipe.version)||!recipe.changes.length)throw Error('edition');
  const {revision,...payload}=recipe;
@@ -29,11 +29,17 @@ async function nourCompileFile(html,recipe,tafsir){
  // Use only the site origin, never an account URL, query string or fragment.
  const origin=location.origin;
  if(!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origin))throw Error('origin');
- // Carry only the selected edition into a fresh file. Local choices take
- // precedence when reopening an existing file in the same browser.
+ // Only the selected book and validated type sizes can enter a fresh file.
+ // Settings previously saved by the file take precedence on this device.
  const book=['maarif','kathir'].includes(tafsir)?tafsir:'mukhtasar';
+ const sizes={};
+ for(const [key,min] of Object.entries({arabic:23,latin:15,glossSize:13,tafSize:15})){
+  const value=prefs?.[key];
+  if(Number.isInteger(value)&&value>=min&&value<=100)sizes[key]=value;
+ }
  const file=nourApplyEdits(html,recipe.changes,
-    insert=>insert.replaceAll('__NOUR_HOME__',origin).replaceAll('__NOUR_REVISION__',revision.slice(0,8)).replaceAll('__NOUR_TAFSIR__',book));
+    insert=>insert.replaceAll('__NOUR_HOME__',origin).replaceAll('__NOUR_REVISION__',revision.slice(0,8))
+     .replaceAll('__NOUR_TAFSIR__',book).replace('/*nourFontDefaults*/{}',JSON.stringify(sizes)));
  if(!file.includes('function pairFile()')||!file.includes('startRoute();')||
     /receiveNour\(|port\.postMessage\(|__NOUR_|__FILE_CONFIG__/.test(file))throw Error('edition');
  return file.trimEnd()+'\n<!--nour-complete-'+revision.slice(0,16)+'-->\n';
@@ -53,7 +59,7 @@ function nourApplyEdits(html,changes,resolve=text=>text){
  return chunks.join('');
 }
 
-async function nourLatestFile(html,signal,tafsir){
+async function nourLatestFile(html,signal,tafsir,prefs){
  if(navigator.onLine===false)throw Error('offline');
  // This path is intentionally outside the service worker cache list.
  const id=Date.now()+'-'+crypto.getRandomValues(new Uint32Array(1))[0];
@@ -64,7 +70,7 @@ async function nourLatestFile(html,signal,tafsir){
  const raw=await response.text();
  if(!raw.length||raw.length>256000||signal.aborted)throw Error('network');
  const recipe=JSON.parse(raw);
- const file=await nourCompileFile(html,recipe,tafsir);
+ const file=await nourCompileFile(html,recipe,tafsir,prefs);
  if(signal.aborted)throw Error('network');
  return {blob:new Blob([file],{type:'text/html;charset=utf-8'}),version:recipe.version,build:recipe.revision.slice(0,8)};
 }
@@ -108,7 +114,8 @@ function nourDownloader(html,active,preferred=()=>undefined){
   area.innerHTML='<progress aria-label="'+t('Preparing file','Préparation du fichier')+'"></progress>';
   task.timeout=setTimeout(()=>task.abort.abort(),25000);
   try{
-   const {blob,version,build}=await nourLatestFile(html,task.abort.signal,preferred());
+   const prefs=preferred();
+   const {blob,version,build}=await nourLatestFile(html,task.abort.signal,prefs?.tafsir,prefs);
    if(!valid())return;
    const size=(blob.size/1e6).toFixed(1);
    const info=document.createElement('small');

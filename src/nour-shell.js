@@ -91,7 +91,7 @@
    if(!saved.edition)return showError('Refresh the saved book in Notebook under Offline. Your saved reading is still here.');
    const bytes=await NourDevice.book();
    const html=await nourUnpack(bytes,saved.edition);
-   downloader=nourDownloader(html,()=>!!(saved&&ready),()=>saved?.prefs?.tafsir);
+   downloader=nourDownloader(html,()=>!!(saved&&ready),()=>saved?.prefs);
    // Open from local storage first. A slow network must never delay reading.
    void nourWorker().then(()=>{editionReady=true;render()}).catch(()=>{editionReady=false;render()});
    releaseFull=nourFullscreen(host,find('nourFull'));
