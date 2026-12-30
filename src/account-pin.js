@@ -135,6 +135,8 @@ window.tmPin=(()=>{
   dialog.innerHTML='<form class="pinForm" '+(next==='signin'?'id="tmLoginForm" autocomplete="on"':'id="pinForm" autocomplete="off"')+'><div class="pinBrand"><span aria-hidden="true">TM</span> TM Home</div>'+
    '<h2 id="pinTitle">'+title+'</h2><p>'+body+'</p>'+content+pad+'<div id="pinMessage" role="status"></div>'+
    '<div class="pinActions"><button class="pinPrimary" id="pinSubmit" type="submit">'+submit+'</button>'+other+'</div></form>';
+  if(['unlock','retry','unavailable','signin','cache'].includes(next)&&typeof nourPinLink==='function')
+   void nourPinLink(dialog.querySelector('.pinForm'));
   if(pad){
    submitLabel=submit;
    for(const el of dialog.querySelectorAll('[data-secret]')){

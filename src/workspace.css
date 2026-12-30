@@ -95,12 +95,17 @@ html[data-tm-locked] #movePlanner{display:none!important}
 /* The reader fits the notebook window, with a stable return control above it. */
 #nourDialog{width:min(1220px,96vw);height:min(1060px,96dvh);max-height:100dvh;border:none;border-radius:18px;background:#f6f6fa;overscroll-behavior:contain;overflow:hidden}
 #nourDialog[open]{display:flex;flex-direction:column}
+#nourDialog.nourExpanded{width:100vw;height:100dvh;border-radius:0;margin:0;inset:0}
 #nourDialog::backdrop{background:#1b1b3199}
-.nourBar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:0 clamp(12px,2.8vw,34px);background:#f1edff;color:#6746bf;border-bottom:1px solid #e2e1ea;flex:none}
-#nourBack{font-size:.95rem;min-height:46px;color:inherit;flex:none}
+.nourBar{display:flex;align-items:center;gap:10px;min-height:48px;padding:env(safe-area-inset-top,0) max(12px,2.8vw,env(safe-area-inset-right,0)) 0 max(12px,2.8vw,env(safe-area-inset-left,0));background:#f1edff;color:#6746bf;border-bottom:1px solid #e2e1ea;flex:none}
+.nourBar :is(#nourBack,#nourOffline,#nourFull){display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;min-width:44px;min-height:44px;padding:0 8px;border:0;border-radius:10px;color:inherit;background:transparent;font-family:inherit;font-weight:600;font-size:.91rem;line-height:1.2;cursor:pointer}
+.nourBar :is(#nourBack,#nourOffline,#nourFull)[hidden]{display:none}
+.nourBar :is(#nourOffline,#nourFull):hover{background:#e7deff;color:#513399}
+.nourBar :is(#nourBack,#nourOffline,#nourFull):focus-visible{outline:2px solid #6746bf;outline-offset:0}
+.nourBar #nourBack{font-size:.95rem;padding:0}
 #nourBack:hover{text-decoration:underline}
 #nourBack svg{transform:rotate(180deg)}
-#nourStatus{color:#504e65;text-align:right;font-size:.9rem}
+#nourStatus{margin-left:auto;min-width:0;overflow-wrap:anywhere;line-height:1.25;color:#504e65;text-align:right;font-size:.9rem}
 #nourDialog iframe{min-height:0;height:100%;width:100%;flex:1;border:none;background:#f6f6fa}
 .nourWait{margin:auto;display:grid;place-items:center;text-align:center;color:#6746bf;padding:20px;gap:12px}
 .nourWait strong{font-size:1.6rem;font-weight:700;color:#1b1b31}
@@ -109,8 +114,15 @@ html[data-tm-locked] #movePlanner{display:none!important}
 .nourWait progress{accent-color:#6746bf;width:min(260px,70vw);height:9px}
 @media(max-width:820px),(max-height:650px){
  #nourDialog{width:100vw;height:100dvh;border-radius:0}
- .nourBar{padding-top:env(safe-area-inset-top);padding-right:max(12px,env(safe-area-inset-right));padding-left:max(12px,env(safe-area-inset-left))}
+ .nourBar{gap:4px;padding-right:max(10px,env(safe-area-inset-right,0));padding-left:max(10px,env(safe-area-inset-left,0))}
  #nourStatus{font-size:.8rem}
- #nourBack{font-size:.87rem;gap:3px}
+ .nourBar :is(#nourBack,#nourOffline,#nourFull){font-size:.87rem;gap:4px}
+}
+@media(max-width:580px){
+ .nourBar #nourFull span,#nourBack .nourTo{display:none}
+ .nourExpanded #nourFull:after{content:'Exit'}
+}
+@media(max-width:359px){
+ .nourBar #nourOffline span{display:none}
 }
 @media print{#nourDialog[open]{display:none}}

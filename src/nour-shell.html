@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#6746bf">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nour Quran">
+<meta name="referrer" content="no-referrer">
+<title>Nour Quran</title>
+<link rel="manifest" href="/nour/manifest.webmanifest">
+<link rel="icon" href="/nour/icon-192.png">
+<link rel="apple-touch-icon" href="/nour/icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#f6f6fa;color:#1b1b31}
+[hidden]{display:none!important}
+main{height:100vh;height:100dvh;display:flex;flex-direction:column}
+iframe{display:block;width:100%;flex:1;min-height:0;border:0;background:#fff}
+#nourBack{text-decoration:none}
+#nourApp #nourBack svg{transform:none}
+#nourCover{width:min(435px,92vw);background:white;color:#1b1b31;border:1px solid #e2e1ea;border-radius:20px;padding:26px;margin:auto;display:grid;justify-items:start;gap:14px;max-height:86dvh;overflow:auto}
+#nourCover img{border-radius:13px}
+#nourCover p,#nourCover h1{margin:0}
+#nourCover h1{font-size:1.4rem}
+#nourCover p{color:#504e65}
+#nourCover a{border-radius:10px;padding:10px 15px;color:white;background:#6746bf;text-decoration:none;font-weight:620}
+#nourSetup .nourPane button[hidden]{display:none}
+#nourApp .nourBar #nourOffline{min-width:44px}
+#nourApp.nourExpanded .nourBar{min-height:40px}
+#nourApp.nourExpanded .nourBar #nourOffline{display:none}
+#nourApp.nourExpanded .nourBar #nourFull{min-height:40px}
+/*toolbar*/
+</style>
+</head><body>
+<main id="nourApp">
+ <div class="nourBar">
+  <a id="nourBack" href="/#roadmap" aria-label="Back to Notebook"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg><span>Back<span class="nourTo"> to Notebook</span></span></a>
+  <span id="nourStatus" role="status">Opening…</span>
+  <button id="nourOffline" title="Offline and sync" aria-label="Offline and sync" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.9"><path d="m8 12 4 4 4-4M12 16V3M4 16v4h16v-4"/></svg><span>Offline</span></button>
+  <button type="button" id="nourFull" hidden></button>
+ </div>
+ <section id="nourCover"><img src="/nour/icon-192.png" width="56" height="56" alt=""><h1>Nour Quran</h1>
+  <p id="nourMessage">Opening the saved reader…</p>
+  <a id="nourStart" href="/#nour" hidden>Set up in Notebook</a>
+ </section>
+</main>
+<dialog id="nourSetup" aria-labelledby="nourTitle"><div class="nourPane">
+ <div class="nourTitle"><h2 id="nourTitle">Offline reading</h2><button class="nourDismiss" type="button" aria-label="Close" id="nourDone">×</button></div>
+ <p id="nourInfo"></p>
+ <p class="nourHint" id="nourInstruction">Bookmark this page or use your browser’s Install app or Add to Home screen option. Open this shortcut when TM Home is locked.</p>
+ <button id="nourInstall" class="nourMain" hidden>Install Nour</button>
+ <button id="nourRetry">Sync now</button>
+ <a href="/#nour" id="nourRepair" hidden>Reconnect in Notebook</a>
+</div></dialog>
+<script>/*reader-code*/</script>
+</body></html>

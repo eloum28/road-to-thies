@@ -46,6 +46,9 @@ const NourSync=(()=>{
   return out;
  }
  return class NourSync{
+  static merge(a,b){return mergeState(a,b)}
+  static checked(value){return checked(value)}
+  static preferences(value){return preferences(value)}
   constructor(api,hooks,raw){
    this.api=api;this.hooks=hooks;
    this.reading={h:{},b:{}};this.prefs={};this.pending=false;
