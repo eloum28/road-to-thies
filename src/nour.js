@@ -1,7 +1,7 @@
 // Only the public integration and a release digest live here. The book and
 // the signed-in reader's personal progress travel over separate channels.
-const nourRelease='f1e07b2b3654012c2539a504914a01fec97d58ef5987d003e70dbb3b50455fb1';
-const nourCount=8;
+const nourRelease='56af4053d2f42b9ad282190ad5f5ce1d2e73a4858e010b350000f8a175c4bfd2';
+const nourCount=21;
 let nourSession=null;
 function nourAllowed(id){
  return !!id&&id===cloudUser?.id&&window.tmPin&&!window.tmPin.locked&&
@@ -68,10 +68,14 @@ function nourPoll(){
  const store=nourSession?.store;
  if(store&&(!document.hidden&&$('#nourDialog')?.open||store.pending))void store.sync();
 }
-async function nourUnpack(bytes){
- if(!bytes||bytes.length!==4717259)throw Error('Incomplete download');
+async function nourUnpack(bytes,edition=nourRelease){
+ // Allow only a known, already installed edition to open on an updated shell.
+ // Notebook, downloads and new installations always require the current book.
+ const legacy='f1e07b2b3654012c2539a504914a01fec97d58ef5987d003e70dbb3b50455fb1';
+ if(edition!==nourRelease&&edition!==legacy)throw Error('Unknown book edition');
+ if(!bytes||(edition===nourRelease?bytes.length!==12393913:bytes.length!==4717259))throw Error('Incomplete download');
  const hash=await crypto.subtle.digest('SHA-256',bytes);
- if(Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')!==nourRelease)
+ if(Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')!==edition)
   throw Error('Unknown book edition');
  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
  return new Response(stream).text();

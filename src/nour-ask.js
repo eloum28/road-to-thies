@@ -10,16 +10,16 @@ function askPrompt(s,v,scope,intent,question){
  const m=M[s-1],whole=scope==='surah',taf=scope==='tafsir';
  const ref=whole?s+':1–'+m.count:s+':'+v;
  const topic=sr()+' '+m.name+' ('+t('Quran','Coran')+' '+ref+')';
- const input=[topic];
+ const input=[topic],passage=taf?tafForPrompt(s,v):null;
  if(!whole){
   const [arabic,french,english]=QURAN[s-1][v-1];
   input.push(arabic);
   if(['fr','both'].includes(pref.translation))input.push('Muhammad Hamidullah (FR) — '+french);
   if(['en','both'].includes(pref.translation))input.push('Saheeh International (EN) — '+english);
   if(taf){
-   const pack=chapterStudy(s),lang=tafLang();
-   const shown=pack[lang][v-1]?lang:'fr';
-   input.push('Tafsir · Al-Mukhtaṣar ('+shown.toUpperCase()+') — '+pack[shown][v-1]);
+   const {name,lang,range,text}=passage;
+   const coverage=range===ref?'':' · '+range;
+   input.push('Tafsir · '+name+coverage+' ('+lang.toUpperCase()+') — '+text);
   }
  }
  const task=intent==='question'?
@@ -31,10 +31,10 @@ function askPrompt(s,v,scope,intent,question){
    t('Explain the main message of this whole surah. Outline its sections with verse ranges and describe how the opening and conclusion connect.',
      'Explique le message de cette sourate entière. Présente ses parties avec les numéros des versets et relie le début à la conclusion.')):
   taf?(intent==='deepen'?
-   t('Examine this Al-Mukhtaṣar commentary. Compare its interpretation with another named, reliable tafsir. Cite the relevant passages and note any differences or uncertainty.',
-     'Approfondis ce commentaire d’Al-Mukhtaṣar. Compare-le avec un autre tafsir reconnu et identifié. Cite les passages pertinents et précise les divergences ou incertitudes.'):
-   t('Explain this passage from Al-Mukhtaṣar in plain language. Connect the commentary to the Arabic wording and surrounding verses.',
-     'Explique simplement ce passage d’Al-Mukhtaṣar. Relie le commentaire aux mots arabes et aux versets voisins.')):
+   t('Examine this commentary from '+passage.name+'. Compare its interpretation with another named, reliable tafsir. Cite the relevant passages and note any differences or uncertainty.',
+     'Approfondis ce commentaire ('+passage.name+'). Compare-le avec un autre tafsir reconnu et identifié. Cite les passages pertinents et précise les divergences ou incertitudes.'):
+   t('Explain this passage from '+passage.name+' in plain language. Connect the commentary to the Arabic wording and surrounding verses.',
+     'Explique simplement ce passage ('+passage.name+'). Relie le commentaire aux mots arabes et aux versets voisins.')):
   intent==='deepen'?
    t('Study this ayah in depth. Examine key Arabic terms, its role in the surah and connections with other ayahs. End with two questions for reflection.',
      'Étudie ce verset en profondeur. Examine les mots arabes clés, sa place dans la sourate et les versets associés. Termine par deux questions de réflexion.'):

@@ -37,6 +37,7 @@ const NourSync=(()=>{
   const out={};
   const options={lang:['fr','en'],translation:['none','en','fr','both'],mode:['flow','verses'],
    tone:['light','sepia','night'],gloss:['auto','fr','en'],commentary:['auto','fr','en','ar'],
+   tafsir:['mukhtasar','maarif','kathir'],
    tajweed:[true,false],interlinear:[true,false]};
   for(const [k,choices] of Object.entries(options))if(choices.includes(p?.[k]))out[k]=p[k];
   for(const [k,min,max] of [['arabic',23,55],['latin',15,30],['glossSize',13,23],['speed',6,102]]){

@@ -34,8 +34,9 @@ function nourTools(host,session,active,html){
  sheet.id='nourSetup';sheet.setAttribute('data-hosted','');
  sheet.setAttribute('aria-labelledby','nourSetupTitle');
  let enabled=false,owner,busy=false,seen,settings,closed=false;
+ let lastBook=store.prefs?.tafsir;
  const available=()=>!closed&&active()&&session.active();
- const downloader=html?nourDownloader(html,available):null;
+ const downloader=html?nourDownloader(html,available,()=>store.prefs?.tafsir):null;
  function mark(on){
   enabled=on;launch.classList.toggle('isReady',on);
   launch.title=on?'Offline reader and device settings':'Set up offline reading';
@@ -89,7 +90,7 @@ function nourTools(host,session,active,html){
   }
  }
  const standalone=downloader?'<div class="nourFileChoice">'+action('standalone','Download Nour-Quran.html','nourFileButton')+
-  '<small>Latest standalone file · 8.3 MB · Connect it separately to sync.</small></div>':'';
+  '<small>3 tafsirs included · 18.4 MB · Connect it separately to sync.</small></div>':'';
  const enter='<a class="nourMain" href="/nour/">Open offline reader</a>';
  const revoke=action('revoke','Manage device access','nourPlain');
  function setup(saved,warning=''){
@@ -97,13 +98,13 @@ function nourTools(host,session,active,html){
    panel('Another account is connected','<p>Remove the previous offline copy in its own account before setting up this browser.</p>');return;
   }
   if(saved&&!saved.revoked&&saved.edition===nourRelease){
-   panel('Available offline',warning+standalone+'<p>All 114 surahs and study tools are saved on this device. Open the offline reader to install it or bookmark it for travel.</p>'+
+   panel('Available offline',warning+standalone+'<p>All 114 surahs, three tafsirs and study tools are saved on this device. Open the offline reader to install it or bookmark it for travel.</p>'+
     '<p class="nourHint">Your reading position and bookmarks sync automatically. Anyone using this browser profile can open this copy without a PIN.</p>'+
     enter+action('remove','Remove from this device','nourPlain')+revoke);
    return;
   }
   panel(saved?.revoked?'Reconnect Nour':'Read without internet',warning+
-   standalone+'<p>Enable offline to save all 114 surahs and study tools in this browser. Your reading position and bookmarks will sync automatically.</p>'+
+   standalone+'<p>Enable offline to save all 114 surahs, three tafsirs and study tools in this browser. Your reading position and bookmarks will sync automatically.</p>'+
    '<p class="nourHint">Use a personal device. Anyone using this browser profile can read and change your Nour progress without a PIN. The rest of TM Home stays locked.</p>'+
    action('enable',saved?.revoked?'Reconnect this device':saved?'Update offline copy':'Enable offline','nourMain')+
    action('close','Cancel','nourPlain')+(saved&&!saved.pending?action('remove','Remove from this device','nourPlain'):'')+revoke);
@@ -193,7 +194,12 @@ function nourTools(host,session,active,html){
  function mirror(source){
   if(!enabled||!available()||seen===source.reading&&settings===source.prefs)return;
   seen=source.reading;settings=source.prefs;
-  void NourDevice.edit(owner,seen,settings,true).then(r=>{
+  // Preserve a default selected in the installed app when Notebook merely
+  // reopens or syncs progress. Forward an explicit change in Notebook.
+  const updates={...settings};
+  if(updates.tafsir===lastBook)delete updates.tafsir;
+  lastBook=settings?.tafsir;
+  void NourDevice.edit(owner,seen,updates,true).then(r=>{
    if(!available())return;
    if(r.revoked){mark(false);return}
    if(r.pending)void nourBackground();

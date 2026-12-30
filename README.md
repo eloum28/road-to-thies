@@ -136,6 +136,14 @@ Choose **Ask ChatGPT** at a surah heading or in Tafsir. In verse view, use **Cha
 
 Nour prepares the prompt on the device. It is excluded from bookmarks, history, exports and sync. Opening ChatGPT with a prompt may submit it immediately and put it in browser history. For a long prompt or if the link opens a blank chat, use **Copy** and paste the preview. You can prepare and copy while offline. Opening ChatGPT requires internet.
 
+## Offline tafsir
+
+Open **Tafsir** on any ayah and select **Al-Mukhtaṣar**, **Ma’arif al-Qur’an** or **Ibn Kathir**. Use **Make default** to keep that edition for future visits. The same choice is in **Settings → Default tafsir**. Switching books to compare a passage keeps your default. The two additional editions are in English. Al-Mukhtaṣar supports English, French and Arabic.
+
+The reader shows the range when a commentary covers several ayahs. For 40 opening ayahs without a reliable Ma’arif entry, it labels the gap and displays Al-Mukhtaṣar. Study prompts use the displayed commentary and its source.
+
+Choose **Offline → Update offline copy** in Notebook to upgrade an existing installation. Download a new standalone file to replace an older edition. A fresh file starts with the selected book, and remembers subsequent choices in its own local storage. Preferences stay local to your browser. Only bookmarks and reading positions sync. Keep the personal-use edition private.
+
 ## Nour Quran offline
 
 For a standalone file, open **Notebook → Nour Quran → Offline → Download Nour-Quran.html** while online. The same button is in the reader’s download menu above **Reading backup**. If the browser asks, choose **Save Nour-Quran.html**. Open the resulting file in a browser with local storage enabled. Read offline immediately or pair it for sync. **Export** saves reading data only.

@@ -2,23 +2,28 @@ import {strict as assert} from 'node:assert';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const read=path=>readFileSync(path,'utf8');
-const src=read('src/nour-ask.js');
+const src=read('src/nour-ask.js'),tafsir=read('src/nour-tafsir.js');
 const release=JSON.parse(read('dist/nour/standalone.json'));
 const notebook=read('dist/index.html');
 const changes=notebook.match(/^const nourAskEdits=(.+);$/m);
 assert.ok(changes&&read('dist/nour/index.html').includes(changes[0]));
 const edits=JSON.parse(changes[1]);
-assert.ok(edits.find(x=>x[2].includes(src)));
+for(const code of [src,tafsir])assert.ok(edits.find(x=>x[2].includes(code)));
+assert.doesNotMatch(tafsir,/fetch\(|XMLHttpRequest|https?:|innerHTML/);
 for(const edit of edits)assert.ok(release.changes.some(x=>JSON.stringify(x)===JSON.stringify(edit)));
 assert.doesNotMatch(src,/fetch\(|\.postMessage\(|localStorage|sessionStorage|document\.cookie|\.sendBeacon\(/);
 const prefs={lang:'en',translation:'en',commentary:'en'};
+const rows=Buffer.from(JSON.stringify([[1,2,'Sample <tag> passage']]));
+const packed=[[rows.length,rows.toString('base64')]];
 const fake={
+ NOUR_TAFSIR:{kathir:packed,maarif:[[2,'W10=']]},TextDecoder,atob,inflateNour:bytes=>bytes,
+ modal:'',sheet:{open:false},studying:[1,2],
  M:[{name:'Example',count:2}],QURAN:[[['arabic A','french A','english A'],['arabic B','french B','english B']]],
  pref:prefs,t:(en,fr)=>prefs.lang==='fr'?fr:en,sr:()=>prefs.lang==='fr'?'Sourate':'Surah',
  chapterStudy:()=>({fr:['fr notes A','fr notes B'],en:['en notes A',null],ar:['ar notes A','ar notes B']}),
  tafLang:()=>prefs.commentary,esc:x=>x
 };
-const {askPrompt,askButton}=vm.runInNewContext(src+'\n;({askPrompt,askButton})',fake);
+const {askPrompt,askButton}=vm.runInNewContext(tafsir+'\n'+src+'\n;({askPrompt,askButton})',fake);
 assert.match(askButton(1,2,'ayah'),/data-act="ask:1:2"/);
 assert.match(askButton(1,2,'tafsir'),/data-act="askTafsir:1:2"/);
 assert.match(askButton(1,0,'surah'),/data-act="ask:1:0"/);
@@ -37,4 +42,19 @@ assert.ok(!deep.includes('notes A'));
 assert.notEqual(deep,askPrompt(1,2,'tafsir','analyze',''));
 prefs.translation='none';
 assert.doesNotMatch(askPrompt(1,2,'ayah','analyze',''),/english B|french B/);
+prefs.tafsir='kathir';
+const together=askPrompt(1,2,'tafsir','deepen','');
+assert.match(together,/Ibn Kathir · 1:1–2 \(EN\) — Sample <tag> passage/);
+assert.doesNotMatch(together,/Mukhtaṣar/);
+fake.modal='tafsir';fake.sheet.open=true;
+vm.runInNewContext("tafCurrent='maarif'",fake);
+const missing=askPrompt(1,2,'tafsir','analyze','');
+assert.match(missing,/Al-Mukhtaṣar \(AR\) — ar notes B/);
+assert.doesNotMatch(missing,/Sample|Ibn Kathir|Ma’arif/);
+assert.equal(prefs.tafsir,'kathir');
+fake.sheet.open=false;
+assert.match(askPrompt(1,2,'tafsir','question','Example?'),/Ibn Kathir/);
+const legacy={...fake,NOUR_TAFSIR:undefined};
+const firstEdition=vm.runInNewContext(tafsir+'\n;tafForPrompt(1,1)',legacy);
+assert.equal(firstEdition.name,'Al-Mukhtaṣar');
 console.log('Nour study actions, prompt references, language fallback and distribution checks passed.');

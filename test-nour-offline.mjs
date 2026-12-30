@@ -120,7 +120,7 @@ assert.equal(await api.nourFileDigest(JSON.stringify(release)),revision);
 const sample='<main>sample</main>';
 async function example(version){
  const payload={...release,source:await api.nourFileDigest(sample),version,
-  changes:[['sample',null,'function pairFile(){} startRoute(); __NOUR_HOME__ __NOUR_REVISION__ '+version]]};
+  changes:[['sample',null,'function pairFile(){} startRoute(); __NOUR_HOME__ __NOUR_REVISION__ __NOUR_TAFSIR__ '+version]]};
  return {...payload,revision:await api.nourFileDigest(JSON.stringify(payload))};
 }
 const attempt=signal=>api.nourLatestFile(sample,signal||new AbortController().signal);
@@ -133,6 +133,11 @@ for(const version of ['1.4','1.5']){
  assert.ok(!output.includes('#private'));
 }
 assert.notEqual(attempts[0],attempts[1]);
+for(const key of ['maarif','kathir','mukhtasar',null,'<script>bad</script>']){
+ const file=await api.nourCompileFile(sample,delivered,key);
+ assert.ok(file.includes(['maarif','kathir'].includes(key)?key:'mukhtasar'));
+ assert.doesNotMatch(file,/__NOUR_|<script>bad/);
+}
 await assert.rejects(api.nourCompileFile(sample+'change',delivered),/edition/);
 await assert.rejects(api.nourCompileFile(sample,{...delivered,edition:'earlier'}),/edition/);
 delivered.changes[0][2]+='unexpected';

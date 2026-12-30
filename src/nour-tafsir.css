@@ -1,0 +1,20 @@
+.taf-choice{display:grid;gap:10px}
+.taf-label,.taf-label span,.taf-byline{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.taf-label h3{margin:0;font:650 1rem/1.4 DM,sans-serif}
+.taf-label span,.taf-save{min-height:36px;font-size:.9rem;color:var(--g);font-weight:650}
+.taf-label span{gap:5px}
+.taf-save{background:var(--soft);border-radius:10px;padding:5px 12px}
+.taf-books{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:4px;padding:4px;background:var(--bg);border:1px solid var(--edge);border-radius:14px}
+.taf-books button{background:transparent;color:var(--ink);font:620 .96rem/1.35 DM,sans-serif;overflow-wrap:anywhere;min-width:0;border-radius:10px;padding:9px 5px;min-height:44px;text-wrap:balance}
+.taf-books button[aria-pressed=true]{background:var(--g);color:var(--paper)}
+.taf-books button[aria-pressed=false]:hover{background:var(--soft);color:var(--g2)}
+.taf-byline{border-top:1px solid var(--edge);padding:16px 0}
+.taf-byline .ed-head{padding:0;border:0}
+.inside .commentary .taf-content{unicode-bidi:plaintext;white-space:pre-line}
+@media(max-width:520px){
+ .taf-books{gap:2px;padding:3px;grid-template-columns:1.16fr 1.33fr 1fr}
+ .taf-books button{font-size:clamp(.8rem,3.45vw,.94rem);padding-inline:4px}
+ .taf-label h3{font-size:.94rem}
+ .taf-save{font-size:.84rem;padding-inline:8px}
+ .taf-byline .ed-head strong{font-size:1.15rem}
+}
