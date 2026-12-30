@@ -1,3 +1,14 @@
+// The downloaded file keeps its own random secret. Only its public digest
+// and the end of the confirmation window travel in the URL fragment.
+function takeNourFileRequest(){
+ if(typeof location==='undefined'||location.protocol!=='https:')return null;
+ const match=/^#nour-file=([a-f0-9]{64})\.(\d{13})$/.exec(location.hash);
+ if(!match)return null;
+ try{history.replaceState(history.state,'','#nour')}catch{return null}
+ return {digest:match[1],until:Number(match[2])};
+}
+let requestedNourFile=takeNourFileRequest();
+
 // Opt in separately on each device. Only the verified book and Nour-only
 // credentials are handed to the standalone reader, never the TM Home session.
 async function nourPinLink(form){
@@ -36,6 +47,46 @@ function nourTools(host,session,active){
   if(!sheet.open)sheet.showModal();
  }
  const action=(name,text,cls='')=>'<button type="button" class="'+cls+'" data-device="'+name+'">'+text+'</button>';
+ // This confirmation must be initiated on the unlocked Notebook page.
+ // The short number helps the reader identify the file, it never authenticates a user.
+ const fileRequest=requestedNourFile;
+ const fileExpired=()=>!fileRequest||fileRequest.until<=Date.now()||fileRequest.until>Date.now()+600000;
+ function cancelFile(){
+  if(requestedNourFile===fileRequest)requestedNourFile=null;
+ }
+ function filePrompt(message=''){
+  if(!available()||!fileRequest||requestedNourFile!==fileRequest)return;
+  if(fileExpired()){
+   cancelFile();
+   panel('Connection expired','<p>Return to your downloaded Nour file and start a new connection.</p>'+action('close','Done','nourMain'));return;
+  }
+  panel('Connect your Nour file',
+   '<p>Enter the six digits shown in the downloaded file you just opened. This lets that file read and update your bookmarks and reading positions.</p>'+
+   '<p class="nourHint">Only connect a file you trust on a personal device. Never use a code sent by someone else. You can disconnect readers under Offline → Manage device access.</p>'+
+   '<label class="nourFileLabel">File code<input id="nourFileNumber" type="text" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="000 000" dir="ltr" spellcheck="false"></label>'+
+   '<p role="alert" class="nourFileAlert">'+message+'</p>'+
+   action('connect-file','Connect file','nourMain')+action('close','Cancel','nourPlain'));
+  const field=sheet.querySelector('#nourFileNumber');
+  field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();void connectFile()}};
+  field.focus();
+ }
+ async function connectFile(){
+  if(!available()||busy||!fileRequest||requestedNourFile!==fileRequest||!sheet.open)return;
+  if(fileExpired()){filePrompt();return}
+  const code=sheet.querySelector('#nourFileNumber')?.value.trim().replace(/ /g,'');
+  const expected=String(parseInt(fileRequest.digest.slice(0,6),16)%1000000).padStart(6,'0');
+  if(code!==expected){filePrompt('Check the six digits in your Nour file.');return}
+  wait('Connecting your file');
+  try{
+   const result=await cloudClient.rpc('nour_device_enroll',{p_hash:fileRequest.digest}).abortSignal(AbortSignal.timeout(18000));
+   if(result.error||result.data!==true)throw Error();
+   cancelFile();busy=false;
+   if(available())panel('File connected','<p>Return to the downloaded file to finish syncing. Your bookmarks and last verse in each surah will merge automatically.</p>'+action('close','Done','nourMain'));
+  }catch{
+   busy=false;
+   filePrompt('Connection failed. Check your internet connection and try again.');
+  }
+ }
  const enter='<a class="nourMain" href="/nour/">Open offline reader</a>';
  const revoke=action('revoke','Manage device access','nourPlain');
  function setup(saved,warning=''){
@@ -145,11 +196,12 @@ function nourTools(host,session,active){
    if(r.pending)void nourBackground();
   }).catch(()=>{mark(false);launch.title='Check offline storage'});
  }
- sheet.oncancel=e=>{if(busy)e.preventDefault()};
+ sheet.oncancel=e=>{if(busy)e.preventDefault();else cancelFile()};
  sheet.onclick=e=>{
   const cmd=e.target.closest('[data-device]')?.dataset.device;
   if(!cmd||busy||!available())return;
-  if(cmd==='close')sheet.close();
+  if(cmd==='close'){cancelFile();sheet.close()}
+  if(cmd==='connect-file')void connectFile();
   if(cmd==='manage')void open();
   if(cmd==='enable')void enable();
   if(cmd==='remove')panel('Remove this copy?','<p>This removes the book and reading data from this browser. Your cloud history stays saved.</p>'+action('confirm-remove','Remove offline copy','nourDanger')+action('manage','Cancel'));
@@ -157,6 +209,7 @@ function nourTools(host,session,active){
   if(cmd==='confirm-remove'||cmd==='confirm-all')void disconnect(cmd==='confirm-all');
  };
  launch.hidden=false;launch.onclick=()=>{if(!busy)void open()};
+ if(fileRequest)filePrompt();
  void identity.then(async hash=>{
   owner=hash;
   const saved=await NourDevice.get();

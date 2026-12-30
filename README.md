@@ -134,6 +134,10 @@ The app is a monthly estimate. Exact withdrawal eligibility, taxes, and the avai
 
 On each personal device, open **Notebook → Nour Quran → Offline → Enable offline** while online. Wait for **Available offline**, choose **Open offline reader**, then bookmark `/nour/` or install the reader from the browser. Use that shortcut when TM Home cannot unlock. Open it once without a connection before traveling. Clearing the site's storage removes the downloaded copy and any unsynced edits.
 
+The downloadable HTML reader can also sync. From the file, choose **Offline ready → Connect to Notebook → Open Notebook**. Unlock TM Home and enter the six digits shown in your own file. Choose **Connect file** and return to the file. Repeat once per browser and file location. When closed, the file catches up on its next online launch. To move an existing copy, export a reading backup before moving it and import it if your new browser starts with an empty history.
+
+The file generates a separate random device key. The approval link carries only the key's digest and a ten-minute expiry in its fragment. Notebook removes the fragment and requires a matching code and an unlocked session before enrollment. Only approve requests you initiated. Use **Disconnect** in the file to stop syncing that copy, or **Manage device access** in Notebook if a copy is lost.
+
 **Full screen** expands Nour in place. **Exit full screen** returns to the previous size. **Back to Notebook** returns to the workspace, which still needs its usual connection and sign-in.
 
 Anyone with this browser profile can read the offline copy and change its progress without a PIN. Bookmarks and reading positions sync on reconnect or when you next open Nour. Background sync is used when supported. Reading preferences stay on the device. Use **Offline → Remove from this device** after syncing to erase a local copy. **Manage device access** disconnects all enrolled readers from sync. It cannot remotely erase a saved copy.

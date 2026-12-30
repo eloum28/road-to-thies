@@ -19,3 +19,7 @@
 .nourBar #nourOffline.isReady{background:#e7deff}
 @media(max-width:420px){.nourBar #nourStatus{font-size:.75rem}.nourBar #nourBack .nourTo{display:none}}
 @media print{#nourSetup{display:none}}
+#nourSetup .nourFileLabel{display:grid;gap:6px;font-size:.94rem;font-weight:600}
+#nourSetup #nourFileNumber{width:100%;margin:0;color:#1b1b31;background:#f6f6fa;border:1px solid #d3cbea;border-radius:12px;font:600 1.42rem/1.3 system-ui,sans-serif;letter-spacing:.22em;text-align:center;font-variant-numeric:tabular-nums;padding:12px}
+#nourSetup .nourFileAlert{color:#92294c;font-size:.92rem}
+#nourSetup .nourFileAlert:empty{display:none}

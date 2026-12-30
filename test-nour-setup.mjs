@@ -115,3 +115,52 @@ assert.ok(removed&&!state);
 tools.close();
 assert.ok(!sheet.isConnected);
 console.log('Nour device consent, cache verification, PIN shortcut, reconnect, revocation and removal passed.');
+
+// A file link can propose a digest. It cannot enroll anything until an active
+// account confirms the matching code, and no reading data is sent on this path.
+function fileBrowser(digest,until=Date.now()+600000){
+ const location={protocol:'https:',href:'https://example.org/',hash:'#nour-file='+digest+'.'+until};
+ const history={state:null,replaceState(a,b,hash){location.hash=hash}};
+ let active=true;
+ const field={value:'',focus(){}};
+ const createElement=()=>Object.assign(make(),{querySelector:()=>field});
+ const ui=vm.runInNewContext(code+'\n;({nourTools})',{...context,document:{...document,createElement},location,history});
+ const oldCount=document.body.children.length;
+ const tools=ui.nourTools(host,session,()=>active);
+ const sheet=document.body.children[oldCount];
+ const act=key=>sheet.onclick({target:{closest:()=>({dataset:{device:key}})}});
+ return {sheet,tools,location,approve(number){field.value=number;act('connect-file')},cancel(){act('close')},lock(){active=false}};
+}
+const example='00002a'+'a'.repeat(58),before=enrollments;
+const invalid=fileBrowser('<b>bad</b>');
+assert.equal(invalid.sheet,undefined);
+invalid.tools.close();
+const expired=fileBrowser(example,Date.now()-1000);
+assert.match(expired.sheet.innerHTML,/expired/);
+expired.approve('000042');
+expired.tools.close();
+const pending=fileBrowser(example);
+assert.match(pending.sheet.innerHTML,/File code/);
+assert.equal(pending.location.hash,'#nour');
+assert.ok(!pending.sheet.innerHTML.includes(example));
+pending.approve('424242');
+assert.match(pending.sheet.innerHTML,/Check the six digits/);
+pending.cancel();
+pending.approve('000042');
+pending.tools.close();
+const locked=fileBrowser(example);
+locked.lock();
+locked.approve('000042');
+locked.tools.close();
+assert.equal(enrollments,before);
+const approved=fileBrowser(example);
+approved.approve('000 042');
+await delay(0);
+assert.equal(enrollments,before+1);
+assert.equal(hash,example);
+assert.match(approved.sheet.innerHTML,/File connected/);
+approved.approve('000042');
+assert.equal(enrollments,before+1);
+assert.equal(state,null,'pairing a file does not enroll the current browser');
+approved.tools.close();
+console.log('Downloaded file confirmation, URL cleanup, lock, cancellation and expiry checks passed.');
