@@ -142,7 +142,9 @@ Tap the button showing your destination, for example **Go to 3:135**. The select
 
 Tap an Arabic word in an ayah, continuous reading, Tafsir or word-by-word study. You can also tap a gloss. The panel shows the surah, ayah and word number, followed by the color-coded word and its meaning. Lemmas and roots appear when recorded. Choose **More details** for the grammatical breakdown and relevant Tajweed rules. Close the panel to return to the same place.
 
-The speaker uses a locally installed Arabic speech voice. It provides synthesized pronunciation. For sharing, Nour opens the device share sheet when available or offers a copy of the word details. A download made before 1.10 needs to be replaced from a refreshed Notebook tab to include offline word analysis.
+The speaker gives a synthesized pronunciation. It waits for the browser to list a local Arabic voice. If the list is incomplete or the voice fails, **Try system Arabic** asks the device to read just that word in Arabic without specifying a voice. The system may use an online service. For offline use, disconnect from the internet before choosing this option. Tap the speaker again or close the panel to stop. If playback fails, test Arabic using **Play** in the device’s text-to-speech settings.
+
+For sharing, Nour opens the device share sheet when available or offers a copy of the word details. To get the updated speaker controls in a standalone copy, refresh Notebook and download version 1.10.1 or later.
 
 The build fetches a verified, pinned copy of the [Quranic Arabic Corpus v0.4](https://corpus.quran.com/download/) by Kais Dukes. To build without network access, set `NOUR_QAC_FILE` to the path of the original `quranic-corpus-morphology-0.4.txt` with original line endings. The build checks its SHA-256 and round-trips the exact bytes, including both notices. The reader decodes one chapter at a time. Matching uses the corpus's extended Buckwalter notation and preserves the reader's Arabic text. Source links and notices are under **Sources & editions**.
 
