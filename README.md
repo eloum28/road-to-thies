@@ -130,6 +130,12 @@ On the existing private planner, open Plan files → Save JSON backup. In the ne
 
 The app is a monthly estimate. Exact withdrawal eligibility, taxes, and the availability of benefits are not guaranteed.
 
+## Jump to a verse in Nour
+
+Tap the surah name at the top of any chapter, Tafsir or word-by-word view. The three wheels start at the verse you are viewing. Swipe, use a mouse wheel, tap a row or type into the fields. You can search by surah name in Arabic, English or French, or by number. Each wheel supports arrow keys, Page Up, Page Down, Home and End.
+
+Choosing another surah starts at its first ayah. Selecting an ayah updates the page, and choosing a new page selects the first ayah that starts there. **Go to Surah** opens the selected verse. **Go to Tafsir** opens your preferred commentary without moving your reading position. Close to return or choose **Read verse** to continue from the selected passage. This also works offline.
+
 ## Studying a passage with ChatGPT
 
 Choose **Ask ChatGPT** at a surah heading or in Tafsir. In verse view, use **ChatGPT** beside the bookmark. In continuous view, tap the verse number to open its menu. Choose **Analyze**, **Question** or **Go deeper**. Check the selected passage and preview before opening the link. Whole-surah prompts use the chapter name and verse range. Tafsir prompts include the commentary displayed in the reader.

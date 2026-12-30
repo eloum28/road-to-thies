@@ -11,7 +11,7 @@ const madinah=readFileSync('src/nour-madinah.woff2');
 const scriptCSS=readFileSync('src/nour-script.css','utf8').replace('__MADINAH_FONT__',madinah.toString('base64'));
 const fontLicense='Nour Madinah · Adapted from DigitalKhatt Madina v1.0.0\n'+readFileSync('src/nour-madinah-OFL.txt','utf8');
 export const askEdits={
- style:add('</style>','\n'+readFileSync('src/nour-ask.css','utf8')+'\n'+readFileSync('src/nour-tafsir.css','utf8')+'\n'+scriptCSS),
+ style:add('</style>','\n'+readFileSync('src/nour-ask.css','utf8')+'\n'+readFileSync('src/nour-tafsir.css','utf8')+'\n'+scriptCSS+'\n'+readFileSync('src/nour-jump.css','utf8')),
  // The original frame validates preferences against its old, smaller limits.
  // Restore valid sizes from the incoming preferences in both reader formats.
  sizes:add('const fr=()=>pref.lang',`const savedSizes=typeof initial==='undefined'?pref:initial.prefs;
@@ -30,6 +30,7 @@ pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
  tafsir:['function externalTafsir(s,v){','function adjacent(',readFileSync('src/nour-tafsir.js','utf8')+'\n'],
  body:[' const dt=chapterStudy(s),words=kind===',' const opts={en:'," const words=kind==='onewords',lang=words?wordLang():tafLang();\n"],
  passage:[' `<div class="ar taf-verse"',' const nav=[-1,1]'," tafReading(s,v,selector);\n"],
+ studyJump:['<strong>${M[s-1].name}</strong><small>Page',null,'<button class="textbtn" data-act="jump" aria-haspopup="dialog">${M[s-1].name}${icon("down",17)}</button><small>Page'],
  tools:['${selector}${textBody}',null,"${words?selector+askButton(s,v,'words'):''}${textBody}"],
  surah:add('${studyTools()}',"${askButton(s,0,'surah')}"),
  ayah:add('<span data-holder="${n}">',"${askButton(s,n,'ayah')}"),
@@ -40,6 +41,7 @@ pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
  language:["t('Tafsir language','Langue du tafsir')",null,"t('Al-Mukhtaṣar language','Langue d’Al-Mukhtaṣar')"],
  settings:add(" chooser('lang',t('App language'", " tafChoices(true)+slider('tafSize',t('Tafsir commentary size','Taille du commentaire'),15,100)+\n"),
  menu:add("${btn('pin:'+k,", "${askButton(s,v,'menu')}"),
+ jump:['function jump(){','function credits(){',readFileSync('src/nour-jump.js','utf8')+'\n'],
  credits:add('<div class="block"><h3>${wbName()}</h3>', '${tafCredits()}'),
  license:['${esc(LICENSES)}',null,'${esc(LICENSES+"\\n\\n"+'+JSON.stringify(fontLicense)+')}'],
  action:add(" if(['home','recent','saved','read'].includes(a))", " if(a==='tafBook'||a==='tafDefault'){tafAction(a,b);return}\n if(a==='ask'||a==='askTafsir'){askChat(s,v,a==='askTafsir');return}\n"),
@@ -56,7 +58,7 @@ export const studyReader='const nourAskEdits='+JSON.stringify(Object.values(askE
 
 export function buildNourFile(edition,config){
  const source='a553760487f7889b7d4ac336f0f54bbfeccbdfb0cfd3c9d8c26c5469901790cb';
- const version='1.8';
+ const version='1.9';
  const {url,publishableKey}=config;
  if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||!/^sb_publishable_[\w.-]+$/.test(publishableKey))throw Error('Invalid reader configuration');
  const sections=read('js.tpl').replace('__FILE_CONFIG__',()=>JSON.stringify({url,publishableKey})).split(/^\/\/ @file (\w+)\n/gm);
@@ -82,7 +84,7 @@ export function buildNourFile(edition,config){
  changes.push(askEdits.sizes);
  change('function statusMarkup()','function drawHead()',parts.controls);
  replace("${tool('prefs','settings',t('Settings','Réglages'))}","${tool('prefs','settings',t('Settings','Réglages'))}${view==='read'?'':screenControl()}");
- changes.push(askEdits.sizeStyle,askEdits.excerpt,askEdits.script,askEdits.marked,askEdits.code,askEdits.tafsir,askEdits.body,askEdits.passage,askEdits.tools);
+ changes.push(askEdits.sizeStyle,askEdits.excerpt,askEdits.script,askEdits.marked,askEdits.code,askEdits.tafsir,askEdits.body,askEdits.passage,askEdits.studyJump,askEdits.tools);
  insert(" if($('where'))"," if(view==='read'&&location.hash!=='#'+s+':'+v){try{history.replaceState(history.state,'','#'+s+':'+v)}catch{}}\n");
  changes.push(askEdits.surah);
  change("${tool('focus',focus?",'</div>`;', '${screenControl()}');
@@ -91,7 +93,7 @@ export function buildNourFile(edition,config){
  change('// Route within this frame','function panel(',parts.route);
  changes.push(askEdits.sample,askEdits.arabic,askEdits.words,askEdits.translation,askEdits.language,askEdits.settings);
  replace("t('Offline reading and backups','Lecture hors ligne et sauvegardes'),'linkbtn','cloud'","t('Notebook sync and backups','Synchronisation et sauvegardes'),'linkbtn','download'");
- changes.push(askEdits.menu,askEdits.credits);
+ changes.push(askEdits.menu,askEdits.jump,askEdits.credits);
  replace('Nour · 1.1 · ${BUILD.slice(0,8)}',"Nour · "+version+" · ${t('Offline edition','Édition hors ligne')} · __NOUR_REVISION__");
  changes.push(askEdits.license);
  change('function offline(keep=false){',"<div class=\"block\"><h3>${t('Reading backup'",parts.options);
