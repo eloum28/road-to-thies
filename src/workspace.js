@@ -63,8 +63,7 @@ function nourButton(){
  const nour=nourLink();
  return '<a id="noteNour" data-hosted target="_blank" rel="noopener noreferrer" aria-label="Open Nour Quran in a new tab"'+(nour?' href="'+escapeHTML(nour)+'"':' hidden')+'>'+icon('book',20)+'Nour Quran'+icon('external',16)+'</a>';
 }
-// The budget journal is a separate app. Keep its address in account settings
-// and leave the built-in My Budget route and the current note untouched.
+// Resolve the account's private TM Budget bookmark independently of My Budget.
 function isTmBudgetShortcut(link){
  return link.group==='Quick'&&/^https:\/\/tm-budget(?:-[a-z0-9-]+)?\.[a-z0-9-]+\.chatgpt\.site\/$/i.test(link.url);
 }
@@ -73,14 +72,15 @@ function tmBudgetLink(){
  return homeLinks().find(isTmBudgetShortcut)?.url||'';
 }
 function tmBudgetButton(){
- const url=tmBudgetLink();
- return '<a id="noteTmBudget" data-hosted target="_blank" rel="noopener noreferrer" aria-label="Open TM Budget in a new tab"'+(url?' href="'+escapeHTML(url)+'"':' hidden')+'>'+icon('wallet',20)+'TM Budget'+icon('external',16)+'</a>';
+ return '<button type="button" id="noteTmBudget" data-hosted data-act="note-tm-budget" aria-haspopup="dialog"'+(tmBudgetLink()?'':' hidden')+'>'+icon('wallet',20)+'TM Budget'+icon('next',16)+'</button>';
 }
-// Resolve the account's calculator once per list. Keep stored bookmarks intact for Customize.
+// Resolve the account's Notebook tools once per list. Keep stored bookmarks intact for Customize.
 function workspaceDestinations(){
  const calculator=typeof whatIfLink==='function'&&whatIfLink();
+ const budget=tmBudgetLink();
  return ({group,url})=>{
   if(group==='Quick'&&url===calculator)return '#what-if';
+  if(group==='Quick'&&url===budget)return '#tm-budget';
   return typeof solarURL==='function'?solarURL(url):url;
  };
 }
@@ -91,8 +91,8 @@ function workspaceQuickLinks(){
  const destination=workspaceDestinations();
  return '<h2>Quick access</h2><section>'+links.map(link=>{
   const dest=destination(link),internal=dest.startsWith('#');
-  const detail=dest==='#what-if'?'Notebook · TM Home':dest==='#solar'?'Solar planner · TM Home':new URL(dest).hostname;
-  const action=dest==='#what-if'?'Open calculator':dest==='#solar'?'Open planner':'Open ↗';
+  const detail=dest==='#solar'?'Solar planner · TM Home':internal?'Notebook · TM Home':new URL(dest).hostname;
+  const action=dest==='#what-if'?'Open calculator':dest==='#tm-budget'?'Open budget':dest==='#solar'?'Open planner':'Open ↗';
   return '<article class="workRow"><div><h3>'+escapeHTML(link.label)+'</h3><small>'+escapeHTML(detail)+'</small></div>'+
    '<div class="workActions"><a class="primary" '+homeHref(dest)+' aria-label="Open '+escapeHTML(link.label)+(internal?'':' in a new tab')+'">'+action+'</a></div></article>';
  }).join('')+'</section>';
@@ -112,14 +112,19 @@ function workspacePaint(){
  workspaceHeader();workspaceNav();
  // Settings can arrive after the notebook mounts. Keep the live editor and its selection.
  $('#freeform')?.restorePen?.();
- for(const [selector,link] of [['#noteNour',nourLink],['#noteTmBudget',tmBudgetLink]]){
-  const anchor=$(selector);
-  if(!anchor)continue;
-  const url=link();
+ const anchor=$('#noteNour');
+ if(anchor){
+  const url=nourLink();
   if(url)anchor.href=url;
   else anchor.removeAttribute('href');
   anchor.hidden=!url;
  }
+ const budget=$('#noteTmBudget');
+ if(budget){
+  budget.hidden=!tmBudgetLink();
+  if(budget.hidden&&typeof dismissTmBudget==='function')dismissTmBudget();
+ }
+ if(typeof tmBudgetReady==='function')tmBudgetReady();
  const solar=$('#noteSolar');
  if(solar)solar.hidden=typeof solarLinked!=='function'||!solarLinked();
  const calculator=$('#noteWhatIf');
@@ -150,7 +155,7 @@ function workspaceHasDraft(){
 document.addEventListener('click',e=>{
  const pin=e.target.closest('[data-work-pin]');
  if(pin){const key=pin.dataset.workPin;changeShortcut(key,{pin:!workspaceState.config[key]?.pin})}
- const link=e.target.closest('#tmHeader a,#nav a,.workHome a[href^="#"],#homeDialog a[href^="#"],#page a[href="#move"],#page a[href="#solar"],#page a[href="#what-if"]');
+ const link=e.target.closest('#tmHeader a,#nav a,.workHome a[href^="#"],#homeDialog a[href^="#"],#page a[href="#move"],#page a[href="#solar"],#page a[href="#what-if"],#page a[href="#tm-budget"]');
  if(!link||link.target==='_blank'||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
  if(link.hash!=='#'+view&&(workspaceHasDraft()||dictationSession)&&
     !window.confirm('Leave this page? Unfinished edits or dictation may be lost.')){

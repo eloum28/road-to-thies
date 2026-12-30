@@ -35,11 +35,12 @@ function updateStorageLabel(){
 }
 function render(){
  if(typeof dismissWhatIf==='function')dismissWhatIf();
+ if(typeof dismissTmBudget==='function')dismissTmBudget();
  endDictation(true);
  calendarBeforeRender();
  view=(Object.hasOwn(tabs,location.hash.slice(1))||Object.hasOwn(workApps,location.hash.slice(1)))?location.hash.slice(1):'home';
  if(view!=='solar'&&typeof solarClose==='function')solarClose();
- if(location.hash==='#what-if'&&window.tmPin)view='roadmap';
+ if(window.tmPin&&(location.hash==='#what-if'||location.hash==='#tm-budget'))view='roadmap';
  if(view!=='move'&&typeof moveClose==='function')moveClose();
  document.body.classList.toggle('atMove',view==='move');
  document.body.classList.toggle('atHome',view==='home');
@@ -63,6 +64,7 @@ function render(){
    $('.hero').insertAdjacentHTML('afterend','<div class="notice"><span>Personal figures are blank. Load your private JSON backup or enter your own values.</span>'+button('import','Load backup','upload','link')+'</div>');
  }
  if(typeof whatIfReady==='function')whatIfReady();
+ if(typeof tmBudgetReady==='function')tmBudgetReady();
  updateStorageLabel();
  drawChart();
 }

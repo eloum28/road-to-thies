@@ -57,6 +57,20 @@ assert.equal(context.location.hash,'');
 assert.equal(changed,true);
 console.log('Search opens the linked calculator in TM Home and rejects stale shortcuts.');
 
+changed=false;
+context.homeEntries=()=>[{id:'journal',url:'#tm-budget',label:'Project funds',group:'Quick'}];
+const journal=collect().find(row=>row.key==='tm-budget');
+assert.equal(journal.kind,'Apps');
+assert.equal(find('tm budget')[0],'Project funds');
+context.go(journal,[]);
+assert.equal(context.location.hash,'#tm-budget');
+context.location.hash='';
+context.homeEntries=()=>[{id:'journal',url:'#what-if',label:'Project funds',group:'Quick'}];
+context.go(journal,[]);
+assert.equal(context.location.hash,'');
+assert.equal(changed,true);
+console.log('Search opens TM Budget in Notebook and rejects a replaced shortcut.');
+
 assert.equal(spokenQuery('Find my packing list.'),'packing list');
 assert.equal(spokenQuery('Cherche les dates de Thiès !'),'dates de Thiès');
 assert.equal(spokenQuery('Search for a project'),'a project');
