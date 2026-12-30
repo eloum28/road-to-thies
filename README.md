@@ -134,9 +134,17 @@ The app is a monthly estimate. Exact withdrawal eligibility, taxes, and the avai
 
 Tap the surah name at the top of any chapter, Tafsir or word-by-word view. The three wheels start at the verse you are viewing. Swipe, use a mouse wheel, tap a row or type into the fields. You can search by surah name in Arabic, English or French, or by number. Each wheel supports arrow keys, Page Up, Page Down, Home and End.
 
-Choose the surah, then the ayah in the middle column. The page updates automatically. Choosing a different page selects the first ayah that starts there. Retyping the current surah or page keeps the ayah you picked.
+Enter a full reference such as **3:50** or **٣:٥٠** in the Surah field. You can also choose the surah and set **Ayah** in the middle column. The preview distinguishes verse numbers from page numbers. For example, 3:50 is on page 56. Choosing a different page selects the first ayah that starts there. A moving wheel stops when you touch another control.
 
 Tap the button showing your destination, for example **Go to 3:135**. The selected ayah appears just below the toolbar, which shows the same reference. This works even for the first and last ayahs. **Go to Tafsir** opens your preferred commentary without moving your reading position. Close to return or choose **Read verse** to continue from that ayah. These controls also work offline.
+
+## Word details in Nour
+
+Tap an Arabic word in an ayah, continuous reading, Tafsir or word-by-word study. You can also tap a gloss. The panel shows the surah, ayah and word number, followed by the color-coded word and its meaning. Lemmas and roots appear when recorded. Choose **More details** for the grammatical breakdown and relevant Tajweed rules. Close the panel to return to the same place.
+
+The speaker uses a locally installed Arabic speech voice. It provides synthesized pronunciation. For sharing, Nour opens the device share sheet when available or offers a copy of the word details. A download made before 1.10 needs to be replaced from a refreshed Notebook tab to include offline word analysis.
+
+The build fetches a verified, pinned copy of the [Quranic Arabic Corpus v0.4](https://corpus.quran.com/download/) by Kais Dukes. To build without network access, set `NOUR_QAC_FILE` to the path of the original `quranic-corpus-morphology-0.4.txt` with original line endings. The build checks its SHA-256 and round-trips the exact bytes, including both notices. The reader decodes one chapter at a time. Matching uses the corpus's extended Buckwalter notation and preserves the reader's Arabic text. Source links and notices are under **Sources & editions**.
 
 ## Studying a passage with ChatGPT
 

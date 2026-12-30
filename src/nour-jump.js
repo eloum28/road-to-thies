@@ -19,9 +19,18 @@ function jumpSurah(text){
  }
  return best
 }
-function jumpTarget(s,v,key,n){
+function jumpReference(text){
+ const parts=text.split(/[:：/]/);
+ if(parts.length!==2)return null;
+ const [s,v]=parts.map(jumpNumber);
+ return s>0&&v>0&&v<=COUNTS[s-1]?[s,v]:null
+}
+function jumpTarget(s,v,key,n,chosenAyah=0){
  if(!Number.isInteger(n)||n<1)return null;
- if(key==='surah'&&n<=M.length)return [n,n===s?v:1];
+ if(key==='surah'&&n<=M.length){
+  if(chosenAyah>0&&chosenAyah<=COUNTS[n-1])return [n,chosenAyah];
+  return [n,n===s?v:1]
+ }
  if(key==='ayah'&&n<=COUNTS[s-1])return [s,n];
  if(key==='page'&&n<=groups.pages.length)return M[s-1].pages[v-1]===n?[s,v]:groups.pages[n-1];
  return null
@@ -72,9 +81,9 @@ function jumpRead(s,v){
 
 // Native kinetic scrolling and scroll snapping work offline. Duplicate edge
 // rows let a reader roll through the first and last entries in either direction.
-function jumpWheel(wheel,label,choose){
+function jumpWheel(wheel,label,choose,ownsScroll){
  const buffer=16;
- let count=0,selected=0,active,settle;
+ let count=0,selected=0,active,settle,touch;
  const wrap=n=>1+((n-1)%count+count)%count;
  function center(){
   const row=wheel.firstElementChild.offsetHeight;
@@ -115,6 +124,8 @@ function jumpWheel(wheel,label,choose){
  }
  wheel.onscroll=()=>{
   if(!wheel.isConnected||!sheet.open)return;
+  if(!ownsScroll()){alignItem();return}
+  touch=null;
   const item=center();
   if(!item)return;
   paint(item);
@@ -125,6 +136,20 @@ function jumpWheel(wheel,label,choose){
   clearTimeout(settle);
   settle=setTimeout(settleWheel,180)
  };
+ // On mobile a quick second swipe can be consumed entirely by the first
+ // column's inertia. Honor a vertical drag only if native scrolling never began.
+ wheel.addEventListener('touchstart',e=>{
+  touch=e.touches.length===1?e.touches[0]:null
+ },{passive:true});
+ wheel.addEventListener('touchend',e=>{
+  const start=touch,end=e.changedTouches[0];
+  touch=null;
+  if(!ownsScroll()||!start||!end||!wheel.isConnected||!sheet.open)return;
+  const dy=start.clientY-end.clientY,step=wheel.firstElementChild.offsetHeight;
+  if(Math.abs(dy)>=step&&Math.abs(dy)>Math.abs(start.clientX-end.clientX)){
+   choose(wrap(selected+Math.round(dy/step)),false)
+  }
+ },{passive:true});
  wheel.onclick=e=>{
   const item=e.target.closest('[data-value]');
   if(item&&item!==active)choose(Number(item.dataset.value),false)
@@ -136,26 +161,28 @@ function jumpWheel(wheel,label,choose){
    choose(e.key==='Home'?1:e.key==='End'?count:wrap(selected+steps[e.key]),false)
   }
  };
- return update
+ return {update,stop(){clearTimeout(settle);touch=null;alignItem()}}
 }
 
 function jump(){
  let [s,v]=modal==='tafsir'||modal==='onewords'?studying:current;
  const fields=[
-  ['surah','chapter',sr(),t('Name or number','Nom ou numéro')],
+  ['surah','chapter',sr(),t('Name, # or 3:50','Nom, n° ou 3:50')],
   ['ayah','verse',ay(),''],
   ['page','jumpPage','Page','']
  ];
  const columns=fields.map(([key,id,label,hint])=>`<div class="jump-col">
   <label id="${id}Label" for="${id}">${label}</label>
-  <input id="${id}" type="text" dir="auto" inputmode="${key==='surah'?'text':'numeric'}" maxlength="64" placeholder="${hint}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="jumpInfo">
+  <input id="${id}" type="text" dir="auto" inputmode="${key==='surah'?'text':'numeric'}" maxlength="64" placeholder="${hint}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="jumpSummary">
   <div class="jump-track">
    <div class="jump-wheel" data-wheel="${key}" role="spinbutton" tabindex="0" aria-labelledby="${id}Label" aria-valuemin="1"></div>
   </div>
  </div>`).join('');
  panel('jump',t('Jump to a verse','Aller à un verset'),`<div id="jumpForm">
   <div class="jump-columns">${columns}</div>
-  <small id="jumpInfo" role="status" aria-live="polite"></small>
+  <div id="jumpSummary" role="status" aria-live="polite" aria-atomic="true">
+   <strong id="jumpPreview"></strong><small id="jumpInfo"></small>
+  </div>
   <div class="jump-actions">
    <button type="button" class="linebtn" id="jumpTafsir">${t('Go to Tafsir','Voir le tafsir')}</button>
    <button type="button" class="primary" id="jumpGo"></button>
@@ -163,7 +190,20 @@ function jump(){
  </div>`);
  const form=$('jumpForm'),info=$('jumpInfo'),read=$('jumpGo'),tafsir=$('jumpTafsir');
  const inputs={},wheels={};
- let editStart;
+ const preview=$('jumpPreview');
+ let editStart,chosenAyah=0,owner;
+ // A flick can keep sending scroll events while a different column or
+ // the confirmation button is pressed. Stop accepting it at touch-down.
+ function takeControl(event){
+  const key=event.target.closest('[data-wheel]')?.dataset.wheel;
+  if(key===owner)return;
+  const previous=wheels[owner];
+  owner=key;
+  previous?.stop()
+ }
+ for(const type of ['pointerdown','touchstart','wheel','keydown','focusin','input']){
+  form.addEventListener(type,takeControl,{capture:true,passive:true})
+ }
  const limits=()=>({surah:M.length,ayah:COUNTS[s-1],page:groups.pages.length});
  function refresh(editing,rolling){
   const chapter=M[s-1],i=v-1,max=limits(),values={surah:s,ayah:v,page:chapter.pages[i]};
@@ -171,39 +211,47 @@ function jump(){
    const input=inputs[key];
    input.removeAttribute('aria-invalid');
    if(key!==editing)input.value=key==='surah'?'':values[key];
-   wheels[key](values[key],max[key],key===rolling)
+   wheels[key].update(values[key],max[key],key===rolling)
   }
   read.disabled=tafsir.disabled=false;
   read.textContent=t('Go to ','Aller à ')+s+':'+v;
+  preview.textContent=ay()+' '+v+t(' on page ',' à la page ')+values.page;
   info.textContent=`${s}:${v} · Juz ${chapter.juz[i]} · Hizb ${chapter.hizb[i]} · Ruku ${chapter.ruku[i]}`
  }
  function select(key,n,editing=false,rolling=false){
   // Resolve every prefix against the selection before typing. For example,
   // entering page 50 must not lose the chosen ayah while previewing page 5.
-  const [fromS,fromV]=editing&&editStart?.key===key?editStart.ref:[s,v];
-  const next=jumpTarget(fromS,fromV,key,n);
+  const [fromS,fromV,priorAyah]=editing&&editStart?.key===key?editStart.ref:[s,v,chosenAyah];
+  const reference=editing&&key==='surah'&&/[:：/]/.test(inputs.surah.value);
+  const next=reference?jumpReference(inputs.surah.value):jumpTarget(fromS,fromV,key,n,priorAyah);
+  if(key==='ayah')chosenAyah=n;
   if(!next){
    inputs[key].setAttribute('aria-invalid','true');
    read.disabled=tafsir.disabled=true;
    read.textContent=t('Go to ayah','Aller au verset');
-   info.textContent=key==='surah'?t('Enter a surah name or 1–114.','Saisissez une sourate ou 1–114.'):
+   preview.textContent='';
+   info.textContent=reference?t('Enter a valid reference, e.g. 3:50.','Saisissez une référence valide, par ex. 3:50.'):
+    key==='surah'?t('Enter a surah name, 1–114 or 3:50.','Saisissez une sourate, 1–114 ou 3:50.'):
     t('Enter a number from 1 to ','Saisissez un nombre de 1 à ')+limits()[key]+'.';
    return
   }
   [s,v]=next;
-  if(!editing&&editStart)editStart.ref=[s,v];
+  if(reference)chosenAyah=v;
+  else if(key==='page')chosenAyah=s===fromS&&v===fromV?priorAyah:0;
+  else if(key==='surah')chosenAyah=priorAyah;
+  if(!editing&&editStart)editStart.ref=[s,v,chosenAyah];
   refresh(editing?key:null,rolling?key:null)
  }
  for(const [key,id] of fields){
   const input=inputs[key]=$(id);
   const wheel=form.querySelector('[data-wheel="'+key+'"]');
   wheels[key]=jumpWheel(wheel,n=>key==='surah'?n+'. '+M[n-1].name:String(n),
-   (n,rolling)=>select(key,n,false,rolling));
-  input.onfocus=()=>{editStart={key,ref:[s,v]};input.select()};
+   (n,rolling)=>select(key,n,false,rolling),()=>owner===key);
+  input.onfocus=()=>{editStart={key,ref:[s,v,chosenAyah]};input.select()};
   input.onblur=()=>{editStart=null};
   input.oninput=()=>{
    if(key==='surah'&&!input.value.trim()){
-    if(editStart?.key===key)[s,v]=editStart.ref;
+    if(editStart?.key===key)[s,v,chosenAyah]=editStart.ref;
     refresh();return
    }
    select(key,key==='surah'?jumpSurah(input.value):jumpNumber(input.value),true)

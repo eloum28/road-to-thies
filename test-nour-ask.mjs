@@ -1,4 +1,5 @@
 import {strict as assert} from 'node:assert';
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const read=path=>readFileSync(path,'utf8');
@@ -39,7 +40,12 @@ for(const sign of ['\u06ea','\u06eb']){
  assert.equal(scriptWord(token,'<i>'+token+'</i>'),'<span class="amiri-sign"><i>'+token+'</i></span>');
 }
 assert.doesNotMatch(tafsir,/fetch\(|XMLHttpRequest|https?:|innerHTML/);
-for(const edit of edits)assert.ok(release.changes.some(x=>JSON.stringify(x)===JSON.stringify(edit)));
+// The compiler resolves one large, hash-pinned insert from the installed
+// reader. Check its exact contents as well as the shared interface code.
+const pack=edits.find(edit=>edit[2].startsWith('const nourMorphData='));
+assert.equal(createHash('sha256').update(pack[2]).digest('hex'),release.wordPackHash);
+const expanded=release.changes.map(([a,b,c])=>[a,b,c==='__NOUR_MORPH_DATA__'?pack[2]:c]);
+for(const edit of edits)assert.ok(expanded.some(x=>x[0]===edit[0]&&x[1]===edit[1]&&x[2]===edit[2]));
 assert.doesNotMatch(src,/fetch\(|\.postMessage\(|localStorage|sessionStorage|document\.cookie|\.sendBeacon\(/);
 const prefs={lang:'en',translation:'en',commentary:'en'};
 const rows=Buffer.from(JSON.stringify([[1,2,'Sample <tag> passage']]));

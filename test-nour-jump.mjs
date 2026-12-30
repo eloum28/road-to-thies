@@ -27,16 +27,20 @@ const M=[
 ];
 const env={M,COUNTS:M.map(m=>m.pages.length),groups:{pages:[[1,1],[1,3],[2,2]]},
  fold:s=>s.normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')};
-const {jumpTarget,jumpNumber,jumpSurah}=vm.runInNewContext(source+'\n;({jumpTarget,jumpNumber,jumpSurah})',env);
+const {jumpTarget,jumpNumber,jumpSurah,jumpReference}=vm.runInNewContext(source+'\n;({jumpTarget,jumpNumber,jumpSurah,jumpReference})',env);
 for(const name of ['2','٢','۲','باء','deuxieme','Al-Exam','Second'])assert.equal(jumpSurah(name),2);
 assert.equal(jumpSurah('exampl'),1);
 for(const name of ['3','none','','0','-'])assert.equal(jumpSurah(name),0);
 assert.equal(jumpNumber(' ٢٥٥ '),255);
 for(const text of ['-2','1.5','1e2','9999','1a'])assert.equal(jumpNumber(text),0);
+for(const text of ['2:2','٢ : ٢','۲：۲','2/2'])assert.deepEqual(Array.from(jumpReference(text)),[2,2]);
+for(const text of ['2:',':1','2:3','1:0','1:1:2','-1:1','3:1','1:a'])assert.equal(jumpReference(text),null);
 
 const target=(key,n)=>Array.from(jumpTarget(1,2,key,n));
 assert.deepEqual(target('surah',1),[1,2]);
 assert.deepEqual(target('surah',2),[2,1]);
+assert.deepEqual(Array.from(jumpTarget(1,2,'surah',2,2)),[2,2]);
+assert.deepEqual(Array.from(jumpTarget(1,3,'surah',2,3)),[2,1]);
 assert.deepEqual(target('ayah',3),[1,3]);
 assert.deepEqual(target('page',1),[1,2]);
 assert.deepEqual(Array.from(jumpTarget(2,1,'page',2)),[2,1]);
@@ -46,6 +50,44 @@ for(const [key,max] of [['surah',2],['ayah',3],['page',3]]){
  for(const bad of [0,-1,1.5,NaN,max+1])assert.equal(jumpTarget(1,2,key,bad),null);
 }
 assert.equal(jumpTarget(2,2,'ayah',3),null);
+
+// Test the full reference without storing real text or verse metadata.
+const simulated={COUNTS:[7,100,100]};
+assert.deepEqual(Array.from(vm.runInNewContext(source+"\njumpReference('٣:٥٠')",simulated)),[3,50]);
+
+// Delayed scroll events from an old gesture cannot displace a selection.
+const {jumpWheel}=vm.runInNewContext(source+'\n;({jumpWheel})',{
+ sheet:{open:true},esc:String,setTimeout(){},clearTimeout(){}
+});
+let owns=true,changes=[];
+const wheel={scrollTop:0,clientHeight:230,isConnected:true,setAttribute(){},
+ addEventListener(type,handler){this[type]=handler},
+ set innerHTML(markup){
+  this.children=Array.from(markup.matchAll(/data-value="(\d+)"/g),match=>({
+   dataset:{value:match[1]},offsetHeight:46,classList:{add(){},remove(){}}
+  }));
+  this.firstElementChild=this.children[0];
+ }};
+const control=jumpWheel(wheel,String,(n,rolling)=>{changes.push(n);control.update(n,100,rolling)},()=>owns);
+control.update(49,100,false);
+wheel.scrollTop+=46;
+wheel.onscroll();
+const settled=wheel.scrollTop;
+owns=false;
+control.stop();
+wheel.scrollTop+=92;
+wheel.onscroll();
+assert.deepEqual(changes,[50]);
+assert.equal(wheel.scrollTop,settled);
+owns=true;
+wheel.touchstart({touches:[{clientY:200,clientX:60}]});
+wheel.touchend({changedTouches:[{clientY:110,clientX:60}]});
+assert.deepEqual(changes,[50,52]);
+wheel.touchstart({touches:[{clientY:200,clientX:60}]});
+wheel.scrollTop+=46;
+wheel.onscroll();
+wheel.touchend({changedTouches:[{clientY:110,clientX:60}]});
+assert.deepEqual(changes,[50,52,53]);
 
 // A short final verse must reach the same spot as a verse mid-chapter.
 // Simulate a browser that clamps scrolling at the end of the document.

@@ -101,7 +101,7 @@ assert.equal(spec.edition,message.edition);
 assert.equal(spec.format,1);
 assert.match(spec.source,/^[a-f0-9]{64}$/);
 const recipe=JSON.stringify(spec);
-assert.ok(recipe.length<=256000,'Older readers must still accept new downloads');
+assert.ok(recipe.length<=256000,'Keep the download recipe inside the supported size limit');
 const font=readFileSync('src/nour-madinah.woff2');
 assert.equal(createHash('sha256').update(font).digest('hex'),'da4cfbf4a2ce52a9bd64e73ec34cd0a07ba7dca8177f9d912d0384e5ed3e2846');
 const asset='data:font/woff2;base64,'+font.toString('base64');

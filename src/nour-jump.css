@@ -26,7 +26,9 @@
 .jump-col:first-child .jump-wheel [data-value]{text-align:left;padding-inline:12px}
 .jump-wheel [data-value].picked{font-weight:700;color:var(--g2)}
 @media(hover:hover){.jump-wheel [data-value]:hover{color:var(--g)}}
-#jumpInfo{display:block;min-height:1.5em;text-align:center;margin:9px 0 17px;overflow-wrap:anywhere}
+#jumpSummary{text-align:center;margin:6px 0 12px;overflow-wrap:anywhere}
+#jumpPreview{display:block;color:var(--g2);font-size:1rem;font-weight:670}
+#jumpInfo{display:block;min-height:1.5em}
 .jump-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid var(--edge);padding-top:18px}
 .jump-actions button{min-width:0;min-height:48px;padding:10px 6px;font-size:1rem;text-align:center;justify-content:center}
 .jump-actions .linebtn{background:var(--soft);border-color:transparent}
@@ -44,6 +46,11 @@
  .jump-col input::placeholder,.jump-col label,.jump-actions button{font-size:.86rem}
  .jump-col:first-child .jump-wheel [data-value]{padding-inline:4px;font-size:.845rem}
 }
+@media(min-height:571px) and (max-height:650px){
+ #sheet[data-kind=jump] .title{padding-block:7px}
+ #sheet[data-kind=jump] .inside{padding-block:12px}
+ .jump-actions{padding-top:9px}
+}
 @media(max-height:570px){
  #sheet[data-kind=jump]{max-height:98dvh}
  #sheet[data-kind=jump] .inside{padding-block:8px}
@@ -51,7 +58,7 @@
  .jump-track{margin-top:5px}
  .jump-wheel{height:calc(3 * var(--step))}
  .jump-actions{padding-top:9px}
- #jumpInfo{margin:4px 0 7px}
+ #jumpSummary{margin:4px 0 7px}
 }
 @media(max-height:405px){
  #jumpForm{--step:36px}
@@ -62,5 +69,8 @@
  .jump-col label{margin-bottom:2px}
  .jump-actions{padding-top:5px}
  .jump-actions button{min-height:42px;padding-block:6px}
- #jumpInfo{margin:2px 0;font-size:.805rem}
+ #jumpSummary{margin:2px 0}
+ #jumpPreview{font-size:.88rem}
+ #jumpInfo{font-size:.805rem}
+ #jumpPreview:not(:empty)+#jumpInfo{display:none}
 }
