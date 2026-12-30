@@ -50,6 +50,19 @@ function workRow(k,single){
  '<button class="outline" data-work-pin="'+k+'" aria-pressed="'+!!prefs.pin+'">'+(prefs.pin?'Unpin':'Pin')+'</button>'+
  (single?'':'<a href="#'+k+'">Details</a>')+'</div></article>';
 }
+// Open the account's saved Nour reader in its own tab so its sign-in and
+// offline library stay on the same origin, even after a notebook refresh.
+function isNourShortcut(link){
+ return link.group==='Quick'&&/^https:\/\/nour-quran(?:-[a-z]{2})?\.[a-z0-9-]+\.chatgpt\.site\/(?:\?study=1)?$/i.test(link.url);
+}
+function nourLink(){
+ if(!window.tmPin||!cloudUser?.id||homeState?.id!==cloudUser.id)return '';
+ return homeLinks().find(isNourShortcut)?.url||'';
+}
+function nourButton(){
+ const nour=nourLink();
+ return '<a id="noteNour" data-hosted target="_blank" rel="noopener noreferrer" aria-label="Open Nour Quran in a new tab"'+(nour?' href="'+escapeHTML(nour)+'"':' hidden')+'>'+icon('book',20)+'Nour Quran'+icon('external',16)+'</a>';
+}
 // Resolve the account's calculator once per list. Keep stored bookmarks intact for Customize.
 function workspaceDestinations(){
  const calculator=typeof whatIfLink==='function'&&whatIfLink();
@@ -86,6 +99,13 @@ function workspacePaint(){
  workspaceHeader();workspaceNav();
  // Settings can arrive after the notebook mounts. Keep the live editor and its selection.
  $('#freeform')?.restorePen?.();
+ const nour=$('#noteNour');
+ if(nour){
+  const url=nourLink();
+  if(url)nour.href=url;
+  else nour.removeAttribute('href');
+  nour.hidden=!url;
+ }
  const solar=$('#noteSolar');
  if(solar)solar.hidden=typeof solarLinked!=='function'||!solarLinked();
  const calculator=$('#noteWhatIf');

@@ -150,6 +150,7 @@ body.atHome{display:block;background:#f6f8f7;color:#1a302f}
 .tm-tile i[data-logo=compass]{background:white}
 .tm-tile i[data-logo=bank]{color:#306f60;background:#e2f2ec}
 .tm-tile i[data-logo=gmail]{background:#fdf0ed}
+.tm-tile i[data-logo=book]{background:#116451;color:white}
 .tm-tile i[data-logo=chat]{color:#0f6d59;background:#dcf4ec}
 .tm-tile i[data-logo=drive]{background:#f5f6ed}
 .tm-tile i[data-logo=flag]{background:#e5f1da;color:#42663c}

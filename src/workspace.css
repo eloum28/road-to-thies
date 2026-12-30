@@ -8,11 +8,13 @@
 #nav summary svg:last-child{margin-left:auto}
 #nav details[open] summary svg:last-child{transform:rotate(180deg)}
 #nav details a{font-size:.84rem;padding:8px 8px 8px 41px;min-height:37px}
-#noteSolar,#noteWhatIf{display:flex;align-items:center;gap:9px;min-height:45px;padding:9px 12px;margin:10px;border:1px solid #e7d7af;border-radius:9px;background:#fff8e8;color:#70430d;text-decoration:none;font-size:.93rem;font-weight:600}
+#noteSolar,#noteWhatIf,#noteNour{display:flex;align-items:center;gap:9px;min-height:45px;padding:9px 12px;margin:10px;border:1px solid #e7d7af;border-radius:9px;background:#fff8e8;color:#70430d;text-decoration:none;font-size:.93rem;font-weight:600}
 #noteSolar:hover{background:#fff0cd;border-color:#d6b267}
 #noteSolar svg:first-child{color:#a65a09}
-#noteSolar svg:last-child,#noteWhatIf svg:last-child{margin-left:auto}
+#noteSolar svg:last-child,#noteWhatIf svg:last-child,#noteNour svg:last-child{margin-left:auto}
 #noteWhatIf{width:calc(100% - 20px);background:#e7f5ef;color:#125341;border-color:#c2dfd4;text-align:left}
+#noteNour{color:#fff;background:#116451;border-color:#116451}
+#noteNour:hover{background:#0c503f;border-color:#0c503f}
 #noteWhatIf:hover{background:#d9f0e6;border-color:#8bc3af}
 #whatIfDialog{width:min(1160px,96vw);height:min(1000px,96dvh);max-height:100dvh;background:#f2f6f5;border:0;border-radius:16px;overflow:hidden}
 #whatIfDialog[open]{display:flex;flex-direction:column}
@@ -30,7 +32,7 @@
 #whatIfDialog p{margin:auto;padding:24px;text-align:center}
 @media(max-width:820px){#whatIfDialog{width:100vw;height:100dvh;border-radius:0}}
 .tm-tile i[data-logo=solar]{background:#fff0cd;color:#a65a09}
-@media print{#noteSolar,#noteWhatIf,#whatIfDialog[open]{display:none}}
+@media print{#noteSolar,#noteWhatIf,#noteNour,#whatIfDialog[open]{display:none}}
 .workHome{max-width:970px;width:100%;margin:0 auto 24px}
 .workIntro,.workRow,.workActions{display:flex;align-items:center;gap:16px;justify-content:space-between}
 .workIntro{margin:15px 0 25px}.workIntro small{font-size:.82rem;min-width:136px;text-align:right;color:var(--teal)}
