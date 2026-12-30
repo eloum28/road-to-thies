@@ -85,7 +85,10 @@ async function nourBook(session,progress){
   const file=await cache.match(path);
   if(file&&active()){
    const sealed=new Uint8Array(await file.arrayBuffer());
-   return await nourUnpack(await pinCache.bookBytes(id,nourRelease,sealed,false));
+   const bytes=await pinCache.bookBytes(id,nourRelease,sealed,false);
+   const html=await nourUnpack(bytes);
+   if(active())session.bytes=bytes;
+   return html;
   }
  }catch{/* Missing, stale or damaged copy. Load a verified edition below. */}
  if(!active())throw Error('Locked');
@@ -109,6 +112,7 @@ async function nourBook(session,progress){
  let n=0;
  for(const part of parts)for(let j=0;j<part.length;j++)bytes[n++]=part.charCodeAt(j);
  const html=await nourUnpack(bytes);
+ if(active())session.bytes=bytes;
  if(cache&&active()){
   // Cache only the verified edition, never progress or account credentials.
   void pinCache.bookBytes(id,nourRelease,bytes,true).then(sealed=>{
@@ -124,13 +128,16 @@ async function openNour(){
  dialog.id='nourDialog';
  dialog.setAttribute('data-hosted','');
  dialog.setAttribute('aria-label','Nour Quran');
- dialog.innerHTML='<div class="nourBar"><button type="button" id="nourBack">'+icon('next',18)+'Back to Notebook</button>'+
-  '<span id="nourStatus" role="status">Opening…</span></div>'+
+ dialog.innerHTML='<div class="nourBar"><button type="button" id="nourBack" aria-label="Back to Notebook">'+icon('next',18)+'<span>Back<span class="nourTo"> to Notebook</span></span></button>'+
+  '<span id="nourStatus" role="status">Opening…</span>'+
+  '<button type="button" id="nourOffline" title="Offline" aria-label="Offline" hidden>'+icon('download',18)+'<span>Offline</span></button>'+
+  '<button type="button" id="nourFull" hidden></button></div>'+
   '<div class="nourWait">'+icon('book',38)+'<strong>Nour Quran</strong><p>Opening your reader…</p>'+
   '<progress aria-label="Loading Nour Quran"></progress><button type="button" class="outline" hidden>Try again</button></div>';
  const wait=dialog.querySelector('.nourWait'),message=wait.querySelector('p'),
    meter=wait.querySelector('progress'),retry=wait.querySelector('button'),status=dialog.querySelector('#nourStatus');
- let session,port,timer,frame,ready=false,stopped=false,sent;
+ const releaseFull=typeof nourFullscreen==='function'?nourFullscreen(dialog,dialog.querySelector('#nourFull')):null;
+ let session,port,timer,frame,offlineTools,ready=false,stopped=false,sent;
  const active=()=>!stopped&&dialog.open&&dialog.isConnected&&view==='roadmap'&&nourAllowed(id);
  function back(){
   if(location.hash==='#nour')history.replaceState(history.state,'','#roadmap');
@@ -138,7 +145,7 @@ async function openNour(){
  }
  function cleanup(){
   if(stopped)return;
-  stopped=true;clearTimeout(timer);port?.close();
+  stopped=true;clearTimeout(timer);port?.close();releaseFull?.();offlineTools?.close();
   if(frame){frame.onload=null;frame.remove()}
   if(session?.paint===paint)session.paint=null;
   if(session?.store.pending&&session.active())void session.store.sync();
@@ -146,6 +153,7 @@ async function openNour(){
  function paint(store){
   if(!active()||!ready)return;
   if(status.textContent!==store.status)status.textContent=store.status;
+  offlineTools?.mirror(store);
   if(sent!==store.reading){
    sent=store.reading;
    port.postMessage({op:'reading',reading:sent});
@@ -180,6 +188,7 @@ async function openNour(){
   book.catch(()=>{if(session.book===book)session.book=null});
   const html=await book;
   if(!active()||!session.active())return;
+  if(typeof nourTools==='function')offlineTools=nourTools(dialog,session,active);
   frame=document.createElement('iframe');
   frame.title='Nour Quran';frame.hidden=true;
   frame.referrerPolicy='no-referrer';

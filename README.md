@@ -130,6 +130,16 @@ On the existing private planner, open Plan files → Save JSON backup. In the ne
 
 The app is a monthly estimate. Exact withdrawal eligibility, taxes, and the availability of benefits are not guaranteed.
 
+## Nour Quran offline
+
+On each personal device, open **Notebook → Nour Quran → Offline → Enable offline** while online. Wait for **Available offline**, choose **Open offline reader**, then bookmark `/nour/` or install the reader from the browser. Use that shortcut when TM Home cannot unlock. Open it once without a connection before traveling. Clearing the site's storage removes the downloaded copy and any unsynced edits.
+
+**Full screen** expands Nour in place. **Exit full screen** returns to the previous size. **Back to Notebook** returns to the workspace, which still needs its usual connection and sign-in.
+
+Anyone with this browser profile can read the offline copy and change its progress without a PIN. Bookmarks and reading positions sync on reconnect or when you next open Nour. Background sync is used when supported. Reading preferences stay on the device. Use **Offline → Remove from this device** after syncing to erase a local copy. **Manage device access** disconnects all enrolled readers from sync. It cannot remotely erase a saved copy.
+
+For deployments, apply `supabase/nour_offline.sql` after the PIN and Notebook reader migrations. Serve the built `dist/nour/` directory over HTTPS at `/nour/` without redirects. Only the verified reader shell, manifest and icons are cached by this service worker.
+
 ## TM Budget in Notebook
 
 Open **Notebook → TM Budget**, **My apps → Quick access → TM Budget** or the [Notebook budget link](https://tm.gestionimo.com/#tm-budget). Use **Back to Notebook** to return to the open note. The separate **My Budget** page is unchanged.

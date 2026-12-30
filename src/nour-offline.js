@@ -1,0 +1,169 @@
+// Opt in separately on each device. Only the verified book and Nour-only
+// credentials are handed to the standalone reader, never the TM Home session.
+async function nourPinLink(form){
+ try{
+  if(!form||!await NourDevice.get()||!form.isConnected)return;
+  const link=document.createElement('a');
+  link.href=nourPath;link.className='nourLink';link.textContent='Open Nour Quran offline';
+  form.append(link);
+ }catch{}
+}
+async function nourHash(text){
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+ return Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
+}
+if(typeof window!=='undefined'&&location.protocol==='https:'){
+ window.addEventListener('online',nourSyncPending);
+ void nourSyncPending();
+}
+function nourTools(host,session,active){
+ const launch=host.querySelector('#nourOffline'),store=session.store;
+ const identity=nourHash('nour-device/'+session.id);
+ const sheet=document.createElement('dialog');
+ sheet.id='nourSetup';sheet.setAttribute('data-hosted','');
+ sheet.setAttribute('aria-labelledby','nourSetupTitle');
+ let enabled=false,owner,busy=false,seen,settings,closed=false;
+ const available=()=>!closed&&active()&&session.active();
+ function mark(on){
+  enabled=on;launch.classList.toggle('isReady',on);
+  launch.title=on?'Offline reader and device settings':'Set up offline reading';
+ }
+ function panel(title,body){
+  if(!available())return;
+  sheet.innerHTML='<div class="nourPane"><div class="nourTitle"><h2 id="nourSetupTitle">'+title+
+   '</h2><button type="button" class="nourDismiss" aria-label="Close" data-device="close"'+(busy?' disabled':'')+'>×</button></div>'+body+'</div>';
+  if(!sheet.isConnected)document.body.append(sheet);
+  if(!sheet.open)sheet.showModal();
+ }
+ const action=(name,text,cls='')=>'<button type="button" class="'+cls+'" data-device="'+name+'">'+text+'</button>';
+ const enter='<a class="nourMain" href="/nour/">Open offline reader</a>';
+ const revoke=action('revoke','Manage device access','nourPlain');
+ function setup(saved,warning=''){
+  if(saved&&saved.owner!==owner){
+   panel('Another account is connected','<p>Remove the previous offline copy in its own account before setting up this browser.</p>');return;
+  }
+  if(saved&&!saved.revoked&&saved.edition===nourRelease){
+   panel('Available offline',warning+'<p>All 114 surahs and study tools are saved on this device. Open the offline reader to install it or bookmark it for travel.</p>'+
+    '<p class="nourHint">Your reading position and bookmarks sync automatically. Anyone using this browser profile can open this copy without a PIN.</p>'+
+    enter+action('remove','Remove from this device','nourPlain')+revoke);
+   return;
+  }
+  panel(saved?.revoked?'Reconnect Nour':'Read without internet',warning+
+   '<p>Save all 114 surahs, translations, Tajweed, Tafsir and word-by-word meanings on this device. Your bookmarks and reading position will sync when you reconnect.</p>'+
+   '<p class="nourHint">Use a personal device. Anyone using this browser profile can read and change your Nour progress without a PIN. The rest of TM Home stays locked.</p>'+
+   action('enable',saved?.revoked?'Reconnect this device':saved?'Update offline copy':'Enable offline','nourMain')+
+   action('close','Cancel','nourPlain')+(saved&&!saved.pending?action('remove','Remove from this device','nourPlain'):'')+revoke);
+ }
+ async function open(){
+  try{
+   owner=await identity;
+   const saved=await NourDevice.get();
+   if(!available())return;
+   if(saved&&saved.owner===owner&&!saved.revoked&&saved.edition===nourRelease){
+    try{
+     await nourUnpack(await NourDevice.book());
+     await nourWorker();
+    }catch{
+     panel('Check offline files','<p>Connect to the internet and refresh the offline files before travelling. Your reading history will be kept.</p>'+action('enable','Refresh offline files','nourMain')+enter+revoke);return;
+    }
+   }
+   setup(saved);
+  }catch{
+   panel('Storage unavailable','<p>Allow site storage in a regular browser window and try again.</p>');
+  }
+ }
+ function wait(text){
+  busy=true;panel(text,'<progress aria-label="Preparing Nour"></progress><p>Keep this window open.</p>');
+ }
+ async function enable(){
+  wait('Saving Nour on this device');
+  let token,stored=false;
+  try{
+   if(navigator.onLine===false)throw Error();
+   void navigator.storage?.persist?.().catch(()=>{});
+   const saved=await NourDevice.get();
+   if(saved&&saved.owner!==owner)throw Error();
+   await nourWorker();
+   if(!session.bytes)throw Error();
+   await nourUnpack(session.bytes);
+   if(!available())return;
+   if(!saved||saved.revoked){
+    token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
+    const {data,error}=await cloudClient.rpc('nour_device_enroll',{p_hash:await nourHash(token)}).abortSignal(AbortSignal.timeout(18000));
+    if(error||data!==true)throw Error();
+   }
+   if(!available())throw Error();
+   const result=await NourDevice.install({owner,token,edition:nourRelease,bytes:session.bytes,reading:store.reading,prefs:store.prefs});
+   stored=true;
+   if(!available())return;
+   mark(true);
+   store.edit(result.reading);
+   const synced=await NourDevice.sync(nourConfig);
+   if(!available())return;
+   busy=false;
+   if(!synced||synced.revoked){mark(false);setup(synced);return}
+   store.edit(synced.reading);
+   setup(synced);
+  }catch{
+   if(token&&!stored){
+    try{await fetch(nourConfig.url+'/rest/v1/rpc/nour_device_remove',{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',headers:{apikey:nourConfig.publishableKey,'Content-Type':'application/json'},body:JSON.stringify({p_token:token}),signal:AbortSignal.timeout(9000)})}catch{}
+   }
+   busy=false;
+   if(stored){
+    void nourBackground();
+    panel('Saved on this device','<p>Sync is waiting for a connection. Your offline reader is ready.</p>'+enter+action('enable','Retry sync'));
+   }else panel('Setup incomplete','<p>Check that you are online, have storage available and are using a regular browser window. Your reading history is unchanged.</p>'+action('enable','Try again','nourMain'));
+  }finally{busy=false}
+ }
+ async function disconnect(all){
+  wait(all?'Disconnecting devices':'Removing offline copy');
+  try{
+   if(all){
+    const {data,error}=await cloudClient.rpc('nour_device_revoke_all').abortSignal(AbortSignal.timeout(18000));
+    if(error||data!==true)throw Error();
+    mark(false);
+    await NourDevice.sync(nourConfig).catch(()=>{});
+   }else{
+    const saved=await NourDevice.get();
+    if(saved?.owner!==owner)throw Error();
+    if(saved.pending)await NourDevice.sync(nourConfig);
+    await NourDevice.forget(nourConfig,owner);
+    mark(false);
+   }
+   busy=false;
+   panel(all?'Device sync disconnected':'Offline copy removed','<p>'+(all?'Offline copies remain readable. Reconnect from Notebook on each trusted device to resume sync.':'Your cloud history and other devices are unchanged.')+'</p>'+action('close','Done','nourMain'));
+  }catch{
+   busy=false;
+   panel('Could not finish','<p>Check your connection. Reconnect and sync any pending reading before removing this copy.</p>'+action('manage','Device settings'));
+  }
+ }
+ function mirror(source){
+  if(!enabled||!available()||seen===source.reading&&settings===source.prefs)return;
+  seen=source.reading;settings=source.prefs;
+  void NourDevice.edit(owner,seen,settings).then(r=>{
+   if(!available())return;
+   if(r.revoked){mark(false);return}
+   store.edit(r.reading);
+   if(r.pending)void nourBackground();
+  }).catch(()=>{mark(false);launch.title='Check offline storage'});
+ }
+ sheet.oncancel=e=>{if(busy)e.preventDefault()};
+ sheet.onclick=e=>{
+  const cmd=e.target.closest('[data-device]')?.dataset.device;
+  if(!cmd||busy||!available())return;
+  if(cmd==='close')sheet.close();
+  if(cmd==='manage')void open();
+  if(cmd==='enable')void enable();
+  if(cmd==='remove')panel('Remove this copy?','<p>This removes the book and reading data from this browser. Your cloud history stays saved.</p>'+action('confirm-remove','Remove offline copy','nourDanger')+action('manage','Cancel'));
+  if(cmd==='revoke')panel('Manage device access','<p>If a device is lost, disconnect all offline readers from sync. They keep their local copies and can no longer read or change cloud progress. Reconnect trusted devices in Notebook.</p>'+action('confirm-all','Disconnect all offline readers','nourDanger')+action('manage','Cancel'));
+  if(cmd==='confirm-remove'||cmd==='confirm-all')void disconnect(cmd==='confirm-all');
+ };
+ launch.hidden=false;launch.onclick=()=>{if(!busy)void open()};
+ void identity.then(async hash=>{
+  owner=hash;
+  const saved=await NourDevice.get();
+  if(!available()||saved?.owner!==owner||saved.revoked)return;
+  mark(saved.edition===nourRelease);store.edit(saved.reading);mirror(store);
+ }).catch(()=>{});
+ return {mirror,close(){closed=true;sheet.close();sheet.remove()}};
+}
