@@ -1,0 +1,8 @@
+@font-face{font-family:NourMadinah;src:url(data:font/woff2;base64,__MADINAH_FONT__) format('woff2');font-weight:400;font-display:swap}
+:root[data-script=madinah] .ar,.script-sample.madinah{
+ font-family:NourMadinah,AmiriQ,serif;
+ word-spacing:.16em
+}
+.amiri-sign,.script-sample.amiri{font-family:AmiriQ,serif}
+.script-sample{display:block;font-size:2rem;font-weight:400;font-synthesis:none;line-height:1.9}
+

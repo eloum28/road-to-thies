@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {webcrypto} from 'node:crypto';
+import {createHash,webcrypto} from 'node:crypto';
 import vm from 'node:vm';
 
 // Run the actual built worker in fresh JS contexts sharing only a simulated
@@ -100,7 +100,16 @@ assert.equal(cold.load(base+'standalone.json'),undefined);
 assert.equal(spec.edition,message.edition);
 assert.equal(spec.format,1);
 assert.match(spec.source,/^[a-f0-9]{64}$/);
-assert.doesNotMatch(JSON.stringify(spec),/window\.QURAN =|data:font\/|nour_device_enroll|sb_secret_|service_role|tmPin|pinCache/);
+const recipe=JSON.stringify(spec);
+assert.ok(recipe.length<=256000,'Older readers must still accept new downloads');
+const font=readFileSync('src/nour-madinah.woff2');
+assert.equal(createHash('sha256').update(font).digest('hex'),'da4cfbf4a2ce52a9bd64e73ec34cd0a07ba7dca8177f9d912d0384e5ed3e2846');
+const asset='data:font/woff2;base64,'+font.toString('base64');
+for(const output of [recipe,main,html]){
+ assert.ok(output.includes(asset));
+ assert.ok(output.includes('DigitalKhatt Madina v1.0.0'));
+}
+assert.doesNotMatch(recipe.replace(asset,''),/window\.QURAN =|data:font\/|nour_device_enroll|sb_secret_|service_role|tmPin|pinCache/);
 const attempts=[];
 let delivered;
 const agent={onLine:true};
@@ -133,10 +142,10 @@ for(const version of ['1.4','1.5']){
  assert.ok(!output.includes('#private'));
 }
 assert.notEqual(attempts[0],attempts[1]);
-const sizes={arabic:100,latin:37,glossSize:26,tafSize:88};
+const sizes={arabic:100,latin:37,glossSize:26,tafSize:88,script:'amiri'};
 const fresh=await api.nourCompileFile(sample,delivered,'kathir',{...sizes,session:'do-not-embed'});
 assert.ok(fresh.includes(JSON.stringify(sizes))&&!fresh.includes('do-not-embed'));
-const malformed=await api.nourCompileFile(sample,delivered,null,{arabic:101,latin:14,glossSize:'</script>',tafSize:47.5});
+const malformed=await api.nourCompileFile(sample,delivered,null,{arabic:101,latin:14,glossSize:'</script>',tafSize:47.5,script:'</script>'});
 assert.doesNotMatch(malformed,/arabic|latin|glossSize|tafSize|<\/script>/);
 for(const key of ['maarif','kathir','mukhtasar',null,'<script>bad</script>']){
  const file=await api.nourCompileFile(sample,delivered,key);
