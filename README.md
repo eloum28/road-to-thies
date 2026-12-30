@@ -146,6 +146,12 @@ In verse view, open **Settings** and use **Translation size** just below **Arabi
 
 Choose **Offline → Update offline copy** in Notebook to upgrade an existing installation. Download a new standalone file to replace an older edition. A fresh file starts with the selected book, and remembers subsequent choices in its own local storage. Preferences stay local to your browser. Only bookmarks and reading positions sync. Keep the personal-use edition private.
 
+### Arabic script
+
+In **Settings → Arabic → Arabic script**, compare the same word from 2:3 in **Madinah** (the default) and **Amiri**. Both fonts work offline. Changing the typeface keeps the verse text, Tajweed ranges and word meanings intact. Two combining signs in 11:41 and 12:11 require Amiri Quran, so the reader uses it for the two complete words. A new download inherits your choice and an existing local preference takes priority.
+
+The static Nour Madinah font is adapted from [DigitalKhatt Madina v1.0.0](https://github.com/DigitalKhatt/madinafont/releases/tag/v1.0.0) by Amine Anane, distributed under the [SIL Open Font License 1.1](src/nour-madinah-OFL.txt). The offline file includes the license under **Sources & editions**. The optional [font preparation script](tools/nour-madinah.py) pins the upstream version and axes, retains the character map and default shaping, rounds the outlines to a 1,000-unit grid and names the derivative. The regular site build uses the bundled WOFF2 directly.
+
 ## Nour Quran offline
 
 For a standalone file, open **Notebook → Nour Quran → Offline → Download Nour-Quran.html** while online. The same button is in the reader’s download menu above **Reading backup**. If the browser asks, choose **Save Nour-Quran.html**. Open the resulting file in a browser with local storage enabled. Read offline immediately or pair it for sync. **Export** saves reading data only.

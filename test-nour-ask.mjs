@@ -12,7 +12,7 @@ for(const code of [src,tafsir])assert.ok(edits.find(x=>x[2].includes(code)));
 // A reopened embedded reader receives its sizes over the private channel.
 // The file uses its saved settings without the host.
 const sizeInit=edits.find(([at])=>at==='const fr=()=>pref.lang')[2];
-const large={arabic:100,latin:89,glossSize:77,tafSize:93};
+const large={arabic:100,latin:89,glossSize:77,tafSize:93,script:'amiri'};
 const embedded={pref:{arabic:31,latin:17,glossSize:15},initial:{prefs:large}};
 vm.runInNewContext(sizeInit,embedded);
 assert.deepEqual(embedded.pref,large);
@@ -22,6 +22,22 @@ assert.deepEqual(local.pref,large);
 const oldCopy={pref:{arabic:34,latin:21}};
 vm.runInNewContext(sizeInit,oldCopy);
 assert.equal(oldCopy.pref.tafSize,21);
+assert.equal(oldCopy.pref.script,'madinah');
+const faces=read('src/nour-script.js');
+assert.ok(edits.some(edit=>edit[2].includes(faces)));
+const {scriptExcerpt,scriptWord,scriptChoices}=vm.runInNewContext(faces+'\n;({scriptExcerpt,scriptWord,scriptChoices})',{
+ QURAN:[[],[[],[],['one two']]],chapterStudy:()=>({words:[[],[],[0,0,0,0,0,[4,7]]]}),
+ t:title=>title,esc:x=>x,chooser:(key,title,items)=>items
+});
+const choices=scriptChoices();
+assert.match(choices.madinah,/madinah".*>two<\/span>Madinah/);
+assert.match(choices.amiri,/amiri".*>two<\/span>Amiri/);
+assert.equal(scriptWord('abc','<span>abc</span>'),'<span>abc</span>');
+for(const sign of ['\u06ea','\u06eb']){
+ const token='a'+sign+'b';
+ assert.equal(scriptExcerpt('x  '+token+' y'),'x  <span class="amiri-sign">'+token+'</span> y');
+ assert.equal(scriptWord(token,'<i>'+token+'</i>'),'<span class="amiri-sign"><i>'+token+'</i></span>');
+}
 assert.doesNotMatch(tafsir,/fetch\(|XMLHttpRequest|https?:|innerHTML/);
 for(const edit of edits)assert.ok(release.changes.some(x=>JSON.stringify(x)===JSON.stringify(edit)));
 assert.doesNotMatch(src,/fetch\(|\.postMessage\(|localStorage|sessionStorage|document\.cookie|\.sendBeacon\(/);

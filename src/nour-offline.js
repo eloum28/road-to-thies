@@ -90,7 +90,7 @@ function nourTools(host,session,active,html){
   }
  }
  const standalone=downloader?'<div class="nourFileChoice">'+action('standalone','Download Nour-Quran.html','nourFileButton')+
-  '<small>3 tafsirs included · 18.4 MB · Connect it separately to sync.</small></div>':'';
+  '<small>3 tafsirs included · 18.5 MB · Connect it separately to sync.</small></div>':'';
  const enter='<a class="nourMain" href="/nour/">Open offline reader</a>';
  const revoke=action('revoke','Manage device access','nourPlain');
  function setup(saved,warning=''){
@@ -194,10 +194,10 @@ function nourTools(host,session,active,html){
  function mirror(source){
   if(!enabled||!available()||seen===source.reading&&settings===source.prefs)return;
   seen=source.reading;settings=source.prefs;
-  // Do not overwrite local reading sizes or the selected tafsir just because
+  // Do not overwrite local typography or the selected tafsir just because
   // Notebook reopened. Still forward explicit changes made in Notebook.
   const updates={...settings};
-  for(const key of ['tafsir','arabic','latin','glossSize','tafSize']){
+  for(const key of ['tafsir','script','arabic','latin','glossSize','tafSize']){
    if(updates[key]===lastPrefs?.[key])delete updates[key];
   }
   lastPrefs=settings;
