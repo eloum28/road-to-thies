@@ -1,7 +1,10 @@
 // A separate modal keeps the verse, Tafsir or word-by-word panel in place.
 let activeWord=null;
 function wordCredits(){
- return `<div class="block"><h3>${t('Word analysis','Analyse des mots')}</h3>
+ return `<div class="block"><h3>${t('Word recordings','Enregistrements des mots')}</h3>
+  <p><a href="https://huggingface.co/datasets/quranhive/quran_word_by_word_audio" target="_blank" rel="noopener noreferrer">QuranHive Word-by-Word Audio Dataset</a> — © QuranHive, licensed under CC BY 4.0</p>
+  <small>${audioCredit()} · <a href="mailto:qh@quranhive.com">qh@quranhive.com</a></small></div>
+  <div class="block"><h3>${t('Word analysis','Analyse des mots')}</h3>
   <p><a href="https://corpus.quran.com/" target="_blank" rel="noopener noreferrer">Quranic Arabic Corpus</a> · 0.4 · © 2011 Kais Dukes<br>
   <a href="https://tanzil.info/" target="_blank" rel="noopener noreferrer">Tanzil</a> · Uthmani 1.0.2</p>
   <details><summary>${t('Source notices','Mentions des sources')}</summary><pre class="legal">${esc(nourMorphData[0])}</pre></details></div>`
@@ -126,7 +129,7 @@ function wordTip(el){
  const share=`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg>`;
  const dialog=document.createElement('dialog');
  dialog.id='wordPanel';dialog.setAttribute('aria-labelledby','wordHeading');dialog.dir='ltr';
- const listen=t('Listen with an offline Arabic voice','Écouter avec une voix arabe hors ligne');
+ const listen=t('Play word recording','Écouter le mot récité');
  const more=t('More details','Plus de détails');
  dialog.innerHTML=`<header class="word-head"><h2 id="wordHeading">${esc(ref)}</h2>
   <button type="button" class="tool" data-wact="close" aria-label="${t('Close','Fermer')}" autofocus>${icon('x')}</button></header>
@@ -136,19 +139,24 @@ function wordTip(el){
    <div class="ar word-main" lang="ar" dir="rtl">${scriptWord(text,segments||esc(text))}</div>
    <div class="word-meaning" lang="${lang}">${glossText(w,lang)}</div>
    <div class="word-bottom"><dl>${field(t('Lemma','Lemme'),lemmas)}${field(t('Root','Racine'),roots)}</dl>
-    <button type="button" data-wact="listen" aria-label="${listen}" title="${listen}">${sound}</button>
+    <button type="button" data-wact="listen" aria-label="${listen}" title="${listen}" aria-describedby="wordProvider">${sound}</button>
+   </div>
+   <div class="word-recording"><small id="wordProvider" class="word-provider"></small>
+    <button type="button" data-wact="audio">${icon('download',16)}${t('Offline audio','Audio hors ligne')}</button>
    </div>
    <small role="status" class="word-audio"></small>
-   <div class="word-system" hidden>
-    <small id="wordNotice">${t('Your speech service may send this word online. To keep it offline, turn off Wi-Fi and mobile data.','Le service vocal peut transmettre ce mot en ligne. Pour rester hors ligne, coupez le Wi-Fi et les données mobiles.')}</small>
-    <button type="button" data-wact="system" aria-describedby="wordNotice">${t('Try system Arabic','Essayer la voix arabe du système')}</button>
-   </div>
   </section>
   <button class="word-action" data-wact="more" aria-expanded="false" aria-controls="wordDetails">${icon('study')}<span>${more}</span>${icon('down',17)}</button>
   <section id="wordDetails" hidden>
    ${breakdown}
    ${rules.length?`<div class="word-rules"><b>Tajweed</b>${rules.map(r=>`<span><i class="tj-${tajRules[r][0]}"></i>${esc(ruleTitle(r))}</span>`).join('')}</div>`:''}
    <small>${t('Grammar','Grammaire')} · Quranic Arabic Corpus 0.4<br>${t('Meaning','Sens')} · Greentech Apps Foundation</small>
+   <button type="button" class="word-action" data-wact="device">${sound}<span>${t('Device voice (approximate)','Voix de synthèse (approximative)')}</span></button>
+   <small role="status" class="device-status"></small>
+   <div class="word-system" hidden>
+    <small id="wordNotice">${t('Your speech service may send this word online. To keep it offline, turn off Wi-Fi and mobile data.','Le service vocal peut transmettre ce mot en ligne. Pour rester hors ligne, coupez le Wi-Fi et les données mobiles.')}</small>
+    <button type="button" data-wact="system" aria-describedby="wordNotice">${t('Try system Arabic','Essayer la voix arabe du système')}</button>
+   </div>
   </section>
   <button class="word-action" data-wact="share">${share}<span>${t('Share','Partager')}</span></button>
   <div class="word-share" role="status"></div>
@@ -156,13 +164,14 @@ function wordTip(el){
  <button type="button" class="word-close" data-wact="close">${t('Close','Fermer')}</button>`;
  const find=sel=>dialog.querySelector(sel);
  let startY=null;
- const speaker=find('[data-wact="listen"]');
- const {play,stop}=wordSpeaker(text,(message,offer=false,busy=false)=>{
-  find('.word-audio').textContent=message;
+ const player=recordedWord(s,v,i+1,dialog);
+ const speaker=find('[data-wact="device"] span'),deviceLabel=speaker.textContent;
+ const {play,stop:stopVoice}=wordSpeaker(text,(message,offer=false,busy=false)=>{
+  find('.device-status').textContent=message;
   find('.word-system').hidden=!offer;
-  speaker.title=busy?t('Stop','Arrêter'):listen;
-  speaker.setAttribute('aria-label',speaker.title)
+  speaker.textContent=busy?t('Stop','Arrêter'):deviceLabel
  });
+ function stop(){player.close();stopVoice()}
  async function shareWord(){
   const output=find('.word-share');
   const value=[ref,text,gloss,lemmas.length?t('Lemma','Lemme')+' · '+lemmas.join(' / '):'',
@@ -193,15 +202,17 @@ function wordTip(el){
   }
   switch(btn.dataset.wact){
    case 'close':dismissWord();break;
-   case 'listen':play();break;
-   case 'system':play(true);break;
+   case 'listen':stopVoice();player.play();break;
+   case 'audio':audioPanel(s);break;
+   case 'device':player.stop();play();break;
+   case 'system':player.stop();play(true);break;
    case 'share':void shareWord();break;
    case 'more':{
     const details=find('#wordDetails');
     details.hidden=!details.hidden;btn.setAttribute('aria-expanded',String(!details.hidden));
     btn.querySelector('span').textContent=details.hidden?more:t('Less detail','Réduire');
     if(!details.hidden)find('.word-scroll').scrollTop=btn.offsetTop-8;
-    else find('.word-scroll').scrollTop=0;
+    else{stopVoice();find('.word-scroll').scrollTop=0}
     break
    }
   }
@@ -213,7 +224,7 @@ function wordTip(el){
  handle.onpointerdown=e=>{if(e.pointerType==='touch'&&!e.target.closest('button')){startY=e.clientY;handle.setPointerCapture(e.pointerId)}};
  handle.onpointerup=e=>{if(startY!==null&&e.clientY-startY>54)dismissWord();startY=null};
  handle.onpointercancel=()=>{startY=null};
- activeWord={dialog,el,stop};el.classList.add('lit');
+ activeWord={dialog,el,stop,stopVoice};el.classList.add('lit');
  document.body.appendChild(dialog);dialog.showModal();
 }
 

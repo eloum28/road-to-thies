@@ -1,10 +1,10 @@
-import {buildNourFile,studyReader} from './build-nour-file.mjs';
+import {audioHost,buildNourFile,studyReader} from './build-nour-file.mjs';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 const get=f=>fs.readFileSync('src/'+f,'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const config=JSON.parse(get('cloud-config.json'));
-export {studyReader};
+export {studyReader,audioHost};
 export const clientSettings='const nourConfig='+JSON.stringify({url:config.url,publishableKey:config.publishableKey})+';';
 export function buildNour(){
  const src=get('nour.js');
@@ -12,7 +12,7 @@ export function buildNour(){
  const unpack=src.slice(src.indexOf('async function nourUnpack('),src.indexOf('async function nourBook('));
  if(!unpack.startsWith('async function nourUnpack('))throw Error('Missing verifier');
  const shared=[clientSettings,edition,get('nour-sync.js'),get('nour-device.js')].join('\n');
- const scripts=[shared,studyReader,unpack,get('nour-common.js'),get('nour-fullscreen.js'),get('nour-download.js'),get('nour-shell.js')].join('\n');
+ const scripts=[shared,studyReader,audioHost,unpack,get('nour-common.js'),get('nour-fullscreen.js'),get('nour-download.js'),get('nour-shell.js')].join('\n');
  if(/<\/script/i.test(scripts))throw Error('Unsafe script terminator');
  const css=get('workspace.css').split('/* The reader fits')[1]?.split('*/').slice(1).join('*/');
  if(!css?.includes('#nourFull'))throw Error('Missing toolbar');
