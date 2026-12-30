@@ -11,7 +11,7 @@ function nourDownloadFrame(html){
  <h3 class="row">\${icon('book')}\${t('Standalone reader','Lecteur autonome')}</h3>
  <p>\${t('Save all 114 surahs, three tafsirs, translations and study tools in one file. Open it without internet or a TM Home sign-in.','Enregistrez les 114 sourates, les trois tafsirs, les traductions et les outils d’étude dans un fichier à ouvrir sans Internet ni connexion à TM Home.')}</p>
  \${btn('download-nour',t('Download Nour-Quran.html','Télécharger Nour-Quran.html'),'primary','download')}
- <small>\${t('About 18.5 MB · Checks for the latest version before saving.','Environ 18,5 Mo · Vérification de la dernière version avant le téléchargement.')}</small></div>`;
+ <small>\${t('About 20 MB · Includes offline word analysis.','Environ 20 Mo · Analyse des mots hors ligne incluse.')}</small></div>`;
  return html.slice(0,start)+menu+html.slice(backup).replace(action,action+
   "\n if(a==='download-nour'){port.postMessage({op:'download-nour',lang:pref.lang});return}");
 }
@@ -38,8 +38,14 @@ async function nourCompileFile(html,recipe,tafsir,prefs){
   if(Number.isInteger(value)&&value>=min&&value<=100)typography[key]=value;
  }
  if(['madinah','amiri'].includes(prefs?.script))typography.script=prefs.script;
+ // A mismatched tab must never produce a partial offline edition.
+ let pack='';
+ if(recipe.changes.some(edit=>edit[2]==='__NOUR_MORPH_DATA__')){
+  pack=nourAskEdits.find(([a,b])=>a==='let activeWord=null;'&&a===b)?.[2];
+  if(!pack||await nourFileDigest(pack)!==recipe.wordPackHash)throw Error('edition');
+ }
  const file=nourApplyEdits(html,recipe.changes,
-    insert=>insert.replaceAll('__NOUR_HOME__',origin).replaceAll('__NOUR_REVISION__',revision.slice(0,8))
+    insert=>insert==='__NOUR_MORPH_DATA__'?pack:insert.replaceAll('__NOUR_HOME__',origin).replaceAll('__NOUR_REVISION__',revision.slice(0,8))
      .replaceAll('__NOUR_TAFSIR__',book).replace('/*nourFontDefaults*/{}',JSON.stringify(typography)));
  if(!file.includes('function pairFile()')||!file.includes('startRoute();')||
     /receiveNour\(|port\.postMessage\(|__NOUR_|__FILE_CONFIG__/.test(file))throw Error('edition');

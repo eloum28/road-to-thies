@@ -90,7 +90,7 @@ function nourTools(host,session,active,html){
   }
  }
  const standalone=downloader?'<div class="nourFileChoice">'+action('standalone','Download Nour-Quran.html','nourFileButton')+
-  '<small>3 tafsirs included · 18.5 MB · Connect it separately to sync.</small></div>':'';
+  '<small>3 tafsirs and word analysis · 20 MB · Connect it separately to sync.</small></div>':'';
  const enter='<a class="nourMain" href="/nour/">Open offline reader</a>';
  const revoke=action('revoke','Manage device access','nourPlain');
  function setup(saved,warning=''){
