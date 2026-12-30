@@ -58,6 +58,8 @@ pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
  manual:add('manualScroll=true;freezeUntil=0','releaseJump();'),
  landing:add('if(v===1)scrollTo(0,0);','if(el===jumpAnchor)positionJump(el);\n else '),
  automatic:add('let stamp=performance.now(),y=scrollY;','releaseJump();\n '),
+ scrollBar:["page.insertAdjacentHTML('beforeend',",null,"readingControls.insertAdjacentHTML('afterbegin',"],
+ scrollTouch:["e.target.closest('#auto')",null,"e.target.closest('#readingControls, [data-act=auto]')"],
  redraw:add('dismissWord();stopAuto();setStyle();drawHead();','releaseJump();\n '),
  sample:['  content=`<div class="preview"><p class="ar"', '   <div class="settings-switch">', '  content=verseSizeControls()+scriptChoices()+`\n'],
  arabic:["slider('arabic',t('Arabic size'", "chooser('mode',t('Reading mode'",''],
@@ -85,7 +87,7 @@ export const studyReader='const nourAskEdits='+JSON.stringify(Object.values(askE
 
 export function buildNourFile(edition,config){
  const source='a553760487f7889b7d4ac336f0f54bbfeccbdfb0cfd3c9d8c26c5469901790cb';
- const version='1.12.0';
+ const version='1.12.1';
  const {url,publishableKey}=config;
  if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||!/^sb_publishable_[\w.-]+$/.test(publishableKey))throw Error('Invalid reader configuration');
  const sections=read('js.tpl').replace('__FILE_CONFIG__',()=>JSON.stringify({url,publishableKey})).split(/^\/\/ @file (\w+)\n/gm);
@@ -118,7 +120,7 @@ export function buildNourFile(edition,config){
  insert(" if($('where'))"," if(view==='read'&&location.hash!=='#'+s+':'+v){try{history.replaceState(history.state,'','#'+s+':'+v)}catch{}}\n");
  changes.push(askEdits.surah,askEdits.jumpLabel,askEdits.listen);
  change("${tool('focus',focus?",'</div>`;', '${screenControl()}');
- changes.push(askEdits.ayah,askEdits.manual,askEdits.landing,askEdits.automatic,askEdits.redraw);
+ changes.push(askEdits.ayah,askEdits.manual,askEdits.landing,askEdits.automatic,askEdits.scrollBar,askEdits.scrollTouch,askEdits.redraw);
  change('document.body.className=', '\n', "document.body.className=view==='read'?(focus?'reading focus':'reading'):(focus?'expanded':'');");
  change('// Route within this frame','function panel(',parts.route);
  changes.push(askEdits.sample,askEdits.arabic,askEdits.words,askEdits.translation,askEdits.language,askEdits.settings);

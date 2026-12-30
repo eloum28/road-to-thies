@@ -130,3 +130,51 @@ assert.equal(repeated.duplicates,114);
 assert.equal(plan(complete,new Map(repeated.tracks)).tracks.length,0);
 assert.doesNotMatch(ui+source,/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|cloudClient|localStorage)\b/);
 console.log('Numbered MP3 import, repeated folders, saved tracks and local-only handling passed.');
+
+// Exercise the mini player with a long track and simulated native range events.
+{
+ const player={currentTime:49,duration:NaN,paused:false},times={},saved=[];
+ const seek={setAttribute(key,value){this[key]=value}};
+ const timeline=ui.slice(ui.indexOf(' function clock(sec)'),ui.indexOf(' function showDock()'));
+ const handlers=ui.slice(ui.indexOf('  seek.oninput='),ui.indexOf("  dock.querySelector('.rc-control').onclick"));
+ const paint=vm.runInNewContext('let preview=null;\n'+timeline+'\n'+handlers+'\n;paintTime',{
+  player,times,seek,dock:{hidden:false},ready:true,loaded:1,t:en=>en,
+  rememberTime:()=>saved.push(player.currentTime)
+ });
+ paint();
+ assert.equal(seek.disabled,true);
+ player.duration=3730.25;
+ paint();
+ assert.equal(seek.disabled,false);
+ assert.equal(seek.max,'3730.25');
+ assert.equal(times.textContent,'0:49 / 1:02:10');
+ seek.valueAsNumber=3620.5;
+ seek.oninput();
+ player.currentTime++;
+ paint();
+ assert.equal(player.currentTime,50);
+ assert.equal(seek['aria-valuetext'],'1:00:20 of 1:02:10');
+ assert.deepEqual(saved,[]);
+ seek.onchange();
+ seek.onblur();
+ assert.equal(player.currentTime,3620.5);
+ assert.deepEqual(saved,[3620.5]);
+ player.paused=true;
+ seek.valueAsNumber=20;
+ seek.oninput();
+ seek.onpointercancel();
+ seek.onchange();
+ assert.equal(seek.value,'3620.5');
+ assert.equal(saved.length,1);
+ const press=key=>seek.onkeydown({key,stopPropagation(){},preventDefault(){}});
+ press('ArrowRight');
+ assert.equal(player.currentTime,3625.5);
+ press('End');
+ press('ArrowUp');
+ assert.equal(player.currentTime,player.duration);
+ press('Home');
+ press('PageDown');
+ assert.equal(player.currentTime,0);
+ assert.equal(player.paused,true);
+ console.log('Mini player time preview, seeking, cancellation and keyboard limits passed.');
+}
