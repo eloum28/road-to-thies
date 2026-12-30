@@ -13,6 +13,85 @@ function dismissWord(){
  if(dialog.open)dialog.close();
  dialog.remove()
 }
+// Android can speak a language even when the browser's voice list omits it.
+// Only the explicit system button may let the speech engine pick the voice.
+function wordSpeaker(text,report){
+ let synth,waiting=null,playing=null,timeout;
+ try{synth=window.speechSynthesis}catch{}
+ function localVoice(){
+  try{
+   const voices=synth.getVoices().filter(v=>v.localService===true&&/^ar(?:a|b)?(?:[-_]|$)/i.test(v.lang));
+   return voices.find(v=>v.default)||voices.find(v=>/^ar(?:[-_](?:001|SA))?$/i.test(v.lang))||voices[0]
+  }catch{return null}
+ }
+ localVoice(); // Start asynchronous discovery when the panel opens.
+ function clearWait(){
+  if(waiting===null)return;
+  clearTimeout(waiting);waiting=null;
+  synth.removeEventListener?.('voiceschanged',ready)
+ }
+ function stop(){
+  clearWait();clearTimeout(timeout);
+  if(playing){
+   playing=null;
+   try{synth.cancel()}catch{}
+  }
+  report('')
+ }
+ function failed(reason){
+  const advice=t('Test Arabic in your device’s text-to-speech settings.','Testez l’arabe dans les réglages de synthèse vocale de votre appareil.');
+  if(reason==='not-allowed')report(t('Speech was blocked. Allow sound for this page and tap the speaker again.','Lecture bloquée. Autorisez le son sur cette page et réessayez.'));
+  else if(reason==='audio-busy'||reason==='audio-hardware')report(t('Audio is unavailable. Check your audio output and try again.','Son indisponible. Vérifiez la sortie audio et réessayez.'));
+  else if(reason==='network')report(t('The voice reported a network error. ','La voix a signalé une erreur réseau. ')+advice,true);
+  else report(t('Arabic playback failed. ','Échec de la lecture en arabe. ')+advice,true)
+ }
+ function start(voice){
+  clearWait();
+  try{
+   const u=new window.SpeechSynthesisUtterance(text);
+   if(voice)u.voice=voice;
+   u.lang=voice?voice.lang.replaceAll('_','-').replace(/^ar[ab](?=-|$)/i,'ar'):'ar';
+   u.rate=.8;
+   u.onend=()=>{
+    if(playing!==u)return;
+    clearTimeout(timeout);playing=null;
+    report('',!voice)
+   };
+   u.onerror=e=>{
+    if(playing!==u)return;
+    clearTimeout(timeout);playing=null;failed(e.error)
+   };
+   playing=u;
+   report(t('Device voice · Tap to stop','Voix de l’appareil · Appuyez pour arrêter'),false,true);
+   timeout=setTimeout(()=>{if(playing===u){stop();failed()}},12000);
+   synth.speak(u)
+  }catch{stop();failed()}
+ }
+ function ready(){
+  if(waiting===null)return;
+  const voice=localVoice();
+  if(voice)start(voice)
+ }
+ function play(system=false){
+  if(playing||waiting!==null){stop();return}
+  if(!synth?.speak||!window.SpeechSynthesisUtterance){
+   report(t('This browser does not support speech playback.','Ce navigateur ne prend pas en charge la synthèse vocale.'));
+   return
+  }
+  if(system){start();return}
+  const voice=localVoice();
+  if(voice){start(voice);return}
+  report(t('Checking Arabic voices…','Recherche de voix arabes…'),false,true);
+  waiting=setTimeout(()=>{
+   ready();
+   if(waiting===null)return;
+   clearWait();
+   report(t('The browser didn’t list an offline Arabic voice.','Le navigateur n’a signalé aucune voix arabe hors ligne.'),true)
+  },1500);
+  synth.addEventListener?.('voiceschanged',ready)
+ }
+ return {play,stop}
+}
 function wordTip(el){
  dismissWord();stopAuto();
  const [s,v,i]=el.dataset.word.split(':').map(Number);
@@ -60,6 +139,10 @@ function wordTip(el){
     <button type="button" data-wact="listen" aria-label="${listen}" title="${listen}">${sound}</button>
    </div>
    <small role="status" class="word-audio"></small>
+   <div class="word-system" hidden>
+    <small id="wordNotice">${t('Your speech service may send this word online. To keep it offline, turn off Wi-Fi and mobile data.','Le service vocal peut transmettre ce mot en ligne. Pour rester hors ligne, coupez le Wi-Fi et les données mobiles.')}</small>
+    <button type="button" data-wact="system" aria-describedby="wordNotice">${t('Try system Arabic','Essayer la voix arabe du système')}</button>
+   </div>
   </section>
   <button class="word-action" data-wact="more" aria-expanded="false" aria-controls="wordDetails">${icon('study')}<span>${more}</span>${icon('down',17)}</button>
   <section id="wordDetails" hidden>
@@ -72,25 +155,14 @@ function wordTip(el){
  </div>
  <button type="button" class="word-close" data-wact="close">${t('Close','Fermer')}</button>`;
  const find=sel=>dialog.querySelector(sel);
- let playing=null,startY=null;
- function stop(){
-  if(playing){playing=null;window.speechSynthesis?.cancel()}
- }
- function speak(){
-  const msg=find('.word-audio'),synth=window.speechSynthesis;
-  if(playing){stop();msg.textContent='';return}
-  const unavailable=()=>{playing=null;msg.textContent=t('Install an offline Arabic voice on this device to hear the word.','Installez une voix arabe hors ligne sur cet appareil pour écouter le mot.')};
-  try{
-   const voice=synth?.getVoices().find(v=>v.localService&&/^ar(?:-|_|$)/i.test(v.lang));
-   if(!voice){unavailable();return}
-   const utterance=new SpeechSynthesisUtterance(text);
-   utterance.voice=voice;utterance.lang=voice.lang;utterance.rate=.8;
-   utterance.onend=()=>{if(playing===utterance){playing=null;msg.textContent=''}};
-   utterance.onerror=()=>{if(playing===utterance)unavailable()};
-   msg.textContent=t('Device voice · Tap to stop','Voix de l’appareil · Appuyez pour arrêter');
-   playing=utterance;synth.speak(utterance)
-  }catch{unavailable()}
- }
+ let startY=null;
+ const speaker=find('[data-wact="listen"]');
+ const {play,stop}=wordSpeaker(text,(message,offer=false,busy=false)=>{
+  find('.word-audio').textContent=message;
+  find('.word-system').hidden=!offer;
+  speaker.title=busy?t('Stop','Arrêter'):listen;
+  speaker.setAttribute('aria-label',speaker.title)
+ });
  async function shareWord(){
   const output=find('.word-share');
   const value=[ref,text,gloss,lemmas.length?t('Lemma','Lemme')+' · '+lemmas.join(' / '):'',
@@ -121,7 +193,8 @@ function wordTip(el){
   }
   switch(btn.dataset.wact){
    case 'close':dismissWord();break;
-   case 'listen':speak();break;
+   case 'listen':play();break;
+   case 'system':play(true);break;
    case 'share':void shareWord();break;
    case 'more':{
     const details=find('#wordDetails');
@@ -142,6 +215,5 @@ function wordTip(el){
  handle.onpointercancel=()=>{startY=null};
  activeWord={dialog,el,stop};el.classList.add('lit');
  document.body.appendChild(dialog);dialog.showModal();
- try{window.speechSynthesis?.getVoices()}catch{}
 }
 

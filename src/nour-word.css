@@ -29,6 +29,9 @@
 .word-bottom button{flex:none;width:46px;border-radius:50%}
 .word-empty{font-size:.8rem;color:var(--muted)}
 .word-audio:not(:empty){display:block;margin-top:10px;text-align:center}
+.word-system{margin-top:8px;text-align:center}
+.word-system small{display:block;line-height:1.4;color:var(--muted)}
+.word-system button{margin-top:12px;min-height:44px;padding:9px 16px;border-radius:16px;background:var(--soft);color:var(--g2);font-weight:650}
 #wordPanel button:focus-visible{outline-offset:-3px}
 .word-action,.word-close{width:100%;min-height:50px;display:flex;gap:13px;align-items:center;font-weight:550;text-align:left;padding:7px 8px;color:var(--ink);border-radius:10px}
 .word-action svg{color:var(--g)}
