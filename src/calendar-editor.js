@@ -66,6 +66,7 @@ function openCalendarEditor({event=null,duplicate=false,date,topic='',title='',n
    <input id="calUpload" type="file" multiple hidden>
    <button id="calAttach" type="button">${icon('plus',17)}Attach photos or files</button>
    <div id="calFileList"></div>
+   ${draft.waiting?'<label><input type="checkbox" name="hold" checked> Keep waiting until I reopen this task</label>':''}
    <details ${draft.follow||draft.after?'open':''}>
     <summary>Follow-up &amp; prerequisites</summary>
     <div class="ce-pair">
@@ -137,6 +138,7 @@ function openCalendarEditor({event=null,duplicate=false,date,topic='',title='',n
   if(dictationSession){endDictation();alert.textContent='Wait for dictation to finish, then save.';return}
   const item={...draft,files};
   for(const key of ['title','date','time','topic','area','note','follow','after'])item[key]=fields[key].value;
+  if(draft.waiting)item.waiting=fields.hold.checked&&!item.after;
   item.title=item.title.trim();item.area=item.area.trim();
   if(!item.title){alert.textContent='Enter an event name.';fields.title.focus();return}
   try{

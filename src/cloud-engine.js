@@ -13,8 +13,8 @@ function topicSnapshot({appearance,board,...rest}){
  if(board)rest.board=board;
  return rest;
 }
-function notebookSnapshot({topics,removedDefaults,calendar}){
- return {topics,...(removedDefaults?.length?{removedDefaults:[...removedDefaults]}:{}),...(calendar?{calendar}:{})};
+function notebookSnapshot({topics,removedDefaults,calendar,movePlanner}){
+ return {topics,...(removedDefaults?.length?{removedDefaults:[...removedDefaults]}:{}),...(calendar?{calendar}:{}),...(movePlanner?{movePlanner}:{})};
 }
 // An older tab can recreate deleted starters. Only discard pristine placeholders.
 // A rename, note, drawing or appearance change makes the topic a real edit.
@@ -28,7 +28,7 @@ function restoreDefaultRemovals(book,source){
  if(!removedDefaults.length)return book;
  const topics=book.topics.filter(t=>!removedDefaults.includes(t.id));
  const calendar=book.calendar?.map(e=>removedDefaults.includes(e.topic)?{...e,topic:''}:e);
- return notebookSnapshot({topics,removedDefaults,calendar});
+ return notebookSnapshot({...book,topics,removedDefaults,calendar});
 }
 // Older apps omit fields. An empty appearance or board explicitly clears it.
 // Keep the receiving copy's order, text and membership. Only copy changed topics.
@@ -47,6 +47,8 @@ function restoreTopicFields(topics,source){
  return result;
 }
 function restoreOptional(payload,source,checkDefaults=false){
+ if(!payload.notebook.movePlanner&&source.notebook.movePlanner)
+  payload={...payload,notebook:{...payload.notebook,movePlanner:source.notebook.movePlanner}};
  const book=checkDefaults?restoreDefaultRemovals(payload.notebook,source.notebook):payload.notebook;
  const topics=restoreTopicFields(book.topics,source.notebook.topics);
  if(book!==payload.notebook||topics!==book.topics)payload={...payload,notebook:{...book,topics}};
@@ -94,14 +96,17 @@ class PlanSync {
   const topics=restoreTopicFields(local.topics,remote.topics);
   const keepNotes=!this.hooks.blankNotes({topics:local.topics})&&!cloudEqual(topics,remote.topics);
   const keepCalendar=local.calendar&&(local.calendar.length||this.revision&&this.dirty)&&!cloudEqual(local.calendar,remote.calendar);
-  if(!keepNotes&&!keepCalendar&&!entered&&!keepInvestment){this.accept(row);return true}
+  const keepMove=local.movePlanner&&this.dirty&&!cloudEqual(local.movePlanner,remote.movePlanner);
+  if(!keepMove&&!keepNotes&&!keepCalendar&&!entered&&!keepInvestment){this.accept(row);return true}
   const notebook=keepNotes?notebookSnapshot({...local,topics,calendar:remote.calendar}):{...remote};
   if(keepCalendar)notebook.calendar=local.calendar;
+  const move=keepMove?local.movePlanner:remote.movePlanner;
+  if(move)notebook.movePlanner=move;
   const plan=cloudPlanPatch(row.payload.plan,{...(entered?{bridgeTotal:localTotal}:{}),...(keepInvestment?{investment}:{})});
   this.payload={plan,notebook};
   this.revision=row.revision;this.dirty=true;
   this.conflict=(keepNotes&&!this.hooks.blankNotes({topics:remote.topics}))||
-   (keepCalendar&&remote.calendar)||(entered&&remoteTotal!=null)||(keepInvestment&&remoteInvestment!=null)?row:null;
+   (keepMove&&remote.movePlanner)||(keepCalendar&&remote.calendar)||(entered&&remoteTotal!=null)||(keepInvestment&&remoteInvestment!=null)?row:null;
   this.cache();this.hooks.apply(this.payload);this.notify();return true;
  }
  async start(cached,guest,empty){

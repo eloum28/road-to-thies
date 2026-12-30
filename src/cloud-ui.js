@@ -60,6 +60,7 @@ function cloudTransport(id){
  };
 }
 function cloudCanApply(){
+ if(typeof moveBusy==="function"&&moveBusy())return false;
  if($('#whatIfDialog')?.open||$('.noteTableDialog[open]'))return false;
  if(window.tmPin?.locked||$('#freeform')?.hasAttribute?.('data-busy')||document.activeElement?.closest?.('.ff-box textarea'))return false;
  const rename=$('#renameTopicForm'),add=$('#newTopicForm');
@@ -82,6 +83,7 @@ function cloudUpdate(){
  if(cloudEngine?.ready)saved=cloudEngine.localSaved||(!cloudEngine.dirty&&!cloudEngine.error);
  if(typeof updateHomeCloud==='function')updateHomeCloud();
  updateStorageLabel();
+ if(typeof moveSession!=='undefined'&&moveSession)moveSession.status(moveStatus());
  if(typeof noteSaveStatus==='function')noteSaveStatus();
  if(cloudDialog?.open&&cloudUser)drawCloudDialog();
 }
@@ -100,6 +102,7 @@ async function activateCloud(session){
  const user=session?.user;
  if(!user||user.is_anonymous){
   if(cloudUser){
+   if(typeof moveClose==='function')moveClose();
    if(typeof solarClose==='function')solarClose();
    cloudEngine?.stop();cloudEngine=null;cloudUser=null;clearTimeout(cloudTimer);
    // Clear the previous account's rendered views before showing sign-in.

@@ -118,6 +118,7 @@ function migrateNotebook(legacy,provided){
  const missing=noteTopics.map(([id])=>id).filter(id=>!valid.has(id));
  if(missing.length)book.removedDefaults=missing;
  if(provided&&Object.hasOwn(provided,'calendar'))book.calendar=cleanCalendar(provided.calendar);
+ if(provided?.movePlanner)book.movePlanner=cleanMovePlanner(provided.movePlanner);
  return book;
 }
 function noteCurrent(book){return book.topics.find(t=>t.id===book.selected)||book.topics[0]}
@@ -139,9 +140,11 @@ function noteExcerpt(t){
 }
 function notebookView(){
  const topic=noteCurrent(notebook),position=notebook.topics.indexOf(topic);
- const sidebar='<section class="notebookIntro"><h1>Notebook</h1><p>Move to Thiès <b>'+escapeHTML(date(s.move))+'</b></p></section>'+
+ const departure=notebook.movePlanner&&moveSnapshot(notebook).options.departure;
+ const sidebar='<section class="notebookIntro"><h1>Notebook</h1><p>Move to Thiès <b>'+escapeHTML(departure?calFmt(departure):date(s.move))+'</b></p></section>'+
  '<section class="panel notebookShell" aria-label="Personal notes">'+
  '<aside class="noteSidebar"><div class="noteSidebarHead"><h2>Topics</h2>'+button('note-add','Add topic','plus','noteAdd')+'</div>'+
+ '<a id="noteMove" href="#move">'+icon('calendar',20)+'Move planner'+icon('next',16)+'</a>'+
  '<a id="noteSolar" data-hosted href="#solar"'+(typeof solarLinked==='function'&&solarLinked()?'':' hidden')+'>'+icon('solar',20)+'Solar planner'+icon('next',16)+'</a>'+
  '<button type="button" id="noteWhatIf" data-hosted data-act="note-what-if" aria-haspopup="dialog"'+(typeof whatIfLink==='function'&&whatIfLink()?'':' hidden')+'>'+icon('calculator',20)+'What-If Calculator'+icon('next',16)+'</button>'+
  '<form id="newTopicForm" hidden><label for="newTopic">New topic</label><input id="newTopic" name="topic" maxlength="120" placeholder="Topic name" required><div class="newTopicActions">'+button('note-cancel','Cancel','','link')+'<button class="primary" type="submit">Add</button></div></form>'+

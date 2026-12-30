@@ -40,11 +40,14 @@ function render(){
  view=(Object.hasOwn(tabs,location.hash.slice(1))||Object.hasOwn(workApps,location.hash.slice(1)))?location.hash.slice(1):'home';
  if(view!=='solar'&&typeof solarClose==='function')solarClose();
  if(location.hash==='#what-if'&&window.tmPin)view='roadmap';
+ if(view!=='move'&&typeof moveClose==='function')moveClose();
+ document.body.classList.toggle('atMove',view==='move');
  document.body.classList.toggle('atHome',view==='home');
  document.title=view==='home'?'TM Home':(tabs[view]||workApps[view][0])+' · TM Home';
  updateHomeDomain();
  if(window.tmPin&&!cloudUser)return; // No hosted guest routes, even for direct links.
  workspaceAccount();workspaceHeader();workspaceNav();
+ if(view==='move'){mountMove();updateStorageLabel();return}
  if(view==='home'){paintHome();updateStorageLabel();return}
  if(view==='apps'||Object.hasOwn(workApps,view)){$('#page').innerHTML=workspaceView();workspaceStatus();updateStorageLabel();return}
  if(view==='solar'){
