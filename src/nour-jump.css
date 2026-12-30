@@ -1,5 +1,11 @@
 .study-title .textbtn{font-weight:680;gap:5px;min-height:40px;text-align:left}
-.readerbar [data-act=jump]{min-height:44px}
+.readerbar [data-act=jump]{min-height:44px;min-width:0}
+.readerbar .jump-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.readerbar #loc{flex:none;background:var(--soft);color:var(--g2);border-radius:7px;line-height:1.6;font-size:.87em;padding:0 6px;margin-left:3px;font-variant-numeric:tabular-nums}
+.ayah.is-read.jump-target{background:linear-gradient(var(--soft),transparent 82px);border-radius:12px 12px 0 0}
+/* Give the chosen ayah its own starting line without adding a verse node. */
+.flow .piece:has(+ .jump-target)::after{content:"";display:block;height:.5em}
+.flow .is-read.jump-target .endmark{color:var(--paper);background:var(--g)}
 #sheet[data-kind=jump]{width:min(506px,94vw)}
 #sheet[data-kind=jump] .inside{display:block}
 #jumpForm{--step:46px;font-variant-numeric:tabular-nums}

@@ -33,7 +33,12 @@ pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
  studyJump:['<strong>${M[s-1].name}</strong><small>Page',null,'<button class="textbtn" data-act="jump" aria-haspopup="dialog">${M[s-1].name}${icon("down",17)}</button><small>Page'],
  tools:['${selector}${textBody}',null,"${words?selector+askButton(s,v,'words'):''}${textBody}"],
  surah:add('${studyTools()}',"${askButton(s,0,'surah')}"),
+ jumpLabel:['${m.name}${icon(\'down\',18)}',null,'<span class="jump-name">${m.name}</span><span id="loc">${s}:${v}</span>${icon("down",18)}'],
  ayah:add('<span data-holder="${n}">',"${askButton(s,n,'ayah')}"),
+ manual:add('manualScroll=true;freezeUntil=0','releaseJump();'),
+ landing:add('if(v===1)scrollTo(0,0);','if(el===jumpAnchor)positionJump(el);\n else '),
+ automatic:add('let stamp=performance.now(),y=scrollY;','releaseJump();\n '),
+ redraw:add('dismissWord();stopAuto();setStyle();drawHead();','releaseJump();\n '),
  sample:['  content=`<div class="preview"><p class="ar"', '   <div class="settings-switch">', '  content=verseSizeControls()+scriptChoices()+`\n'],
  arabic:["slider('arabic',t('Arabic size'", "chooser('mode',t('Reading mode'",''],
  words:["'Taille du mot à mot'),13,23)",null,"'Taille du mot à mot'),13,100)"],
@@ -45,6 +50,7 @@ pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
  credits:add('<div class="block"><h3>${wbName()}</h3>', '${tafCredits()}'),
  license:['${esc(LICENSES)}',null,'${esc(LICENSES+"\\n\\n"+'+JSON.stringify(fontLicense)+')}'],
  action:add(" if(['home','recent','saved','read'].includes(a))", " if(a==='tafBook'||a==='tafDefault'){tafAction(a,b);return}\n if(a==='ask'||a==='askTafsir'){askChat(s,v,a==='askTafsir');return}\n"),
+ returnVerse:["if(a==='returnVerse'){navigate('read',s,v);return}",null,"if(a==='returnVerse'){jumpRead(s,v);return}"],
  sizeInput:[" if(n.id==='arabic'||n.id==='latin'||n.id==='glossSize'){","document.addEventListener('focusin'",` if(['arabic','latin','glossSize','tafSize'].includes(n.id)){
    pref[n.id]=+n.value;put('prefs',pref);setStyle();
    $(n.id+'Size').textContent=n.value+' px';
@@ -58,7 +64,7 @@ export const studyReader='const nourAskEdits='+JSON.stringify(Object.values(askE
 
 export function buildNourFile(edition,config){
  const source='a553760487f7889b7d4ac336f0f54bbfeccbdfb0cfd3c9d8c26c5469901790cb';
- const version='1.9';
+ const version='1.9.1';
  const {url,publishableKey}=config;
  if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||!/^sb_publishable_[\w.-]+$/.test(publishableKey))throw Error('Invalid reader configuration');
  const sections=read('js.tpl').replace('__FILE_CONFIG__',()=>JSON.stringify({url,publishableKey})).split(/^\/\/ @file (\w+)\n/gm);
@@ -86,9 +92,9 @@ export function buildNourFile(edition,config){
  replace("${tool('prefs','settings',t('Settings','Réglages'))}","${tool('prefs','settings',t('Settings','Réglages'))}${view==='read'?'':screenControl()}");
  changes.push(askEdits.sizeStyle,askEdits.excerpt,askEdits.script,askEdits.marked,askEdits.code,askEdits.tafsir,askEdits.body,askEdits.passage,askEdits.studyJump,askEdits.tools);
  insert(" if($('where'))"," if(view==='read'&&location.hash!=='#'+s+':'+v){try{history.replaceState(history.state,'','#'+s+':'+v)}catch{}}\n");
- changes.push(askEdits.surah);
+ changes.push(askEdits.surah,askEdits.jumpLabel);
  change("${tool('focus',focus?",'</div>`;', '${screenControl()}');
- changes.push(askEdits.ayah);
+ changes.push(askEdits.ayah,askEdits.manual,askEdits.landing,askEdits.automatic,askEdits.redraw);
  change('document.body.className=', '\n', "document.body.className=view==='read'?(focus?'reading focus':'reading'):(focus?'expanded':'');");
  change('// Route within this frame','function panel(',parts.route);
  changes.push(askEdits.sample,askEdits.arabic,askEdits.words,askEdits.translation,askEdits.language,askEdits.settings);
@@ -101,6 +107,7 @@ export function buildNourFile(edition,config){
  change('function saveLocal()', 'async function act(',parts.save);
  changes.push(askEdits.action);
  replace("if(a==='back'){goBack();return}","if(a==='back'){if(focus)leaveScreen();goBack();return}");
+ changes.push(askEdits.returnVerse);
  replace("if(a==='focus'){focus=!focus;draw();afterDraw();return}","if(a==='focus'){await toggleScreen();return}");
  insert(" if(a==='export')",parts.actions);
  changes.push(askEdits.sizeInput);
