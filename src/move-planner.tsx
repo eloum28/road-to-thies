@@ -69,18 +69,20 @@ function Page({api,plan,sync,saveChange}:{api:Host,plan:Plan,sync:string,saveCha
  const allFilters=["All statuses","Open","Waiting","Complete","Overdue",soon,"Needs attention"]
  const [error,setError]=useState(""),searchBox=useRef<HTMLInputElement>(null)
  const [today,setToday]=useState(formatDay(new Date())),[month,setMonth]=useState(today.slice(0,7)),[selected,select]=useState("")
- const [view,setView]=useState("Dashboard"),[drawer,showDrawer]=useState(false),[filter,setFilter]=useState(allFilters[0]),[group,setGroup]=useState(""),[query,search]=useState(""),[tab,setTab]=useState("Up next")
+ const [view,setView]=useState("Checklist"),[drawer,showDrawer]=useState(false),[filter,setFilter]=useState(allFilters[0]),[group,setGroup]=useState(""),[query,search]=useState(""),[tab,setTab]=useState("Up next")
+ const [limit,setLimit]=useState(5),[undo,setUndo]=useState<Task|null>(null)
+ const simple=view==="Checklist"
  const [draft,setDraft]=useState<Task|null>(null),[opts,setOpts]=useState<SettingsDraft|null>(null),[modified,mark]=useState(false)
 
  useEffect(()=>{
   const timer=setInterval(()=>setToday(formatDay(new Date())),20000)
   function key(e:KeyboardEvent){
-   if(e.key==="/"&&!e.defaultPrevented&&!draft&&!opts&&!(e.composedPath()[0] as Element)?.matches?.("input,textarea,select,[contenteditable]")){e.preventDefault();searchBox.current?.focus()}
+   if(!simple&&e.key==="/"&&!e.defaultPrevented&&!draft&&!opts&&!(e.composedPath()[0] as Element)?.matches?.("input,textarea,select,[contenteditable]")){e.preventDefault();searchBox.current?.focus()}
    if(e.key==="Escape")showDrawer(false)
   }
   window.addEventListener("keydown",key)
   return ()=>{clearInterval(timer);window.removeEventListener("keydown",key)}
- },[!!draft,!!opts])
+ },[!!draft,!!opts,simple])
  useEffect(()=>{if(group&&!groups.includes(group))setGroup("");if(!allFilters.includes(filter))setFilter(allFilters[0])},[plan])
  const base=useRef<string|undefined>("")
  function open(t:Task){base.current=JSON.stringify(plan.items.find(x=>x.id===t.id));setDraft(t);setError("");mark(false)}
@@ -89,14 +91,14 @@ function Page({api,plan,sync,saveChange}:{api:Host,plan:Plan,sync:string,saveCha
  function reorder(i:number,j:number){const names=[...opts!.names];names.splice(j,0,...names.splice(i,1));setting({names})}
  function close(){if(modified&&!confirm("Discard unsaved changes?"))return;setDraft(null);setOpts(null);setError("");mark(false)}
  function patch(p:Partial<Task>){setDraft({...draft!,...p});mark(true)}
- function go(name:string,filterBy=allFilters[0],category=""){setView(name);setFilter(filterBy);setGroup(category);showDrawer(false);search("");select("");setMonth(today.slice(0,7));setTab("Up next");setError("");window.scrollTo(0,0)}
+ function go(name:string,filterBy=allFilters[0],category=""){setLimit(5);setUndo(null);setView(name);setFilter(filterBy);setGroup(category);showDrawer(false);search("");select("");setMonth(today.slice(0,7));setTab("Up next");setError("");window.scrollTo(0,0)}
  function choose(d:string){go("Calendar");select(d);setMonth(d.slice(0,7))}
 
  function save(change:Edit){
   const current=draft?plan.items.find(t=>t.id===draft.id):plan.options
   if((draft||opts)&&base.current!==JSON.stringify(current)){setError("This entry changed on another device. Copy your draft before reopening the latest version.");return}
-  try{saveChange(change);setDraft(null);setOpts(null);mark(false);setError("")}
-  catch(e){setError(e instanceof Error?e.message:"Could not save. Try again.")}
+  try{saveChange(change);setDraft(null);setOpts(null);mark(false);setError("");return true}
+  catch(e){setError(e instanceof Error?e.message:"Could not save. Try again.");return false}
  }
  const {rate,departure}=plan.options,items=[...plan.items].sort(byDate)
  const pending=items.filter(t=>t.status!=="Complete"),overdue=pending.filter(t=>t.date<today),upcoming=pending.filter(t=>t.date>=today),week=upcoming.filter(t=>t.date<add(today,plan.options.horizon)),waiting=pending.filter(t=>t.status==="Waiting"),complete=items.length-pending.length,pct=Math.round(complete*100/(items.length||1))
@@ -128,7 +130,50 @@ function Page({api,plan,sync,saveChange}:{api:Host,plan:Plan,sync:string,saveCha
  const tabs:Record<string,Task[]>={"Up next":upcoming,"Overdue":overdue,"Waiting":waiting}
  const syncIcon=sync==="Synced to cloud"?<CloudCheck/>:sync==="Retry sync"?<CloudOff/>:<Cloud/>
  const filterTools=<div className="tools"><SlidersHorizontal size={17}/><select value={group} aria-label="Filter by group" onChange={e=>setGroup(e.target.value)}><option value="">All groups</option>{groups.map(s=><option key={s}>{s}</option>)}</select><select aria-label="Filter by status" value={filter} onChange={e=>setFilter(e.target.value)}>{allFilters.map(s=><option key={s}>{s}</option>)}</select></div>
+ // Derive the short list from the same tasks, including earlier reminders.
+ function nextDate(t:Task){return t.date>today&&t.follow&&t.follow<t.date?t.follow:t.date}
+ function when(t:Task){
+  const d=nextDate(t)
+  const label=d===today?"Today":d===add(today,1)?"Tomorrow":display(d,{month:"short",day:"numeric",...(d.slice(0,4)!==today.slice(0,4)?{year:"numeric"}:{})})
+  return (d!==t.date?"Reminder · ":"")+(d<today?"Overdue · ":"")+label
+ }
+ const queue=simple?pending.filter(t=>!group||group===t.group).sort((a,b)=>nextDate(a).localeCompare(nextDate(b))||byDate(a,b)):[]
+ const recentlyDone=undo&&items.find(t=>t.id===undo.id&&t.status==="Complete")
+ const warning=<>
+  {error&&!draft&&!opts&&<div role="alert" className="error">{error}</div>}
+  {(/unavailable|offline|two versions/i.test(sync))&&<button className="error" onClick={refresh}>{sync} · Tap to review</button>}
+ </>
  return <div className={"shell "+(plan.options.compact?"compact":"")} data-accent={plan.options.accent}>
+ {simple?<main className="checklist">
+  <div className={"checkTitle"+(plan.options.showBanner?" scenic":"")}><h1>{plan.options.title}</h1></div>
+  {warning}
+  <section aria-label="Move checklist">
+   <header>
+    <h2>Up next</h2>
+    <select value={group} aria-label="Task group filter" onChange={e=>{setGroup(e.target.value);setLimit(5);setUndo(null)}}>
+     <option value="">All groups</option>{groups.map(g=><option key={g}>{g}</option>)}
+    </select>
+    <button className="primary" onClick={create}><Plus size={18}/>Add task</button>
+   </header>
+   {queue.slice(0,limit).map(t=><div className="checkRow" key={t.id}>
+    <button className="tick" aria-label={"Complete "+t.title} onClick={()=>{if(save({item:statusChange(t,"Complete")}))setUndo(t)}}><span><Check size={16}/></span></button>
+    <button className="checkName" onClick={()=>open(t)}>
+     <span>{t.title}</span>
+     <small className={nextDate(t)<today?"behind":""}>{t.status==="Waiting"?"Waiting · ":""}{when(t)}</small>
+    </button>
+   </div>)}
+   {!queue.length&&<p className="nothing">Nothing left on this list.</p>}
+   {recentlyDone&&<div role="status" className="justDone"><Check size={17}/><span>{recentlyDone.title}</span>
+    <button className="link" onClick={()=>{
+     // Reopen the latest copy without overwriting edits made in another tab.
+     if(save({item:{...recentlyDone,status:undo.status}}))setUndo(null)
+    }}>Undo</button></div>}
+   <div className="checkFoot">
+    {queue.length>limit?<button className="link" onClick={()=>setLimit(n=>n+5)}>Show more</button>:limit>5?<button className="link" onClick={()=>setLimit(5)}>Show less</button>:null}
+    <button onClick={()=>go(group?"All tasks":"Dashboard",allFilters[0],group)}>Full planner <ChevronRight size={16}/></button>
+   </div>
+  </section>
+ </main>:<>
  {drawer&&<button className="backdrop" aria-label="Close navigation" onClick={()=>showDrawer(false)}/>}
  <aside className={drawer?"shown":""}>
  <button className="brand" onClick={api.leave} title="Back to Notebook"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iMTIiIGZpbGw9IiMzMzZjZmYiLz48cGF0aCBmaWxsPSJ3aGl0ZSIgZD0iTTcgMjAgMzIgNyAyMiAzM2wtNC0xMCA4LTEwLTExIDl6Ii8+PC9zdmc+Cg==" alt=""/>Notebook <ChevronLeft size={17}/></button>
@@ -139,11 +184,11 @@ function Page({api,plan,sync,saveChange}:{api:Host,plan:Plan,sync:string,saveCha
  </aside>
  <main>
  <div className="top"><button aria-label="Open navigation" className="icon mobile" onClick={()=>showDrawer(true)}><Menu/></button><h1>{group&&view==="All tasks"?group:view}</h1>
+ <button className="link toList" aria-label="Simple checklist" title="Simple checklist" onClick={()=>go("Checklist")}><ListChecks size={20}/><span>Simple checklist</span></button>
  <div className="search"><Search size={18}/><input ref={searchBox} placeholder="Search tasks..." aria-label="Search tasks" value={query} onChange={e=>{if(view!=="All tasks"||group||filter!==allFilters[0])go("All tasks");search(e.target.value)}}/>{query?<button aria-label="Clear search" onClick={()=>search("")}><X size={16}/></button>:<kbd>/</kbd>}</div>
  <button className="icon" aria-label="Settings" title="Customize planner" onClick={options}><Settings size={21}/></button><button aria-label="Reminders" className="icon bell" onClick={()=>go("Reminders")}><Bell size={21}/>{!!alerts.length&&<i/>}</button><button className="primary" aria-label="Add task" onClick={create}><Plus size={19}/><span>Add task</span></button></div>
  <div className="workspace">
- {error&&!draft&&!opts&&<div role="alert" className="error">{error}</div>}
- {(/unavailable|offline|two versions/i.test(sync))&&<button className="error" onClick={refresh}>{sync} · Tap to review</button>}
+ {warning}
  {home?<>{plan.options.showBanner&&<section className="hero">
  <svg className="planeTrack" viewBox="0 0 225 105" aria-hidden="true"><path d="M2 87C52 95 120 53 95 36C69 19 53 91 130 60Q152 52 177 29" stroke="currentColor" strokeWidth="1.8" strokeDasharray="5 5" fill="none"/><path fill="currentColor" d="M179 20l19-1 13-11q4-3 7-1 2 3-2 7l-13 11-4 20-5 4-1-19-10 6-2 6-3 2-2-9-8-4 3-2 7 1 11-7-15 1z" /></svg>
  <div className="heroText"><div className="route"><MapPin size={16}/> {plan.options.origin} <span>····</span><Plane size={17}/><span>····</span> {plan.options.destination}</div>
@@ -167,15 +212,16 @@ function Page({api,plan,sync,saveChange}:{api:Host,plan:Plan,sync:string,saveCha
  <section className="card wide"><header><h2>{selected?display(selected):calendar?"Month agenda":docs?"Document links":costs?"Cost breakdown":query?"Search results":"Tasks"} <span className="count">{visible.length}</span></h2>{filterTools}</header>
  {docs&&<p className="intro">Add links to a task to keep its documents here.</p>}
  {list(visible,false,docs?"No document links yet. Open a task to attach one.":costs?"No costs for these filters.":selected?"Nothing scheduled. Add a task for this date.":"No matching tasks.")}</section></>}
- </div></main>
+ </div></main></>}
  {draft&&<Modal title={items.some(t=>t.id===draft.id)?"Edit task":"Add task"} close={close}><form onSubmit={e=>{e.preventDefault();save({item:draft})}}>
  <div className="fields">
  <label>Task name<input required maxLength={160} placeholder="What needs to happen?" value={draft.title} onChange={e=>patch({title:e.target.value})}/></label>
  <div className="pair"><label>Task group<select value={draft.group} onChange={e=>patch({group:e.target.value as Group})}>{groups.map(g=><option key={g}>{g}</option>)}</select></label>
  <label>Status<select value={draft.status} onChange={e=>patch(statusChange(draft,e.target.value as Task["status"]))}>{statuses.map(s=><option key={s}>{s}</option>)}</select></label></div>
  {(draft.status==="Waiting"||draft.after)&&<label>Waiting for<select value={draft.after} onChange={e=>patch({after:e.target.value})}><option value="">No prerequisite</option>{items.filter(t=>t.id!==draft.id&&(t.status!=="Complete"||draft.after===t.id)).map(t=><option key={t.id} value={t.id}>{t.title}</option>)}</select></label>}
- <div className="pair"><label>Due date<input required type="date" min="2026-12-24" max="2099-12-31" value={draft.date} onChange={e=>patch({date:e.target.value})}/></label>
- <label>Reminder date<input type="date" min="2026-12-24" max="2099-12-31" value={draft.follow} onChange={e=>patch({follow:e.target.value})}/></label></div>
+ <label>Due date<input required type="date" min="2026-12-24" max="2099-12-31" value={draft.date} onChange={e=>patch({date:e.target.value})}/></label>
+ <details className="moreFields" open={!simple || undefined}><summary>More details</summary><div className="extraFields">
+ <label>Reminder date<input type="date" min="2026-12-24" max="2099-12-31" value={draft.follow} onChange={e=>patch({follow:e.target.value})}/></label>
  <div className="pair"><label>Time<input type="time" value={draft.time||""} onChange={e=>patch({time:e.target.value})}/></label>
  <label>Notebook topic<select value={draft.topic||""} onChange={e=>patch({topic:e.target.value})}><option value="">None</option>{plan.topics.map(t=><option key={t.id} value={t.id}>{t.title}</option>)}</select></label></div>
  {draft.attachments?.map((name,i)=><button type="button" className="link" key={i} onClick={()=>api.attachment(draft.id,i)}><Download size={16}/>{name}</button>)}
@@ -188,7 +234,7 @@ function Page({api,plan,sync,saveChange}:{api:Host,plan:Plan,sync:string,saveCha
  <input aria-label="Link label" maxLength={200} placeholder="Label" value={l.name} onChange={e=>patch({links:draft.links.map((x,j)=>i===j?{...x,name:e.target.value}:x)})}/>
  <input aria-label="Document address" type="url" required pattern="https?://.+" maxLength={4096} placeholder="https://" value={l.url} onChange={e=>patch({links:draft.links.map((x,j)=>i===j?{...x,url:e.target.value}:x)})}/>
  {/^https?:\/\//i.test(l.url)&&<a aria-label="Open link" href={l.url} target="_blank" rel="noreferrer"><ExternalLink size={18}/></a>}<button type="button" className="icon" aria-label="Remove link" onClick={()=>patch({links:draft.links.filter((_,j)=>i!==j)})}><Trash2 size={17}/></button></div>)}
- </div>
+ </div></details></div>
  <footer>{items.some(t=>t.id===draft.id)&&<button type="button" className="danger" aria-label="Delete task" onClick={()=>{if(confirm("Delete this task, its notes, links, costs and attachments from the planner and Calendar on all devices? Tasks waiting for it will be unlinked."))save({remove:draft.id})}}><Trash2 size={18}/></button>}{error&&<div className="error" role="alert">{error}</div>}<button type="button" className="soft" onClick={close}>Cancel</button><button className="primary" disabled={busy}><Check size={17}/>{busy?"Saving…":"Save task"}</button></footer>
  </form></Modal>}
  {opts&&<Modal title="Move settings" close={close}><form onSubmit={e=>{e.preventDefault();save({options:opts})}}><div className="fields">
