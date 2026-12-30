@@ -1,4 +1,13 @@
 // Full-surah MP3s use their own store and never enter a reading or sync record.
+// Both bars stay in one wrapping row, outside the replaceable chapter content.
+const readingControls=document.createElement('div');
+readingControls.id='readingControls';
+document.body.append(readingControls);
+if(typeof ResizeObserver==='function'){
+ new ResizeObserver(([entry])=>{
+  document.documentElement.style.setProperty('--controls-height',Math.ceil(entry.contentRect.height)+'px')
+ }).observe(readingControls)
+}
 paths.headphones='M3 15v-3a9 9 0 0 1 18 0v3M3 14a2 2 0 0 1 2-2h2a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2ZM21 14a2 2 0 0 0-2-2h-2a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2a2 2 0 0 0 2-2Z';
 paths.reciterPlay='M6 4v16l14-8Z';
 const reciterTitle=()=>t('My reciter','Mon récitateur');
@@ -50,7 +59,9 @@ function makeReciter(){
  const player=document.createElement('audio');
  player.id='reciterPlayer';player.controls=true;player.preload='metadata';
  player.setAttribute('controlslist','nodownload');
+ let seek,times,preview=null;
  function template(){
+  dock.setAttribute('role','group');dock.setAttribute('aria-label',reciterTitle());
   const close=t('Close','Fermer');
   d.innerHTML=`<div class="title row split"><h2 id="reciterTitle">${icon('headphones',23)}${reciterTitle()}</h2>
    <button type="button" class="tool" id="reciterClose" aria-label="${close}">${icon('x')}</button></div>
@@ -100,7 +111,31 @@ function makeReciter(){
   el('Clear').onclick=()=>ask(0);
   el('Cancel').onclick=hidePrompt;
   el('Confirm').onclick=()=>void remove();
-  dock.innerHTML=`<button type="button" class="rc-control"></button><button type="button" class="rc-track"><strong></strong><small></small></button><button type="button" class="tool" aria-label="${t('Stop listening','Arrêter la lecture')}">${icon('x')}</button>`;
+  dock.innerHTML=`<button type="button" class="rc-control"></button>
+   <div class="rc-position">
+    <div class="rc-heading">
+     <button type="button" class="rc-track" aria-haspopup="dialog"><strong></strong><small></small></button>
+     <label for="reciterSeek" class="rc-time" dir="ltr"></label>
+    </div>
+    <input id="reciterSeek" type="range" min="0" max="1" step="any" value="0" disabled
+     aria-label="${t('Playback position','Position de lecture audio')}">
+   </div>
+   <button type="button" class="tool" aria-label="${t('Stop listening','Arrêter la lecture')}">${icon('x')}</button>`;
+  seek=dock.querySelector('#reciterSeek');times=dock.querySelector('.rc-time');
+  // Preview the requested time while dragging. Seek only once on release so
+  // that long recordings keep playing smoothly as the thumb moves.
+  seek.oninput=()=>{preview=seek.valueAsNumber;paintTime()};
+  seek.onchange=seek.onblur=commitSeek;
+  seek.onpointercancel=()=>{preview=null;paintTime()};
+  seek.onkeydown=e=>{
+   if(e.key==='Escape')return;
+   e.stopPropagation();
+   const delta={ArrowLeft:-5,ArrowDown:-5,ArrowRight:5,ArrowUp:5,PageDown:-30,PageUp:30}[e.key];
+   if(!delta&&e.key!=='Home'&&e.key!=='End')return;
+   e.preventDefault();
+   preview=e.key==='Home'?0:e.key==='End'?player.duration:player.currentTime+delta;
+   commitSeek()
+  };
   dock.querySelector('.rc-control').onclick=()=>player.paused?start():player.pause();
   dock.querySelector('.rc-track').onclick=()=>openReciter(loaded);
   dock.querySelector('.tool').onclick=()=>{player.pause();docked=false;showDock()}
@@ -116,6 +151,29 @@ function makeReciter(){
   const n=Math.max(0,Math.floor(sec||0));
   return [Math.floor(n/3600)||null,Math.floor(n/60)%60,n%60].filter(x=>x!==null).map((x,i)=>i?String(x).padStart(2,'0'):x).join(':')
  }
+ function paintTime(){
+  if(dock.hidden)return;
+  const duration=player.duration,valid=ready&&Number.isFinite(duration)&&duration>0;
+  seek.disabled=!valid;
+  if(!valid){times.textContent='–:–– / –:––';return}
+  const time=preview??player.currentTime;
+  if(seek.max!==String(duration))seek.max=String(duration);
+  if(preview===null)seek.value=String(time);
+  const text=clock(time)+' / '+clock(duration);
+  if(times.textContent!==text){
+   times.textContent=text;
+   seek.setAttribute('aria-valuetext',clock(time)+t(' of ',' sur ')+clock(duration))
+  }
+ }
+ function commitSeek(){
+  if(preview===null)return;
+  const position=preview;preview=null;
+  if(loaded&&ready&&Number.isFinite(player.duration)){
+   player.currentTime=Math.max(0,Math.min(position,player.duration));
+   rememberTime()
+  }
+  paintTime()
+ }
  function showDock(){
   dock.hidden=!loaded||!docked||d.open;
   if(dock.hidden)return;
@@ -123,7 +181,8 @@ function makeReciter(){
   toggle.setAttribute('aria-label',player.paused?t('Play','Écouter'):t('Pause','Pause'));
   toggle.innerHTML=icon(player.paused?'reciterPlay':'pause',19);
   dock.querySelector('strong').textContent=M[loaded-1].name;
-  dock.querySelector('small').textContent=(displayName||reciterTitle())+' · '+clock(player.currentTime)
+  dock.querySelector('small').textContent=displayName||reciterTitle();
+  paintTime()
  }
  function options(){
   const select=el('Surah');
@@ -149,7 +208,7 @@ function makeReciter(){
   void reciterCall('position',{s,seconds}).catch(failure)
  }
  function release(){
-  ++loadId;
+  ++loadId;preview=null;
   player.pause();rememberTime();ready=false;loaded=0;docked=false;
   player.removeAttribute('src');player.load();
   if(source)URL.revokeObjectURL(source);
@@ -169,7 +228,7 @@ function makeReciter(){
    player.onloadedmetadata=()=>{
     if(loadId!==id||player.currentSrc!==source)return;
     if(!advance&&seconds>0&&seconds<player.duration)player.currentTime=seconds;
-    ready=true;playingSince=Date.now();
+    ready=true;playingSince=Date.now();paintTime();
     if(advance)start()
    };
    player.src=source;player.hidden=false;
@@ -186,9 +245,10 @@ function makeReciter(){
  player.onplay=()=>{voicePlayer?.stop();activeWord?.stopVoice();docked=true;showDock()};
  player.onpause=()=>{if(player.paused){rememberTime();showDock()}};
  player.onseeked=()=>{rememberTime();showDock()};
+ player.ondurationchange=paintTime;
  player.ontimeupdate=()=>{
   if(!player.paused&&Date.now()-playingSince>4000)rememberTime();
-  if(!dock.hidden)dock.querySelector('small').textContent=(displayName||reciterTitle())+' · '+clock(player.currentTime)
+  paintTime()
  };
  player.onended=()=>{
   rememberTime(true);docked=false;showDock();
@@ -312,6 +372,7 @@ function makeReciter(){
  }
  d.onkeydown=e=>e.stopPropagation();
  d.onclose=()=>{if(!busy&&pending)endReview();showDock()};
- document.body.append(d,dock);
+ dock.addEventListener('touchmove',event=>event.stopPropagation(),{passive:true});
+ document.body.append(d);readingControls.append(dock);
  return {open,pause:()=>player.pause()}
 }

@@ -140,11 +140,13 @@ Tap the button showing your destination, for example **Go to 3:135**. The select
 
 ## My reciter in Nour
 
-Open any surah and tap the headphones in the reading toolbar, or use **Backups → My reciter**. For a standalone copy, download Nour 1.12.0 or later and open the new file first.
+Open any surah and tap the headphones in the reading toolbar, or use **Backups → My reciter**. For a standalone copy with the playback slider, download Nour 1.12.1 or later and open the new file first.
 
 1. Choose **Choose MP3s** to select one or more recordings. On browsers that support it, **Choose folder** scans subfolders too. If the files are in a cloud drive, give the file picker internet access while selecting them or download them to the device first.
 2. Use one complete MP3 per surah with its number at the start of the filename, such as `001.mp3`. Review the surahs and total size. Choose **Import** and leave Nour open while the files are saved. Nour keeps the first match for each number and skips surahs already saved. To replace a recording, remove the local copy and import the new one. After an interruption, select the files again to add the missing surahs.
 3. Select a saved surah (✓) and press Play. Close the panel to read with the mini player. Tap the track title to reopen it. **Play next surah** continues into the next numbered recording if available. Listening resumes by time within the surah. This leaves bookmarks and last-read ayahs unchanged. Individual words still use their own recordings.
+
+Drag the mini player slider to preview a time, then release to jump there. With the slider focused, use the arrow keys to move five seconds at a time. The auto-scroll controls sit beside the player or above it on smaller screens. Pausing the recitation or moving the slider leaves auto-scroll running.
 
 Nour stores MP3 copies, the optional reciter name and listening positions in this browser profile on this device. Anyone with access to that profile can listen. The app never uploads these files or includes them in sync, reading backups or the downloaded HTML. Notebook and the installed reader share the same storage in a browser profile. Import separately in a standalone file and on each other device. Keep the originals and test offline before travel. Browser cleanup and storage limits can remove local copies.
 
