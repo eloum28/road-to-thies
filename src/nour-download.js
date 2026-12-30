@@ -1,0 +1,147 @@
+// The untouched verified book is the compiler input. This separate display
+// copy can request a download over its existing private message channel.
+function nourDownloadFrame(html){
+ const start=html.indexOf('function offline(keep=false){');
+ const backup=html.indexOf('<div class="block"><h3>${t(\'Reading backup\'',start);
+ const action="if(a==='offline'){offline();return}";
+ if(start<0||backup<0||!html.includes(action))return html;
+ const menu=`function offline(keep=false){
+ panel('offline',t('Offline reading','Lecture hors ligne'),\`<div class="block">
+ <h3 class="row">\${icon('book')}\${t('Standalone reader','Lecteur autonome')}</h3>
+ <p>\${t('Save all 114 surahs, translations and study tools in one file. Open it without internet or a TM Home sign-in.','Enregistrez les 114 sourates, les traductions et les outils d’étude dans un fichier à ouvrir sans Internet ni connexion à TM Home.')}</p>
+ \${btn('download-nour',t('Download Nour-Quran.html','Télécharger Nour-Quran.html'),'primary','download')}
+ <small>\${t('About 8.3 MB · Checks for the latest version before saving.','Environ 8,3 Mo · Vérification de la dernière version avant le téléchargement.')}</small></div>`;
+ return html.slice(0,start)+menu+html.slice(backup).replace(action,action+
+  "\n if(a==='download-nour'){port.postMessage({op:'download-nour',lang:pref.lang});return}");
+}
+
+async function nourFileDigest(text){
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+ return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function nourCompileFile(html,recipe){
+ if(recipe?.format!==1||recipe.edition!==nourRelease||!Array.isArray(recipe.changes)||
+    !/^\d+\.\d+(?:\.\d+)?$/.test(recipe.version)||!recipe.changes.length)throw Error('edition');
+ const {revision,...payload}=recipe;
+ if(await nourFileDigest(JSON.stringify(payload))!==revision||
+    await nourFileDigest(html)!==recipe.source)throw Error('edition');
+ // Use only the site origin, never an account URL, query string or fragment.
+ const origin=location.origin;
+ if(!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origin))throw Error('origin');
+ const chunks=[];
+ let offset=0;
+ for(const [start,end,insert] of recipe.changes){
+  const at=html.indexOf(start,offset);
+  const next=end===null?at+start.length:html.indexOf(end,at);
+  if(at<offset||next<at||!start||typeof insert!=='string')throw Error('edition');
+  chunks.push(html.slice(offset,at),insert.replaceAll('__NOUR_HOME__',origin).replaceAll('__NOUR_REVISION__',revision.slice(0,8)));
+  offset=next;
+ }
+ chunks.push(html.slice(offset));
+ const file=chunks.join('');
+ if(!file.includes('function pairFile()')||!file.includes('startRoute();')||
+    /receiveNour\(|port\.postMessage\(|__NOUR_|__FILE_CONFIG__/.test(file))throw Error('edition');
+ return file.trimEnd()+'\n<!--nour-complete-'+revision.slice(0,16)+'-->\n';
+}
+
+async function nourLatestFile(html,signal){
+ if(navigator.onLine===false)throw Error('offline');
+ // This path is intentionally outside the service worker cache list.
+ const id=Date.now()+'-'+crypto.getRandomValues(new Uint32Array(1))[0];
+ const response=await fetch('/nour/standalone.json?check='+id,{
+  cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal
+ });
+ if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))throw Error('network');
+ const raw=await response.text();
+ if(!raw.length||raw.length>256000||signal.aborted)throw Error('network');
+ const recipe=JSON.parse(raw);
+ const file=await nourCompileFile(html,recipe);
+ if(signal.aborted)throw Error('network');
+ return {blob:new Blob([file],{type:'text/html;charset=utf-8'}),version:recipe.version,build:recipe.revision.slice(0,8)};
+}
+
+function nourDownloader(html,active){
+ let current;
+ function close(){
+  const task=current;
+  if(!task)return;
+  current=null;
+  task.abort.abort();
+  clearTimeout(task.timeout);
+  clearTimeout(task.expire);
+  task.dialog.close();task.dialog.remove();
+  // Give the OS download manager time to take ownership after a tap.
+  if(task.url)setTimeout(()=>URL.revokeObjectURL(task.url),10000);
+ }
+ async function start(lang){
+  if(!active()||current)return;
+  const t=(en,fr)=>lang==='fr'?fr:en;
+  const dialog=document.createElement('dialog');
+  dialog.className='nourDownload';dialog.setAttribute('data-hosted','');
+  dialog.setAttribute('aria-labelledby','nourDownloadTitle');
+  dialog.innerHTML='<div class="nourPane"><div class="nourTitle"><h2 id="nourDownloadTitle">Nour-Quran.html</h2>'+
+   '<button class="nourDismiss" type="button" aria-label="'+t('Close','Fermer')+'">×</button></div>'+
+   '<p role="status"></p><div class="nourDownloadAction"></div></div>';
+  const status=dialog.querySelector('p'),area=dialog.querySelector('.nourDownloadAction');
+  const task=current={dialog,abort:new AbortController()};
+  dialog.querySelector('button').onclick=close;
+  dialog.onclose=()=>{if(current===task)close()};
+  document.body.append(dialog);
+  dialog.showModal();
+  function valid(){return current===task&&dialog.open&&active()}
+  function retry(){
+   const button=document.createElement('button');
+   button.type='button';button.className='nourMain';button.textContent=t('Try again','Réessayer');
+   button.onclick=()=>{if(valid()){close();void start(lang)}};
+   area.replaceChildren(button);
+  }
+  status.textContent=t('Checking the latest version and preparing all 114 surahs…','Vérification de la dernière version et préparation des 114 sourates…');
+  area.innerHTML='<progress aria-label="'+t('Preparing file','Préparation du fichier')+'"></progress>';
+  task.timeout=setTimeout(()=>task.abort.abort(),25000);
+  try{
+   const {blob,version,build}=await nourLatestFile(html,task.abort.signal);
+   if(!valid())return;
+   const size=(blob.size/1e6).toFixed(1);
+   const info=document.createElement('small');
+   info.textContent='Nour '+version+' · '+build+' · '+t(size+' MB',size.replace('.',',')+' Mo');
+   const link=document.createElement('a');
+   link.className='nourMain';link.download='Nour-Quran.html';
+   link.textContent=t('Save Nour-Quran.html','Enregistrer Nour-Quran.html');
+   link.href=task.url=URL.createObjectURL(blob);
+   area.replaceChildren(link,info);
+   // Some mobile browsers require a fresh, direct tap after an async check.
+   // The fallback is short-lived and can be used only once.
+   const until=Date.now()+30000;
+   function expire(){
+    if(!valid())return;
+    URL.revokeObjectURL(task.url);task.url=null;
+    status.textContent=t('Check Downloads for Nour-Quran.html. To download again, check for the latest version.','Consultez Téléchargements. Pour télécharger à nouveau, vérifiez la dernière version.');
+    retry();
+   }
+   link.onclick=e=>{
+    if(!valid()||Date.now()>=until){e.preventDefault();return}
+    if(e.isTrusted)setTimeout(()=>{if(valid())close()},200);
+   };
+   task.expire=setTimeout(expire,30000);
+   if(document.hidden||navigator.userActivation?.isActive===false){
+    status.textContent=t('The latest file is ready. Tap Save to keep it in Downloads.','La dernière version est prête. Appuyez sur Enregistrer pour la conserver dans Téléchargements.');
+   }else{
+    status.textContent=t('Check Downloads for Nour-Quran.html. If the download didn’t start, tap Save below.','Consultez Téléchargements. Si le téléchargement ne démarre pas, appuyez sur Enregistrer.');
+    link.click();
+   }
+  }catch(error){
+   if(!valid())return;
+   if(error.message==='edition'){
+    status.textContent=t('A newer reader is required. Refresh Nour in Notebook, then download again.','Actualisez Nour dans le carnet, puis relancez le téléchargement.');
+    area.replaceChildren();
+   }else{
+    status.textContent=t('Couldn’t check the latest version. Connect to the internet and try again. Your existing copy still works offline.','Impossible de vérifier la dernière version. Reconnectez-vous et réessayez. Votre copie reste disponible hors ligne.');
+    retry();
+   }
+  }finally{
+   clearTimeout(task.timeout);
+   if(current===task&&!valid())close();
+  }
+ }
+ return {start,close};
+}

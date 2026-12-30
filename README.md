@@ -132,6 +132,10 @@ The app is a monthly estimate. Exact withdrawal eligibility, taxes, and the avai
 
 ## Nour Quran offline
 
+For a standalone file, open **Notebook → Nour Quran → Offline → Download Nour-Quran.html** while online. The same button is in the reader’s download menu above **Reading backup**. If the browser asks, choose **Save Nour-Quran.html**. Open the resulting file in a browser with local storage enabled. Read offline immediately or pair it for sync. **Export** saves reading data only.
+
+Each download requests the current site release at `/nour/standalone.json` without using the browser or service worker cache. The browser assembles the file from that release and the verified book source, independently of reading records and sessions. An incompatible edition requires reopening the latest reader. For a new book edition, update the source digest and check the source markers in `build-nour-file.mjs`. Standalone software lives in the portable template and stylesheet. Each build derives its revision from the current inputs.
+
 On each personal device, open **Notebook → Nour Quran → Offline → Enable offline** while online. Wait for **Available offline**, choose **Open offline reader**, then bookmark `/nour/` or install the reader from the browser. Use that shortcut when TM Home cannot unlock. Open it once without a connection before traveling. Clearing the site's storage removes the downloaded copy and any unsynced edits.
 
 The downloadable HTML reader can also sync. From the file, choose **Offline ready → Connect to Notebook → Open Notebook**. Unlock TM Home and enter the six digits shown in your own file. Choose **Connect file** and return to the file. Repeat once per browser and file location. When closed, the file catches up on its next online launch. To move an existing copy, export a reading backup before moving it and import it if your new browser starts with an empty history.

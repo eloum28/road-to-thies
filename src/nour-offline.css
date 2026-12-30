@@ -1,6 +1,6 @@
-#nourSetup{width:min(440px,94vw);max-height:90dvh;padding:0;margin:auto;background:white;color:#1b1b31;border:1px solid #e2e1ea;border-radius:20px;box-shadow:0 16px 60px #1b1b3129;overscroll-behavior:contain}
-#nourSetup::backdrop{background:#17152f70}
-#nourSetup .nourPane{display:grid;gap:15px;padding:clamp(20px,4vw,28px);font:16px/1.5 system-ui,sans-serif}
+#nourSetup,dialog.nourDownload{width:min(440px,94vw);max-height:90dvh;padding:0;margin:auto;background:white;color:#1b1b31;border:1px solid #e2e1ea;border-radius:20px;box-shadow:0 16px 60px #1b1b3129;overscroll-behavior:contain}
+#nourSetup::backdrop,.nourDownload::backdrop{background:#17152f70}
+#nourSetup .nourPane,.nourDownload .nourPane{display:grid;gap:15px;padding:clamp(20px,4vw,28px);font:16px/1.5 system-ui,sans-serif}
 .nourPane h2,.nourPane p{margin:0}
 .nourPane h2{font-size:1.3rem;line-height:1.25;font-weight:720;letter-spacing:-.03em}
 .nourPane p{color:#525168;font-size:.955rem}
@@ -18,8 +18,15 @@
 .nourBar #nourOffline.isReady svg{color:#6746bf}
 .nourBar #nourOffline.isReady{background:#e7deff}
 @media(max-width:420px){.nourBar #nourStatus{font-size:.75rem}.nourBar #nourBack .nourTo{display:none}}
-@media print{#nourSetup{display:none}}
+@media print{#nourSetup,.nourDownload{display:none}}
 #nourSetup .nourFileLabel{display:grid;gap:6px;font-size:.94rem;font-weight:600}
 #nourSetup #nourFileNumber{width:100%;margin:0;color:#1b1b31;background:#f6f6fa;border:1px solid #d3cbea;border-radius:12px;font:600 1.42rem/1.3 system-ui,sans-serif;letter-spacing:.22em;text-align:center;font-variant-numeric:tabular-nums;padding:12px}
 #nourSetup .nourFileAlert{color:#92294c;font-size:.92rem}
 #nourSetup .nourFileAlert:empty{display:none}
+.nourPane .nourFileButton{font-weight:700;background:#eae3ff;color:#513399}
+.nourPane .nourFileButton:before{content:'';width:18px;height:18px;flex:none;margin-right:9px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23513399' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Cpath d='M12 3v12m-5-5 5 5 5-5M3 16v3q0 2 2 2h14q2 0 2-2v-3'/%3E%3C/svg%3E")}
+.nourFileChoice{display:grid;gap:8px;text-align:center;border-bottom:1px solid #e2e1ea;padding-bottom:16px}
+.nourFileChoice small{color:#55526b;font-size:.84rem}
+.nourDownloadAction{display:grid;gap:10px;text-align:center}
+.nourDownloadAction small{color:#666579;font-size:.8rem}
+.nourDownloadAction:empty{display:none}

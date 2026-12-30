@@ -88,3 +88,58 @@ await assert.rejects(cold.run('sync',{tag:'nour-reading'}),/edits pending/);
 await cold.run('sync',{tag:'nour-reading'});
 assert.equal(syncs,2);
 console.log('Nour passed offline cold launch, manifest, cache integrity, isolation and background retry checks.');
+
+// The standalone code is fetched fresh from the site even in an already
+// open reader. Validate the build and exercise the download with sample data.
+const spec=JSON.parse(get(base+'standalone.json'));
+const source=readFileSync('src/nour-download.js','utf8');
+const main=get('/index.html').toString();
+assert.ok(main.includes(source)&&html.includes(source));
+assert.equal(cold.load(base+'standalone.json?check=12'),undefined);
+assert.equal(cold.load(base+'standalone.json'),undefined);
+assert.equal(spec.edition,message.edition);
+assert.equal(spec.format,1);
+assert.match(spec.source,/^[a-f0-9]{64}$/);
+assert.doesNotMatch(JSON.stringify(spec),/window\.QURAN =|data:font\/|nour_device_enroll|sb_secret_|service_role|tmPin|pinCache/);
+const attempts=[];
+let delivered;
+const agent={onLine:true};
+const api=vm.runInNewContext(source+'\n;({nourFileDigest,nourLatestFile,nourCompileFile,nourDownloadFrame})',{
+ crypto:webcrypto,TextEncoder,Blob,location:{origin,hash:'#private'},navigator:agent,nourRelease:message.edition,
+ async fetch(url,opts){
+  assert.match(url,/^\/nour\/standalone\.json\?check=\d+-\d+$/);
+  assert.equal(opts.cache,'no-store');
+  assert.equal(opts.redirect,'error');
+  assert.equal(opts.credentials,'omit');
+  assert.equal(opts.referrerPolicy,'no-referrer');
+  attempts.push(url);return Response.json(delivered);
+ }
+});
+const {revision,...release}=spec;
+assert.equal(await api.nourFileDigest(JSON.stringify(release)),revision);
+const sample='<main>sample</main>';
+async function example(version){
+ const payload={...release,source:await api.nourFileDigest(sample),version,
+  changes:[['sample',null,'function pairFile(){} startRoute(); __NOUR_HOME__ __NOUR_REVISION__ '+version]]};
+ return {...payload,revision:await api.nourFileDigest(JSON.stringify(payload))};
+}
+const attempt=signal=>api.nourLatestFile(sample,signal||new AbortController().signal);
+for(const version of ['1.4','1.5']){
+ delivered=await example(version);
+ const {blob}=await attempt();
+ assert.match(blob.type,/^text\/html/);
+ const output=await blob.text();
+ assert.ok(output.includes(origin)&&output.includes(version)&&output.includes(delivered.revision.slice(0,8)));
+ assert.ok(!output.includes('#private'));
+}
+assert.notEqual(attempts[0],attempts[1]);
+await assert.rejects(api.nourCompileFile(sample+'change',delivered),/edition/);
+await assert.rejects(api.nourCompileFile(sample,{...delivered,edition:'earlier'}),/edition/);
+delivered.changes[0][2]+='unexpected';
+await assert.rejects(attempt(),/edition/);
+await assert.rejects(attempt(AbortSignal.abort()));
+agent.onLine=false;
+const count=attempts.length;
+await assert.rejects(attempt(),/offline/);
+assert.equal(attempts.length,count);
+console.log('Nour download uses current site software, skips cached entries, and refuses stale or incomplete builds.');

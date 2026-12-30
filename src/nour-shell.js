@@ -2,11 +2,11 @@
 (()=>{
  const find=id=>document.getElementById(id);
  const host=find('nourApp'),cover=find('nourCover'),status=find('nourStatus'),sheet=find('nourSetup');
- let saved,port,frame,install,releaseFull,scheduled,retry=4000,syncing=false,rerun=false;
+ let downloader,saved,port,frame,install,releaseFull,scheduled,retry=4000,syncing=false,rerun=false;
  let writes=Promise.resolve(),failedToSave=false,ready=false,saveCount=0,lastSent,err=false,editionReady=false;
  const online=()=>navigator.onLine!==false;
  function showError(message){
-  ready=false;clearTimeout(scheduled);
+  ready=false;downloader?.close();clearTimeout(scheduled);
   port?.close();frame?.remove();releaseFull?.();
   find('nourFull').hidden=true;find('nourOffline').hidden=true;cover.hidden=false;
   find('nourMessage').textContent=message;
@@ -90,6 +90,7 @@
    if(saved.edition!==nourRelease)return showError('Refresh the saved book in Notebook under Offline. Your saved reading is still here.');
    const bytes=await NourDevice.book();
    const html=await nourUnpack(bytes);
+   downloader=nourDownloader(html,()=>!!(saved&&ready));
    // Open from local storage first. A slow network must never delay reading.
    void nourWorker().then(()=>{editionReady=true;render()}).catch(()=>{editionReady=false;render()});
    releaseFull=nourFullscreen(host,find('nourFull'));
@@ -108,19 +109,19 @@
       render();void sync();return;
      }
      if(!ready||!saved)return;
+     if(data?.op==='download-nour')void downloader.start(data.lang);
      if(data?.op==='reading'&&data.reading?.h&&data.reading?.b)edit({reading:data.reading});
      if(data?.op==='prefs'&&data.prefs)edit({prefs:data.prefs});
     };
     lastSent=JSON.stringify(saved.reading);
     frame.contentWindow.postMessage({op:'nour-connect',reading:saved.reading,prefs:saved.prefs},'*',[channel.port2]);
    };
-   frame.srcdoc=html
-    .replace('TM Home may need internet to unlock or renew your session. For uninterrupted reading offline, keep your standalone Nour copy on this device.','This copy works without TM Home. When you reconnect, your saved reading position and bookmarks sync automatically.')
-    .replace('Le déverrouillage de TM Home ou le renouvellement de votre session peut nécessiter Internet. Gardez la copie autonome de Nour sur cet appareil pour lire sans interruption hors ligne.','Cette copie fonctionne sans TM Home. Votre position de lecture et vos favoris se synchronisent au retour de la connexion.');
+   frame.srcdoc=nourDownloadFrame(html);
    host.append(frame);
   }catch{showError('The offline book could not be opened. Check browser storage and refresh the copy in Notebook under Offline.')}
  }
  find('nourOffline').onclick=()=>{render();sheet.showModal()};
+ find('nourDownloadFile').onclick=()=>void downloader?.start(saved?.prefs?.lang);
  find('nourDone').onclick=()=>sheet.close();
  find('nourRetry').onclick=()=>void sync();
  find('nourInstall').onclick=async()=>{

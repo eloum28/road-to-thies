@@ -1,3 +1,4 @@
+import {buildNourFile} from './build-nour-file.mjs';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 const get=f=>fs.readFileSync('src/'+f,'utf8');
@@ -10,7 +11,7 @@ export function buildNour(){
  const unpack=src.slice(src.indexOf('async function nourUnpack('),src.indexOf('async function nourBook('));
  if(!unpack.startsWith('async function nourUnpack('))throw Error('Missing verifier');
  const shared=[clientSettings,edition,get('nour-sync.js'),get('nour-device.js')].join('\n');
- const scripts=[shared,unpack,get('nour-common.js'),get('nour-fullscreen.js'),get('nour-shell.js')].join('\n');
+ const scripts=[shared,unpack,get('nour-common.js'),get('nour-fullscreen.js'),get('nour-download.js'),get('nour-shell.js')].join('\n');
  if(/<\/script/i.test(scripts))throw Error('Unsafe script terminator');
  const css=get('workspace.css').split('/* The reader fits')[1]?.split('*/').slice(1).join('*/');
  if(!css?.includes('#nourFull'))throw Error('Missing toolbar');
@@ -21,6 +22,7 @@ export function buildNour(){
  const worker=shared+'\n'+get('nour-sw.js').replace('__SHELL_SHA__',hash(page));
  const version=hash(page+manifest+JSON.stringify(icons)+worker).slice(0,20);
  fs.mkdirSync('dist/nour',{recursive:true});
+ buildNourFile(edition.split("'")[1],config);
  fs.writeFileSync('dist/nour/index.html',page);
  fs.writeFileSync('dist/nour/manifest.webmanifest',manifest);
  fs.writeFileSync('dist/nour/sw.js',worker.replace('__VERSION__',version));
