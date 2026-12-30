@@ -188,7 +188,7 @@ async function openNour(){
   book.catch(()=>{if(session.book===book)session.book=null});
   const html=await book;
   if(!active()||!session.active())return;
-  if(typeof nourTools==='function')offlineTools=nourTools(dialog,session,active);
+  if(typeof nourTools==='function')offlineTools=nourTools(dialog,session,active,html);
   frame=document.createElement('iframe');
   frame.title='Nour Quran';frame.hidden=true;
   frame.referrerPolicy='no-referrer';
@@ -204,6 +204,7 @@ async function openNour(){
      wait.hidden=true;frame.hidden=false;paint(store);return;
     }
     if(!ready)return;
+    if(m.op==='download-nour')void offlineTools?.download(m.lang);
     if(m.op==='activity')window.tmPin.activity();
     if(m.op==='reading'&&m.reading?.h&&m.reading?.b)store.edit(m.reading);
     if(m.op==='prefs'&&m.prefs)store.setPrefs(m.prefs);
@@ -214,6 +215,6 @@ async function openNour(){
    frame.contentWindow.postMessage({op:'nour-connect',reading:sent,prefs:store.prefs},'*',[channel.port2]);
   };
   timer=setTimeout(failed,25000);
-  frame.srcdoc=html;dialog.append(frame);
+  frame.srcdoc=typeof nourDownloadFrame==='function'?nourDownloadFrame(html):html;dialog.append(frame);
  }catch{failed()}
 }

@@ -27,7 +27,7 @@ if(typeof window!=='undefined'&&location.protocol==='https:'){
  window.addEventListener('online',nourSyncPending);
  void nourSyncPending();
 }
-function nourTools(host,session,active){
+function nourTools(host,session,active,html){
  const launch=host.querySelector('#nourOffline'),store=session.store;
  const identity=nourHash('nour-device/'+session.id);
  const sheet=document.createElement('dialog');
@@ -35,6 +35,7 @@ function nourTools(host,session,active){
  sheet.setAttribute('aria-labelledby','nourSetupTitle');
  let enabled=false,owner,busy=false,seen,settings,closed=false;
  const available=()=>!closed&&active()&&session.active();
+ const downloader=html?nourDownloader(html,available):null;
  function mark(on){
   enabled=on;launch.classList.toggle('isReady',on);
   launch.title=on?'Offline reader and device settings':'Set up offline reading';
@@ -87,6 +88,8 @@ function nourTools(host,session,active){
    filePrompt('Connection failed. Check your internet connection and try again.');
   }
  }
+ const standalone=downloader?'<div class="nourFileChoice">'+action('standalone','Download Nour-Quran.html','nourFileButton')+
+  '<small>Latest standalone file · 8.3 MB · Connect it separately to sync.</small></div>':'';
  const enter='<a class="nourMain" href="/nour/">Open offline reader</a>';
  const revoke=action('revoke','Manage device access','nourPlain');
  function setup(saved,warning=''){
@@ -94,13 +97,13 @@ function nourTools(host,session,active){
    panel('Another account is connected','<p>Remove the previous offline copy in its own account before setting up this browser.</p>');return;
   }
   if(saved&&!saved.revoked&&saved.edition===nourRelease){
-   panel('Available offline',warning+'<p>All 114 surahs and study tools are saved on this device. Open the offline reader to install it or bookmark it for travel.</p>'+
+   panel('Available offline',warning+standalone+'<p>All 114 surahs and study tools are saved on this device. Open the offline reader to install it or bookmark it for travel.</p>'+
     '<p class="nourHint">Your reading position and bookmarks sync automatically. Anyone using this browser profile can open this copy without a PIN.</p>'+
     enter+action('remove','Remove from this device','nourPlain')+revoke);
    return;
   }
   panel(saved?.revoked?'Reconnect Nour':'Read without internet',warning+
-   '<p>Save all 114 surahs, translations, Tajweed, Tafsir and word-by-word meanings on this device. Your bookmarks and reading position will sync when you reconnect.</p>'+
+   standalone+'<p>Enable offline to save all 114 surahs and study tools in this browser. Your reading position and bookmarks will sync automatically.</p>'+
    '<p class="nourHint">Use a personal device. Anyone using this browser profile can read and change your Nour progress without a PIN. The rest of TM Home stays locked.</p>'+
    action('enable',saved?.revoked?'Reconnect this device':saved?'Update offline copy':'Enable offline','nourMain')+
    action('close','Cancel','nourPlain')+(saved&&!saved.pending?action('remove','Remove from this device','nourPlain'):'')+revoke);
@@ -115,12 +118,12 @@ function nourTools(host,session,active){
      await nourUnpack(await NourDevice.book());
      await nourWorker();
     }catch{
-     panel('Check offline files','<p>Connect to the internet and refresh the offline files before travelling. Your reading history will be kept.</p>'+action('enable','Refresh offline files','nourMain')+enter+revoke);return;
+     panel('Check offline files','<p>Connect to the internet and refresh the offline files before travelling. Your reading history will be kept.</p>'+standalone+action('enable','Refresh offline files','nourMain')+enter+revoke);return;
     }
    }
    setup(saved);
   }catch{
-   panel('Storage unavailable','<p>Allow site storage in a regular browser window and try again.</p>');
+   panel('Storage unavailable','<p>Allow site storage in a regular browser window and try again.</p>'+standalone);
   }
  }
  function wait(text){
@@ -202,6 +205,7 @@ function nourTools(host,session,active){
   if(!cmd||busy||!available())return;
   if(cmd==='close'){cancelFile();sheet.close()}
   if(cmd==='connect-file')void connectFile();
+  if(cmd==='standalone')void downloader?.start(store.prefs?.lang);
   if(cmd==='manage')void open();
   if(cmd==='enable')void enable();
   if(cmd==='remove')panel('Remove this copy?','<p>This removes the book and reading data from this browser. Your cloud history stays saved.</p>'+action('confirm-remove','Remove offline copy','nourDanger')+action('manage','Cancel'));
@@ -220,5 +224,5 @@ function nourTools(host,session,active){
   if(!available()||current?.owner!==owner||current.revoked)return;
   mark(current.edition===nourRelease);store.edit(current.reading);mirror(store);
  }).catch(()=>{});
- return {mirror,close(){closed=true;sheet.close();sheet.remove()}};
+ return {mirror,download:lang=>downloader?.start(lang),close(){closed=true;downloader?.close();sheet.close();sheet.remove()}};
 }
