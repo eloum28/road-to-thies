@@ -215,3 +215,48 @@ nav button.category{height:auto;min-height:34px;padding-block:6px;overflow-wrap:
 .danger{margin-right:auto;color:#b22335;width:36px;height:36px}
 .top h1,.hero h2,.route{overflow-wrap:anywhere}
 @media(max-width:680px){.top{gap:5px}.top .primary span{display:none}.top h1{min-width:0}.top .icon{flex-shrink:0}}
+
+/* The default checklist has one column and no workspace sidebar. */
+main.checklist{max-width:816px;margin:0 auto;padding:clamp(24px,5vh,56px) 20px 60px}
+.checkTitle{padding-bottom:20px}
+.checkTitle.scenic{background:#d5efff;position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;padding:22px 30px;border-radius:16px;min-height:126px}
+.checkTitle.scenic:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#d5efff 24%,#d5efffce 42%,transparent 68%),var(--scene) right 49% / 78% auto no-repeat;z-index:-1}
+.checkTitle h1{font-size:clamp(25px,4vw,34px);line-height:1.15;letter-spacing:-1.1px;overflow-wrap:anywhere}
+.scenic h1{max-width:60%}
+.checklist section{margin-top:18px;background:white;padding:0 28px;border-radius:16px;border:1px solid var(--line)}
+.checklist header{padding:20px 0;gap:16px;flex-wrap:wrap}
+.checklist h2{margin-right:auto;font-size:1.26rem}
+.checklist select{max-width:45%;font-size:.94rem;min-height:42px;border:none;text-overflow:ellipsis;color:#495d74}
+.checklist .primary{min-height:42px}
+.checkRow,.justDone,.checkFoot{display:flex;align-items:center;border-top:1px solid var(--line)}
+.tick{flex:none;width:48px;height:52px;margin-left:-12px;color:transparent}
+.tick span{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;border:1.7px solid #9cabbc}
+.tick:hover span,.tick:focus-visible span{color:var(--blue);border-color:var(--blue)}
+.checkName{display:flex;flex:1;min-width:0;justify-content:space-between;text-align:left;gap:20px;line-height:1.45;padding:20px 0;font-size:1.06rem}
+.checkName span,.justDone span{overflow-wrap:anywhere}
+.checkName:hover span{color:var(--blue)}
+.checkName small{font-size:.9rem;color:#5d6b7f;text-align:right;flex:none}
+.checkName .behind{color:#b03530}
+.checkFoot,.justDone{padding:10px 0;gap:10px;color:#586b81;font-size:.94rem}
+.justDone{color:#167856}
+.checkFoot button,.justDone button,.toList{min-height:42px}
+.checkFoot button:last-child,.justDone button{margin-left:auto}
+.nothing{padding:38px 0;text-align:center}
+.moreFields summary{cursor:pointer;color:var(--blue);font-size:.95rem;font-weight:600;padding:6px 0}
+.extraFields{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);padding:16px 0 0}
+@media(max-width:1200px){.toList span{display:none}}
+@media(max-width:680px){
+ main.checklist{padding:16px 12px 40px}
+ .checklist section{padding:0 16px;margin-top:12px}
+ .checklist header{gap:5px;padding:13px 0}
+ .checklist h2{font-size:1.07rem}
+ .checklist select{max-width:38%;font-size:.85rem;padding-left:2px;padding-right:21px;background-position:right center}
+ .checklist .primary{padding:0 10px;gap:3px;font-size:.86rem}
+ .checkTitle.scenic{min-height:92px;padding:18px}
+ .checkTitle.scenic:before{background-size:cover,auto 110%}
+ .checkName{flex-direction:column;align-items:flex-start;gap:5px;padding:14px 0;font-size:1rem}
+ .checkName small{font-size:.84rem;text-align:left}
+ .checkRow{align-items:flex-start}
+ .tick{margin-top:0}
+}
+@media(max-width:370px){.checklist header h2{width:100%}.checklist select{max-width:58%}}
