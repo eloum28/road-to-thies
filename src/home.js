@@ -78,7 +78,7 @@ function homeEntries(includeHidden=false){
  const destination=workspaceDestinations();
  return out.filter(l=>includeHidden||!l.hidden).concat(homeLinks().map(l=>{
   const url=destination(l);
-  return {...l,url,custom:true,glyph:url==='#what-if'?'calculator':url==='#solar'?'solar':isNourShortcut(l)?'book':'link'};
+  return {...l,url,custom:true,glyph:url==='#what-if'?'calculator':url==='#solar'?'solar':isNourShortcut(l)?'book':isTmBudgetShortcut(l)?'wallet':'link'};
  }));
 }
 function homeHref(url){
