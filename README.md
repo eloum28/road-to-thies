@@ -134,7 +134,9 @@ The app is a monthly estimate. Exact withdrawal eligibility, taxes, and the avai
 
 Tap the surah name at the top of any chapter, Tafsir or word-by-word view. The three wheels start at the verse you are viewing. Swipe, use a mouse wheel, tap a row or type into the fields. You can search by surah name in Arabic, English or French, or by number. Each wheel supports arrow keys, Page Up, Page Down, Home and End.
 
-Choosing another surah starts at its first ayah. Selecting an ayah updates the page, and choosing a new page selects the first ayah that starts there. **Go to Surah** opens the selected verse. **Go to Tafsir** opens your preferred commentary without moving your reading position. Close to return or choose **Read verse** to continue from the selected passage. This also works offline.
+Choose the surah, then the ayah in the middle column. The page updates automatically. Choosing a different page selects the first ayah that starts there. Retyping the current surah or page keeps the ayah you picked.
+
+Tap the button showing your destination, for example **Go to 3:135**. The selected ayah appears just below the toolbar, which shows the same reference. This works even for the first and last ayahs. **Go to Tafsir** opens your preferred commentary without moving your reading position. Close to return or choose **Read verse** to continue from that ayah. These controls also work offline.
 
 ## Studying a passage with ChatGPT
 

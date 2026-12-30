@@ -23,8 +23,51 @@ function jumpTarget(s,v,key,n){
  if(!Number.isInteger(n)||n<1)return null;
  if(key==='surah'&&n<=M.length)return [n,n===s?v:1];
  if(key==='ayah'&&n<=COUNTS[s-1])return [s,n];
- if(key==='page'&&n<=groups.pages.length)return groups.pages[n-1];
+ if(key==='page'&&n<=groups.pages.length)return M[s-1].pages[v-1]===n?[s,v]:groups.pages[n-1];
  return null
+}
+
+// A deliberate verse jump should skip the introduction even for ayah 1.
+// Ordinary chapter opens still show the title and study controls.
+let jumpAnchor=null,jumpObserver=null;
+function releaseJump(){
+ if(!jumpAnchor)return;
+ jumpObserver?.disconnect();
+ removeEventListener('resize',reflowJump);
+ jumpAnchor=null
+}
+function positionJump(el){
+ const verses=$('verses'),bar=$('readerbar').getBoundingClientRect();
+ const top=bar.bottom+15,rect=el.getBoundingClientRect();
+ const end=verses.nextElementSibling.getBoundingClientRect();
+ // The last ayah needs enough room below it to reach the sticky toolbar.
+ const padding=Math.max(70,Math.ceil(innerHeight-top-(end.bottom-rect.top))+1);
+ const y=scrollY+rect.top-top;
+ verses.parentElement.style.paddingBottom=padding+'px';
+ scrollTo(0,Math.max(0,y))
+}
+function reflowJump(){
+ if(!jumpAnchor)return;
+ if(manualScroll||auto||!jumpAnchor.isConnected||jumpAnchor!==$('v'+current[1])){
+  releaseJump();return
+ }
+ if(!sheet.open)align()
+}
+function jumpRead(s,v){
+ navigate('read',s,v);
+ const el=$('v'+v);
+ if(!el?.isConnected)return;
+ jumpAnchor=el;
+ el.classList.add('jump-target');
+ align();
+ // Reflow after the keyboard closes, the font loads or the device rotates.
+ // Stop following the target as soon as the reader starts scrolling.
+ addEventListener('resize',reflowJump);
+ if(typeof ResizeObserver==='function'){
+  jumpObserver??=new ResizeObserver(reflowJump);
+  jumpObserver.observe($('verses'));
+  jumpObserver.observe($('readerbar'))
+ }
 }
 
 // Native kinetic scrolling and scroll snapping work offline. Duplicate edge
@@ -115,11 +158,12 @@ function jump(){
   <small id="jumpInfo" role="status" aria-live="polite"></small>
   <div class="jump-actions">
    <button type="button" class="linebtn" id="jumpTafsir">${t('Go to Tafsir','Voir le tafsir')}</button>
-   <button type="button" class="primary" id="jumpGo">${t('Go to Surah','Lire la sourate')}</button>
+   <button type="button" class="primary" id="jumpGo"></button>
   </div>
  </div>`);
  const form=$('jumpForm'),info=$('jumpInfo'),read=$('jumpGo'),tafsir=$('jumpTafsir');
  const inputs={},wheels={};
+ let editStart;
  const limits=()=>({surah:M.length,ayah:COUNTS[s-1],page:groups.pages.length});
  function refresh(editing,rolling){
   const chapter=M[s-1],i=v-1,max=limits(),values={surah:s,ayah:v,page:chapter.pages[i]};
@@ -130,18 +174,24 @@ function jump(){
    wheels[key](values[key],max[key],key===rolling)
   }
   read.disabled=tafsir.disabled=false;
+  read.textContent=t('Go to ','Aller à ')+s+':'+v;
   info.textContent=`${s}:${v} · Juz ${chapter.juz[i]} · Hizb ${chapter.hizb[i]} · Ruku ${chapter.ruku[i]}`
  }
  function select(key,n,editing=false,rolling=false){
-  const next=jumpTarget(s,v,key,n);
+  // Resolve every prefix against the selection before typing. For example,
+  // entering page 50 must not lose the chosen ayah while previewing page 5.
+  const [fromS,fromV]=editing&&editStart?.key===key?editStart.ref:[s,v];
+  const next=jumpTarget(fromS,fromV,key,n);
   if(!next){
    inputs[key].setAttribute('aria-invalid','true');
    read.disabled=tafsir.disabled=true;
+   read.textContent=t('Go to ayah','Aller au verset');
    info.textContent=key==='surah'?t('Enter a surah name or 1–114.','Saisissez une sourate ou 1–114.'):
     t('Enter a number from 1 to ','Saisissez un nombre de 1 à ')+limits()[key]+'.';
    return
   }
   [s,v]=next;
+  if(!editing&&editStart)editStart.ref=[s,v];
   refresh(editing?key:null,rolling?key:null)
  }
  for(const [key,id] of fields){
@@ -149,9 +199,13 @@ function jump(){
   const wheel=form.querySelector('[data-wheel="'+key+'"]');
   wheels[key]=jumpWheel(wheel,n=>key==='surah'?n+'. '+M[n-1].name:String(n),
    (n,rolling)=>select(key,n,false,rolling));
-  input.onfocus=()=>input.select();
+  input.onfocus=()=>{editStart={key,ref:[s,v]};input.select()};
+  input.onblur=()=>{editStart=null};
   input.oninput=()=>{
-   if(key==='surah'&&!input.value.trim()){refresh();return}
+   if(key==='surah'&&!input.value.trim()){
+    if(editStart?.key===key)[s,v]=editStart.ref;
+    refresh();return
+   }
    select(key,key==='surah'?jumpSurah(input.value):jumpNumber(input.value),true)
   }
  }
@@ -161,7 +215,7 @@ function jump(){
    e.preventDefault();read.click()
   }
  };
- read.onclick=()=>navigate('read',s,v);
+ read.onclick=()=>jumpRead(s,v);
  tafsir.onclick=()=>{
   studyPanel(s,v,'tafsir');
   sheet.querySelector('.title button')?.focus({preventScroll:true})
