@@ -8,6 +8,32 @@ if(typeof ResizeObserver==='function'){
   document.documentElement.style.setProperty('--controls-height',Math.ceil(entry.contentRect.height)+'px')
  }).observe(readingControls)
 }
+function setScrollSpeed(value){
+ const slider=$('scrollSpeed');
+ pref.speed=Number.isInteger(value)?Math.max(6,Math.min(102,value)):24;
+ slider.value=String(pref.speed);
+ slider.setAttribute('aria-valuetext',pref.speed+t(' pixels per second',' pixels par seconde'));
+ $('pace').textContent=pref.speed+' px/s'
+}
+function mountScrollSpeed(){
+ readingControls.insertAdjacentHTML('afterbegin',`<div id="auto" class="auto row">
+  ${tool('slower','minus',t('Slower','Ralentir'))}
+  <div class="rc-position">
+   <label for="scrollSpeed" class="rc-heading"><strong>${t('Auto-scroll','Défilement')}</strong><span id="pace"></span></label>
+   <input type="range" id="scrollSpeed" min="6" max="102" step="1"
+    aria-label="${t('Auto-scroll speed','Vitesse de défilement')}">
+  </div>
+  ${tool('faster','plus',t('Faster','Accélérer'))}
+  ${tool('stop','pause',t('Pause auto-scroll','Suspendre le défilement'))}
+ </div>`);
+ const slider=$('scrollSpeed');
+ setScrollSpeed(pref.speed);
+ // The animation reads pref.speed every frame. Persist just the final choice.
+ slider.oninput=()=>setScrollSpeed(slider.valueAsNumber);
+ slider.onchange=()=>put('prefs',pref);
+ slider.onkeydown=e=>{if(e.key!=='Escape')e.stopPropagation()};
+ slider.addEventListener('touchmove',event=>event.stopPropagation(),{passive:true})
+}
 paths.headphones='M3 15v-3a9 9 0 0 1 18 0v3M3 14a2 2 0 0 1 2-2h2a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2ZM21 14a2 2 0 0 0-2-2h-2a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2a2 2 0 0 0 2-2Z';
 paths.reciterPlay='M6 4v16l14-8Z';
 const reciterTitle=()=>t('My reciter','Mon récitateur');

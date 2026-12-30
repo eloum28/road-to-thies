@@ -58,7 +58,7 @@ pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
  manual:add('manualScroll=true;freezeUntil=0','releaseJump();'),
  landing:add('if(v===1)scrollTo(0,0);','if(el===jumpAnchor)positionJump(el);\n else '),
  automatic:add('let stamp=performance.now(),y=scrollY;','releaseJump();\n '),
- scrollBar:["page.insertAdjacentHTML('beforeend',",null,"readingControls.insertAdjacentHTML('afterbegin',"],
+ scrollBar:["page.insertAdjacentHTML('beforeend',","function tick(now)","mountScrollSpeed();\n "],
  scrollTouch:["e.target.closest('#auto')",null,"e.target.closest('#readingControls, [data-act=auto]')"],
  redraw:add('dismissWord();stopAuto();setStyle();drawHead();','releaseJump();\n '),
  sample:['  content=`<div class="preview"><p class="ar"', '   <div class="settings-switch">', '  content=verseSizeControls()+scriptChoices()+`\n'],
@@ -73,6 +73,7 @@ pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
  license:['${esc(LICENSES)}',null,'${esc(LICENSES+"\\n\\n"+'+JSON.stringify(fontLicense)+')}'],
  action:add(" if(['home','recent','saved','read'].includes(a))", " if(a==='reciter'){openReciter(view==='read'?current[0]:null);return}\n if(a==='recordings'){audioPanel(current[0]||1);return}\n if(a==='tafBook'||a==='tafDefault'){tafAction(a,b);return}\n if(a==='ask'||a==='askTafsir'){askChat(s,v,a==='askTafsir');return}\n"),
  returnVerse:["if(a==='returnVerse'){navigate('read',s,v);return}",null,"if(a==='returnVerse'){jumpRead(s,v);return}"],
+ scrollStep:["if(a==='faster'||a==='slower'){","if(a==='verse')","if(a==='faster'||a==='slower'){setScrollSpeed(pref.speed+(a==='faster'?6:-6));put('prefs',pref);return}\n "],
  removeTip:["addEventListener('resize',positionWord);","document.addEventListener('click',e=>{",''],
  sizeInput:[" if(n.id==='arabic'||n.id==='latin'||n.id==='glossSize'){","document.addEventListener('focusin'",` if(['arabic','latin','glossSize','tafSize'].includes(n.id)){
    pref[n.id]=+n.value;put('prefs',pref);setStyle();
@@ -87,7 +88,7 @@ export const studyReader='const nourAskEdits='+JSON.stringify(Object.values(askE
 
 export function buildNourFile(edition,config){
  const source='a553760487f7889b7d4ac336f0f54bbfeccbdfb0cfd3c9d8c26c5469901790cb';
- const version='1.12.1';
+ const version='1.12.2';
  const {url,publishableKey}=config;
  if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||!/^sb_publishable_[\w.-]+$/.test(publishableKey))throw Error('Invalid reader configuration');
  const sections=read('js.tpl').replace('__FILE_CONFIG__',()=>JSON.stringify({url,publishableKey})).split(/^\/\/ @file (\w+)\n/gm);
@@ -136,7 +137,7 @@ export function buildNourFile(edition,config){
  changes.push(askEdits.returnVerse);
  replace("if(a==='focus'){focus=!focus;draw();afterDraw();return}","if(a==='focus'){await toggleScreen();return}");
  insert(" if(a==='export')",parts.actions);
- changes.push(askEdits.removeTip,askEdits.sizeInput);
+ changes.push(askEdits.scrollStep,askEdits.removeTip,askEdits.sizeInput);
  replace("if(view==='read'){if(focus)act('focus');else goBack()}","if(focus){e.preventDefault();leaveScreen();return}\n   if(view==='read')goBack()");
  change("document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAuto()",'</script>',parts.boot);
  const payload={format:1,edition,source,version,changes,wordPackHash};

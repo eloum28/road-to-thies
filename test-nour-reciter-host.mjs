@@ -131,6 +131,38 @@ assert.equal(plan(complete,new Map(repeated.tracks)).tracks.length,0);
 assert.doesNotMatch(ui+source,/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|cloudClient|localStorage)\b/);
 console.log('Numbered MP3 import, repeated folders, saved tracks and local-only handling passed.');
 
+// Scrolling updates immediately. Save on release and keep the range, visible
+// speed and accessible value in step when the buttons reach either limit.
+{
+ const pref={speed:24},pace={},saved=[];
+ const slider={setAttribute(key,value){this[key]=value},addEventListener(){}};
+ const readingControls={insertAdjacentHTML(where,markup){
+  assert.equal(where,'afterbegin');
+  assert.match(markup,/id="scrollSpeed" min="6" max="102" step="1"/);
+ }};
+ const controls=ui.slice(ui.indexOf('function setScrollSpeed('),ui.indexOf('paths.headphones='));
+ const set=vm.runInNewContext(controls+'\nmountScrollSpeed();setScrollSpeed',{
+  readingControls,pref,t:en=>en,tool:()=>'',put:(key,value)=>saved.push([key,value.speed]),
+  $:id=>({scrollSpeed:slider,pace})[id]
+ });
+ assert.equal(slider.value,'24');
+ slider.valueAsNumber=37;
+ slider.oninput();
+ assert.equal(pref.speed,37);
+ assert.equal(pace.textContent,'37 px/s');
+ assert.equal(slider['aria-valuetext'],'37 pixels per second');
+ assert.equal(saved.length,0);
+ slider.onchange();
+ assert.deepEqual(saved,[['prefs',37]]);
+ set(101+6);
+ assert.equal(slider.value,'102');
+ assert.equal(pace.textContent,'102 px/s');
+ set(7-6);
+ assert.equal(slider.value,'6');
+ assert.equal(pref.speed,6);
+ console.log('Auto-scroll slider updates, saved speed and button limits passed.');
+}
+
 // Exercise the mini player with a long track and simulated native range events.
 {
  const player={currentTime:49,duration:NaN,paused:false},times={},saved=[];
