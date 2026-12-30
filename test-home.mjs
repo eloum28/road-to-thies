@@ -613,3 +613,48 @@ assert.equal(anchor.href,undefined);
 assert.doesNotMatch(roadmap.notebookView(),/chatgpt\.site/);
 assert.equal(nodes['#page'].innerHTML,page);
 console.log('Nour opens from Home, My apps and Notebook and follows private shortcut changes.');
+
+// The account owns the one shortcut. Both notebook tools must coexist,
+// including when a different device adds or removes a link during editing.
+const journalURL='https://tm-budget-demo.example.chatgpt.site/';
+const journalShortcut={label:'TM Budget',group:'Quick',url:journalURL};
+const journalID='link-12ab34cd-1234-43aa-a001-123456789abc';
+const journalAnchor=nodes['#noteTmBudget']={hidden:true,removeAttribute(k){delete this[k]}};
+roadmap.tmBudgetButton=ctx.tmBudgetButton;
+ctx.cloudUser={id:'reader-check'};
+ctx.workspacePaint();
+assert.equal(journalAnchor.hidden,true);
+assert.equal(journalAnchor.href,undefined);
+ctx.fixtureConfig[journalID]=journalShortcut;
+ctx.workspacePaint();
+assert.equal(journalAnchor.hidden,false);
+assert.equal(journalAnchor.href,journalURL);
+assert.equal(anchor.href,reader);
+const journalEntry=ctx.homeEntries().find(l=>l.id===journalID);
+assert.equal(journalEntry.glyph,'wallet');
+for(const html of [ctx.homeShortcut(journalEntry),ctx.workspaceQuickLinks(),roadmap.notebookView()]){
+ assert.equal(html.split('href="'+journalURL+'"').length,2);
+ assert.match(html,/target="_blank" rel="noopener noreferrer"/);
+ assert.match(html,/TM Budget/);
+}
+assert.match(roadmap.notebookView(),/id="noteTmBudget" data-hosted/);
+assert.ok(roadmap.notebookView().includes('href="'+reader+'"'));
+for(const change of [{group:'Tools'},{url:journalURL+'?code=x'},{url:journalURL+'anything'},
+ {url:'https://tm-budget-demo.example.chatgpt.site.invalid/'},{url:reader},{deleted:true}]){
+ ctx.fixtureConfig[journalID]={...journalShortcut,...change};
+ ctx.workspacePaint();
+ assert.equal(journalAnchor.hidden,true);
+ assert.equal(journalAnchor.href,undefined);
+}
+ctx.fixtureConfig[journalID]=journalShortcut;
+ctx.window.tmPin.locked=true;
+assert.equal(ctx.tmBudgetLink(),'');
+ctx.window.tmPin.locked=false;
+assert.equal(ctx.tmBudgetLink(),journalURL);
+ctx.cloudUser={id:'another-account'};
+ctx.workspacePaint();
+assert.equal(journalAnchor.hidden,true);
+assert.equal(journalAnchor.href,undefined);
+assert.doesNotMatch(roadmap.notebookView(),/chatgpt\.site/);
+assert.equal(nodes['#page'].innerHTML,page);
+console.log('TM Budget uses the same private shortcut on Home, My apps and Notebook.');

@@ -63,6 +63,19 @@ function nourButton(){
  const nour=nourLink();
  return '<a id="noteNour" data-hosted target="_blank" rel="noopener noreferrer" aria-label="Open Nour Quran in a new tab"'+(nour?' href="'+escapeHTML(nour)+'"':' hidden')+'>'+icon('book',20)+'Nour Quran'+icon('external',16)+'</a>';
 }
+// The budget journal is a separate app. Keep its address in account settings
+// and leave the built-in My Budget route and the current note untouched.
+function isTmBudgetShortcut(link){
+ return link.group==='Quick'&&/^https:\/\/tm-budget(?:-[a-z0-9-]+)?\.[a-z0-9-]+\.chatgpt\.site\/$/i.test(link.url);
+}
+function tmBudgetLink(){
+ if(!window.tmPin||window.tmPin.locked||!cloudUser?.id||homeState?.id!==cloudUser.id)return '';
+ return homeLinks().find(isTmBudgetShortcut)?.url||'';
+}
+function tmBudgetButton(){
+ const url=tmBudgetLink();
+ return '<a id="noteTmBudget" data-hosted target="_blank" rel="noopener noreferrer" aria-label="Open TM Budget in a new tab"'+(url?' href="'+escapeHTML(url)+'"':' hidden')+'>'+icon('wallet',20)+'TM Budget'+icon('external',16)+'</a>';
+}
 // Resolve the account's calculator once per list. Keep stored bookmarks intact for Customize.
 function workspaceDestinations(){
  const calculator=typeof whatIfLink==='function'&&whatIfLink();
@@ -99,12 +112,13 @@ function workspacePaint(){
  workspaceHeader();workspaceNav();
  // Settings can arrive after the notebook mounts. Keep the live editor and its selection.
  $('#freeform')?.restorePen?.();
- const nour=$('#noteNour');
- if(nour){
-  const url=nourLink();
-  if(url)nour.href=url;
-  else nour.removeAttribute('href');
-  nour.hidden=!url;
+ for(const [selector,link] of [['#noteNour',nourLink],['#noteTmBudget',tmBudgetLink]]){
+  const anchor=$(selector);
+  if(!anchor)continue;
+  const url=link();
+  if(url)anchor.href=url;
+  else anchor.removeAttribute('href');
+  anchor.hidden=!url;
  }
  const solar=$('#noteSolar');
  if(solar)solar.hidden=typeof solarLinked!=='function'||!solarLinked();
