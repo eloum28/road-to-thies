@@ -2,12 +2,12 @@
 (()=>{
  const find=id=>document.getElementById(id);
  const host=find('nourApp'),cover=find('nourCover'),status=find('nourStatus'),sheet=find('nourSetup');
- let downloader,saved,port,frame,install,releaseFull,scheduled,retry=4000,syncing=false,rerun=false;
+ let downloader,saved,port,frame,install,releaseFull,closeAudio,scheduled,retry=4000,syncing=false,rerun=false;
  let writes=Promise.resolve(),failedToSave=false,ready=false,saveCount=0,lastSent,err=false,editionReady=false;
  const online=()=>navigator.onLine!==false;
  function showError(message){
   ready=false;downloader?.close();clearTimeout(scheduled);
-  port?.close();frame?.remove();releaseFull?.();
+  port?.close();closeAudio?.();frame?.remove();releaseFull?.();
   find('nourFull').hidden=true;find('nourOffline').hidden=true;cover.hidden=false;
   find('nourMessage').textContent=message;
   find('nourStart').hidden=false;status.textContent='Setup required';
@@ -103,13 +103,14 @@
     if(port||!frame.isConnected)return;
     const channel=new MessageChannel();
     port=channel.port1;
-    port.onmessage=({data})=>{
+    port.onmessage=({data,ports})=>{
      if(data?.op==='ready'&&!ready){
       clearTimeout(timeout);
       ready=true;cover.hidden=true;frame.hidden=false;find('nourOffline').hidden=false;
       render();void sync();return;
      }
      if(!ready||!saved)return;
+     if(data?.op==='audio-connect'&&ports?.length===1&&!closeAudio)closeAudio=nourAudioHub(ports[0]);
      if(data?.op==='download-nour')void downloader.start(data.lang);
      if(data?.op==='reading'&&data.reading?.h&&data.reading?.b)edit({reading:data.reading});
      if(data?.op==='prefs'&&data.prefs)edit({prefs:data.prefs});

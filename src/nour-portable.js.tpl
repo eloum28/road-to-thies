@@ -296,6 +296,7 @@ function offline(keep=false){
  panel('offline',t('Offline reading','Lecture hors ligne'),`<div class="block backup-note">
  <h3 class="row">${icon('check',21)}${t('All 114 surahs available','Les 114 sourates sont disponibles')}</h3>
  <p>${t('Read the Quran, both translations, Tajweed, word meanings, Al-Mukhtaṣar, Ma’arif al-Qur’an and Ibn Kathir without an internet connection.','Le Coran, les deux traductions, le tajwid, le mot à mot et les tafsirs Al-Mukhtaṣar, Ma’arif al-Qur’an et Ibn Kathir sont accessibles sans connexion.')}</p></div>
+ ${audioEntry()}
  <div class="block" id="notebook-sync">${linkMarkup()}</div>
 
 // @file link

@@ -141,7 +141,7 @@ async function openNour(){
  const wait=dialog.querySelector('.nourWait'),message=wait.querySelector('p'),
    meter=wait.querySelector('progress'),retry=wait.querySelector('button'),status=dialog.querySelector('#nourStatus');
  const releaseFull=typeof nourFullscreen==='function'?nourFullscreen(dialog,dialog.querySelector('#nourFull')):null;
- let session,port,timer,frame,offlineTools,ready=false,stopped=false,sent;
+ let session,port,timer,frame,offlineTools,closeAudio,ready=false,stopped=false,sent;
  const active=()=>!stopped&&dialog.open&&dialog.isConnected&&view==='roadmap'&&nourAllowed(id);
  function back(){
   if(location.hash==='#nour')history.replaceState(history.state,'','#roadmap');
@@ -149,7 +149,7 @@ async function openNour(){
  }
  function cleanup(){
   if(stopped)return;
-  stopped=true;clearTimeout(timer);port?.close();releaseFull?.();offlineTools?.close();
+  stopped=true;clearTimeout(timer);port?.close();closeAudio?.();releaseFull?.();offlineTools?.close();
   if(frame){frame.onload=null;frame.remove()}
   if(session?.paint===paint)session.paint=null;
   if(session?.store.pending&&session.active())void session.store.sync();
@@ -201,13 +201,14 @@ async function openNour(){
    if(!active()||port||!session.active())return;
    const channel=new MessageChannel();
    port=channel.port1;
-   port.onmessage=({data:m})=>{
+   port.onmessage=({data:m,ports})=>{
     if(!active()||!session.active()||!m)return;
     if(m.op==='ready'&&!ready){
      ready=true;clearTimeout(timer);
      wait.hidden=true;frame.hidden=false;paint(store);return;
     }
     if(!ready)return;
+    if(m.op==='audio-connect'&&ports?.length===1&&!closeAudio)closeAudio=nourAudioHub(ports[0]);
     if(m.op==='download-nour')void offlineTools?.download(m.lang);
     if(m.op==='activity')window.tmPin.activity();
     if(m.op==='reading'&&m.reading?.h&&m.reading?.b)store.edit(m.reading);

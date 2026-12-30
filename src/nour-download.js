@@ -2,6 +2,8 @@
 // copy can request a download over its existing private message channel.
 function nourDownloadFrame(html){
  html=nourApplyEdits(html,nourAskEdits);
+ html=html.replace('const port=event.ports[0],initial=event.data;',match=>match+
+  "\nconst connectRecordings=target=>port.postMessage({op:'audio-connect'},[target]);");
  const start=html.indexOf('function offline(keep=false){');
  const backup=html.indexOf('<div class="block"><h3>${t(\'Reading backup\'',start);
  const action="if(a==='offline'){offline();return}";
@@ -11,7 +13,7 @@ function nourDownloadFrame(html){
  <h3 class="row">\${icon('book')}\${t('Standalone reader','Lecteur autonome')}</h3>
  <p>\${t('Save all 114 surahs, three tafsirs, translations and study tools in one file. Open it without internet or a TM Home sign-in.','Enregistrez les 114 sourates, les trois tafsirs, les traductions et les outils d’étude dans un fichier à ouvrir sans Internet ni connexion à TM Home.')}</p>
  \${btn('download-nour',t('Download Nour-Quran.html','Télécharger Nour-Quran.html'),'primary','download')}
- <small>\${t('About 20 MB · Includes offline word analysis.','Environ 20 Mo · Analyse des mots hors ligne incluse.')}</small></div>`;
+ <small>\${t('About 20 MB · Audio downloads separately.','Environ 20 Mo · Audio à télécharger séparément.')}</small></div>\${audioEntry()}`;
  return html.slice(0,start)+menu+html.slice(backup).replace(action,action+
   "\n if(a==='download-nour'){port.postMessage({op:'download-nour',lang:pref.lang});return}");
 }
@@ -75,7 +77,7 @@ async function nourLatestFile(html,signal,tafsir,prefs){
  });
  if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))throw Error('network');
  const raw=await response.text();
- if(!raw.length||raw.length>256000||signal.aborted)throw Error('network');
+ if(!raw.length||raw.length>350000||signal.aborted)throw Error('network');
  const recipe=JSON.parse(raw);
  const file=await nourCompileFile(html,recipe,tafsir,prefs);
  if(signal.aborted)throw Error('network');

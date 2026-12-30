@@ -7,6 +7,8 @@ const read=name=>readFileSync('src/nour-portable.'+name,'utf8');
 // Same ordered changes in the hosted reader and in builds requested from
 // older tabs. Only UI code is included in this release, never the open passage.
 const add=(at,content)=>[at,at,content];
+const audio=part=>readFileSync('src/nour-audio-'+part+'.js','utf8');
+export const audioHost='const nourRecordingIndex='+readFileSync('src/nour-audio-index.json','utf8').trim()+';\n'+audio('source')+'\n'+audio('host')+'\n';
 // The isolated frame and standalone file both need the font without a network.
 const madinah=readFileSync('src/nour-madinah.woff2');
 const scriptCSS=readFileSync('src/nour-script.css','utf8').replace('__MADINAH_FONT__',madinah.toString('base64'));
@@ -29,7 +31,7 @@ pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
  marked:['const token=paintArabic(text,a,b,ranges)',null,'const token=scriptWord(text.slice(a,b),paintArabic(text,a,b,ranges))'],
  code:add('function studyTools()',readFileSync('src/nour-ask.js','utf8')+'\n'),
  pack:add('let activeWord=null;',wordPack),
- analysis:['let activeWord=null;','const khattab=',readFileSync('src/nour-morph.js','utf8')+'\n'+readFileSync('src/nour-word.js','utf8')+'\n'],
+ analysis:['let activeWord=null;','const khattab=',audio('ui')+'\n'+readFileSync('src/nour-morph.js','utf8')+'\n'+readFileSync('src/nour-word.js','utf8')+'\n'],
  tafsir:['function externalTafsir(s,v){','function adjacent(',readFileSync('src/nour-tafsir.js','utf8')+'\n'],
  body:[' const dt=chapterStudy(s),words=kind===',' const opts={en:'," const words=kind==='onewords',lang=words?wordLang():tafLang();\n"],
  passage:[' `<div class="ar taf-verse"',' const nav=[-1,1]'," tafReading(s,v,selector);\n"],
@@ -41,7 +43,8 @@ pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
  if(el&&sheet.open===sheet.contains(el)){e.stopPropagation();wordTip(el)}
 }
 `],
- key:[" if(e.key==='Escape'&&activeWord)"," const el=e.target.closest('[data-word]')",` if(activeWord){
+ key:[" if(e.key==='Escape'&&activeWord)"," const el=e.target.closest('[data-word]')",` if(document.getElementById('audioPanel'))return;
+ if(activeWord){
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();dismissWord()}
   return
  }
@@ -63,7 +66,7 @@ pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
  jump:['function jump(){','function credits(){',readFileSync('src/nour-jump.js','utf8')+'\n'],
  credits:add('<div class="block"><h3>${wbName()}</h3>', '${tafCredits()}${wordCredits()}'),
  license:['${esc(LICENSES)}',null,'${esc(LICENSES+"\\n\\n"+'+JSON.stringify(fontLicense)+')}'],
- action:add(" if(['home','recent','saved','read'].includes(a))", " if(a==='tafBook'||a==='tafDefault'){tafAction(a,b);return}\n if(a==='ask'||a==='askTafsir'){askChat(s,v,a==='askTafsir');return}\n"),
+ action:add(" if(['home','recent','saved','read'].includes(a))", " if(a==='recordings'){audioPanel(current[0]||1);return}\n if(a==='tafBook'||a==='tafDefault'){tafAction(a,b);return}\n if(a==='ask'||a==='askTafsir'){askChat(s,v,a==='askTafsir');return}\n"),
  returnVerse:["if(a==='returnVerse'){navigate('read',s,v);return}",null,"if(a==='returnVerse'){jumpRead(s,v);return}"],
  removeTip:["addEventListener('resize',positionWord);","document.addEventListener('click',e=>{",''],
  sizeInput:[" if(n.id==='arabic'||n.id==='latin'||n.id==='glossSize'){","document.addEventListener('focusin'",` if(['arabic','latin','glossSize','tafSize'].includes(n.id)){
@@ -79,7 +82,7 @@ export const studyReader='const nourAskEdits='+JSON.stringify(Object.values(askE
 
 export function buildNourFile(edition,config){
  const source='a553760487f7889b7d4ac336f0f54bbfeccbdfb0cfd3c9d8c26c5469901790cb';
- const version='1.10.1';
+ const version='1.11.0';
  const {url,publishableKey}=config;
  if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||!/^sb_publishable_[\w.-]+$/.test(publishableKey))throw Error('Invalid reader configuration');
  const sections=read('js.tpl').replace('__FILE_CONFIG__',()=>JSON.stringify({url,publishableKey})).split(/^\/\/ @file (\w+)\n/gm);
@@ -95,13 +98,13 @@ export function buildNourFile(edition,config){
  const replace=(a,b)=>change(a,null,b);
  const insert=(a,b)=>change(a,a,b);
  const endpoints=['sync','remove'].map(action=>url+'/rest/v1/rpc/nour_device_'+action);
- replace("connect-src 'none'",'connect-src '+endpoints.join(' '));
+ replace("connect-src 'none'",'connect-src '+endpoints.join(' ')+' https://huggingface.co/datasets/quranhive/quran_word_by_word_audio/ https://*.hf.co');
  const icon=readFileSync('src/nour-icon.svg').toString('base64');
  change('<link rel="icon" href="data:', '\n', '<link rel="icon" href="data:image/svg+xml;base64,'+icon+'">');
  changes.push(askEdits.style);
  insert('</style>','\n'+read('css'));
  change('function receiveNour(event){','const $=id=>','');
- change('// Only preferences and reading state cross the channel.','const fr=()=>',parts.local);
+ change('// Only preferences and reading state cross the channel.','const fr=()=>',parts.local+audioHost+'const connectRecordings=nourAudioHub;\n');
  changes.push(askEdits.sizes);
  change('function statusMarkup()','function drawHead()',parts.controls);
  replace("${tool('prefs','settings',t('Settings','Réglages'))}","${tool('prefs','settings',t('Settings','Réglages'))}${view==='read'?'':screenControl()}");
