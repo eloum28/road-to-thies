@@ -46,7 +46,7 @@ for(const name of ['model','ui','calendar-model','calendar','workspace-store','w
 }
 
 // A new hosted profile must not mount a guest page before authentication.
-for(const route of ['','#roadmap','#budget','#calendar','#apps','#overview','#invest','#solar','#what-if']){
+for(const route of ['','#roadmap','#budget','#calendar','#apps','#overview','#invest','#solar','#what-if','#tm-budget']){
  location.hash=route;ctx.render();
  assert.equal(nodes['#tmHeader'].innerHTML,undefined);
  assert.equal(nodes['#page'].innerHTML,undefined);
@@ -619,42 +619,69 @@ console.log('Nour opens from Home, My apps and Notebook and follows private shor
 const journalURL='https://tm-budget-demo.example.chatgpt.site/';
 const journalShortcut={label:'TM Budget',group:'Quick',url:journalURL};
 const journalID='link-12ab34cd-1234-43aa-a001-123456789abc';
-const journalAnchor=nodes['#noteTmBudget']={hidden:true,removeAttribute(k){delete this[k]}};
+const journalButton=nodes['#noteTmBudget']={hidden:true};
+let journalOpen=false,readyCalls=0;
+ctx.dismissTmBudget=()=>{journalOpen=false};
+ctx.tmBudgetReady=()=>{readyCalls++};
+roadmap.openTmBudget=()=>{journalOpen=true};
 roadmap.tmBudgetButton=ctx.tmBudgetButton;
 ctx.cloudUser={id:'reader-check'};
 ctx.workspacePaint();
-assert.equal(journalAnchor.hidden,true);
-assert.equal(journalAnchor.href,undefined);
+assert.equal(journalButton.hidden,true);
+readyCalls=0;
 ctx.fixtureConfig[journalID]=journalShortcut;
 ctx.workspacePaint();
-assert.equal(journalAnchor.hidden,false);
-assert.equal(journalAnchor.href,journalURL);
+assert.equal(readyCalls,1);
+assert.equal(journalButton.hidden,false);
+assert.equal(journalButton.href,undefined);
 assert.equal(anchor.href,reader);
 const journalEntry=ctx.homeEntries().find(l=>l.id===journalID);
 assert.equal(journalEntry.glyph,'wallet');
-for(const html of [ctx.homeShortcut(journalEntry),ctx.workspaceQuickLinks(),roadmap.notebookView()]){
- assert.equal(html.split('href="'+journalURL+'"').length,2);
- assert.match(html,/target="_blank" rel="noopener noreferrer"/);
+assert.equal(journalEntry.url,'#tm-budget');
+assert.equal(ctx.homeLinks().find(l=>l.id===journalID).url,journalURL);
+for(const html of [ctx.homeShortcut(journalEntry),ctx.workspaceQuickLinks(),ctx.homeRow(journalEntry)]){
+ assert.match(html,/href="#tm-budget"[^>]*>/);
+ assert.doesNotMatch(html,/<a[^>]*href="#tm-budget"[^>]*target=|tm-budget-demo/);
  assert.match(html,/TM Budget/);
 }
-assert.match(roadmap.notebookView(),/id="noteTmBudget" data-hosted/);
+assert.match(ctx.workspaceQuickLinks(),/Open budget/);
+assert.match(roadmap.notebookView(),/<button [^>]*id="noteTmBudget" data-hosted data-act="note-tm-budget" aria-haspopup="dialog">/);
+assert.doesNotMatch(roadmap.notebookView(),/tm-budget-demo|TM Budget in a new tab/);
 assert.ok(roadmap.notebookView().includes('href="'+reader+'"'));
+assert.ok(prevented('#tm-budget'));
+roadmap.notebookAction('note-tm-budget');
+assert.equal(journalOpen,true);
 for(const change of [{group:'Tools'},{url:journalURL+'?code=x'},{url:journalURL+'anything'},
  {url:'https://tm-budget-demo.example.chatgpt.site.invalid/'},{url:reader},{deleted:true}]){
  ctx.fixtureConfig[journalID]={...journalShortcut,...change};
  ctx.workspacePaint();
- assert.equal(journalAnchor.hidden,true);
- assert.equal(journalAnchor.href,undefined);
+ assert.equal(journalButton.hidden,true);
+ assert.equal(journalOpen,false);
 }
 ctx.fixtureConfig[journalID]=journalShortcut;
 ctx.window.tmPin.locked=true;
 assert.equal(ctx.tmBudgetLink(),'');
+ctx.workspacePaint();
+assert.equal(journalButton.hidden,true);
 ctx.window.tmPin.locked=false;
 assert.equal(ctx.tmBudgetLink(),journalURL);
 ctx.cloudUser={id:'another-account'};
 ctx.workspacePaint();
-assert.equal(journalAnchor.hidden,true);
-assert.equal(journalAnchor.href,undefined);
+assert.equal(journalButton.hidden,true);
 assert.doesNotMatch(roadmap.notebookView(),/chatgpt\.site/);
 assert.equal(nodes['#page'].innerHTML,page);
-console.log('TM Budget uses the same private shortcut on Home, My apps and Notebook.');
+ctx.cloudUser={id:'reader-check'};
+ctx.workspaceAccount=noop;
+ctx.cloudText=()=>'Synced to cloud';
+location.hash='#tm-budget';
+readyCalls=0;
+ctx.render();
+assert.equal(ctx.view,'roadmap');
+assert.equal(readyCalls,1);
+checkMenu('roadmap');
+roadmap.notebookAction('note-tm-budget');
+location.hash='#budget';
+ctx.render();
+assert.equal(ctx.view,'budget');
+assert.equal(journalOpen,false);
+console.log('TM Budget opens inside Notebook from Home and My apps and stays separate from My Budget.');

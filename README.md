@@ -130,6 +130,12 @@ On the existing private planner, open Plan files → Save JSON backup. In the ne
 
 The app is a monthly estimate. Exact withdrawal eligibility, taxes, and the availability of benefits are not guaranteed.
 
+## TM Budget in Notebook
+
+Open **Notebook → TM Budget**, **My apps → Quick access → TM Budget** or the [Notebook budget link](https://tm.gestionimo.com/#tm-budget). Use **Back to Notebook** to return to the open note. The separate **My Budget** page is unchanged.
+
+An owner’s Quick access bookmark enables the shortcut. Apply `supabase/tm_budget.sql` after the workspace and PIN scripts. The application release and its journal are provisioned separately in private account storage. The host verifies the pinned release before connecting its sandbox to the journal. A missing or damaged journal cannot be replaced by an empty one on launch. Concurrent edits use revision checks and each save has a retry identifier. If another device changes a balance, review the updated figures before saving again.
+
 ## What-If Calculator in Notebook
 
 Open **Notebook → What-If Calculator** above the topic list, **My apps → Quick access**, or the [calculator link](https://tm.gestionimo.com/#what-if). All three open the same calculator in TM Home. Use **Back to Notebook** to return to the current document or Freeform sheet.

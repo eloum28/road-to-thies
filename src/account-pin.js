@@ -31,6 +31,7 @@ window.tmPin=(()=>{
   if(on&&typeof moveSession!=='undefined'&&moveSession)moveSession.host.inert=true;
   if(!on&&typeof moveSession!=='undefined'&&moveSession)moveSession.host.inert=false;
   if(on&&typeof whatIfSuspend==='function')whatIfSuspend();
+  if(on&&typeof dismissTmBudget==='function')dismissTmBudget();
  }
  curtain(true);
  // Keep PINs out of browser form fields. Only the real sign-in page should
@@ -205,6 +206,7 @@ window.tmPin=(()=>{
    if(typeof solarResume==='function')solarResume();
   }
   if(typeof whatIfResume==='function')whatIfResume();
+  if(typeof tmBudgetReady==='function')tmBudgetReady();
  }
  async function check(a,initial=false){
   if(!a||a!==account||(!initial&&(blocked||busy||checking)))return;
@@ -232,7 +234,12 @@ window.tmPin=(()=>{
     if(Date.now()-a.last>=duration()){lock();return}
    }
    if(initial||a.enabled!==result.enabled)await enter(a,result);
-   else if(stale){curtain(false);if(typeof solarResume==='function')solarResume();if(typeof whatIfResume==='function')whatIfResume()}
+   else if(stale){
+    curtain(false);
+    if(typeof solarResume==='function')solarResume();
+    if(typeof whatIfResume==='function')whatIfResume();
+    if(typeof tmBudgetReady==='function')tmBudgetReady();
+   }
   }catch{
    if(a===account&&a.seq===ticket&&(initial||(!blocked&&!busy))){
     // Never fall back to a previously cached signed-in workspace when the
