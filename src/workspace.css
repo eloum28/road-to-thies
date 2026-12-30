@@ -15,8 +15,11 @@
 #noteWhatIf{width:calc(100% - 20px);background:#e7f5ef;color:#125341;border-color:#c2dfd4;text-align:left}
 #noteTmBudget{width:calc(100% - 20px);text-align:left;background:#f1edff;color:#5735ad;border-color:#d9cefa}
 #noteTmBudget:hover{background:#e7deff;border-color:#b49aea}
-#noteNour{color:#fff;background:#116451;border-color:#116451}
-#noteNour:hover{background:#0c503f;border-color:#0c503f}
+#noteNour{width:calc(100% - 20px);text-align:left;color:#fff;background:#6746bf;border-color:#6746bf}
+.tm-tile[href="#nour"] i[data-logo=book]{background:#6746bf;color:white}
+.tm-tile[href="#nour"]:hover{border-color:#a58bf4}
+.workActions a.primary[href="#nour"]{background:#6746bf;border-color:#6746bf;color:white}
+#noteNour:hover,.workActions a.primary[href="#nour"]:hover{background:#513399;border-color:#513399}
 #noteWhatIf:hover{background:#d9f0e6;border-color:#8bc3af}
 #whatIfDialog{width:min(1160px,96vw);height:min(1000px,96dvh);max-height:100dvh;background:#f2f6f5;border:0;border-radius:16px;overflow:hidden}
 #whatIfDialog[open]{display:flex;flex-direction:column}
@@ -88,3 +91,26 @@ body.atMove{display:block}
 body.atMove #page{margin:0;padding:0;max-width:none;width:100%;display:block}
 html[data-tm-locked] #movePlanner{display:none!important}
 @media print{#noteMove{display:none}}
+
+/* The reader fits the notebook window, with a stable return control above it. */
+#nourDialog{width:min(1220px,96vw);height:min(1060px,96dvh);max-height:100dvh;border:none;border-radius:18px;background:#f6f6fa;overscroll-behavior:contain;overflow:hidden}
+#nourDialog[open]{display:flex;flex-direction:column}
+#nourDialog::backdrop{background:#1b1b3199}
+.nourBar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:0 clamp(12px,2.8vw,34px);background:#f1edff;color:#6746bf;border-bottom:1px solid #e2e1ea;flex:none}
+#nourBack{font-size:.95rem;min-height:46px;color:inherit;flex:none}
+#nourBack:hover{text-decoration:underline}
+#nourBack svg{transform:rotate(180deg)}
+#nourStatus{color:#504e65;text-align:right;font-size:.9rem}
+#nourDialog iframe{min-height:0;height:100%;width:100%;flex:1;border:none;background:#f6f6fa}
+.nourWait{margin:auto;display:grid;place-items:center;text-align:center;color:#6746bf;padding:20px;gap:12px}
+.nourWait strong{font-size:1.6rem;font-weight:700;color:#1b1b31}
+.nourWait p{max-width:390px;color:#504e65}
+.nourWait .outline{background:#a58bf4;color:#1b1b31;border:none;border-radius:10px;padding:10px 22px}
+.nourWait progress{accent-color:#6746bf;width:min(260px,70vw);height:9px}
+@media(max-width:820px),(max-height:650px){
+ #nourDialog{width:100vw;height:100dvh;border-radius:0}
+ .nourBar{padding-top:env(safe-area-inset-top);padding-right:max(12px,env(safe-area-inset-right));padding-left:max(12px,env(safe-area-inset-left))}
+ #nourStatus{font-size:.8rem}
+ #nourBack{font-size:.87rem;gap:3px}
+}
+@media print{#nourDialog[open]{display:none}}

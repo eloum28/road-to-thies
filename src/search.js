@@ -27,6 +27,7 @@
   for(const l of links){
    if(l.url==='#what-if')add('Apps','what-if',l.label,fold(l.label)==='what-if calculator'?[]:['What-If Calculator'],l.id,'Notebook');
    else if(l.url==='#tm-budget')add('Apps','tm-budget',l.label,fold(l.label)==='tm budget'?[]:['TM Budget'],l.id,'Notebook');
+   else if(l.url==='#nour')add('Apps','nour',l.label,['Nour Quran','Coran','Tafsir','Tajweed'],l.id,'Notebook');
    else if(l.url!=='#solar')add('Links','home',l.label,[],l.id,homeGroups[l.group][0]);
   }
   return items;
@@ -96,10 +97,11 @@
   const {key,id,kind}=item;
   setNav(false);
   if(key==='solar'&&(typeof solarLinked!=='function'||!solarLinked())){toast('That shortcut changed. Search again.');return}
-  if(key==='what-if'||key==='tm-budget'){
+  if(key==='what-if'||key==='tm-budget'||key==='nour'){
    if(!homeEntries().some(l=>l.id===id&&l.url==='#'+key&&l.label===item.title)){
     toast('That shortcut changed. Search again.');return;
    }
+   if(key==='nour'&&view==='roadmap'){void openNour();return}
    location.hash='#'+key;return;
   }
   if(kind==='Links'){

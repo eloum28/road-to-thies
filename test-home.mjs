@@ -46,7 +46,7 @@ for(const name of ['model','ui','calendar-model','calendar','workspace-store','w
 }
 
 // A new hosted profile must not mount a guest page before authentication.
-for(const route of ['','#roadmap','#budget','#calendar','#apps','#overview','#invest','#solar','#what-if','#tm-budget']){
+for(const route of ['','#roadmap','#budget','#calendar','#apps','#overview','#invest','#solar','#what-if','#tm-budget','#nour']){
  location.hash=route;ctx.render();
  assert.equal(nodes['#tmHeader'].innerHTML,undefined);
  assert.equal(nodes['#page'].innerHTML,undefined);
@@ -571,48 +571,79 @@ ctx.dictationSession={};
 assert.ok(prevented('#what-if'));
 console.log('Calculator Quick access and Home use the same tab while preserving the editable bookmark.');
 
-// One private shortcut supplies all three launch surfaces, even when it syncs
-// after the notebook has opened. Never replace the note editor in that case.
+// The saved address stays editable, while all three launch surfaces use Notebook.
 const reader='https://nour-quran-sn.example.chatgpt.site/';
 const nour={label:'Nour Quran',group:'Quick',url:reader+'?study=1'};
 ctx.fixtureConfig={[fixtureID]:nour};
 ctx.cloudUser={id:'reader-check'};
+ctx.cloudText=()=>"Synced";
+vm.runInContext("workspaceState={id:cloudUser.id,config:{},pending:{}}",ctx);
 vm.runInContext('homeState={id:cloudUser.id,config:fixtureConfig}',ctx);
 assert.equal(ctx.nourLink(),nour.url);
 const nourEntry=ctx.homeEntries().find(l=>l.id===fixtureID);
 assert.equal(nourEntry.glyph,'book');
-const roadmap=vm.createContext({notebook:{topics:[]},s:{},date:noop,button:noop,icon:noop,
- escapeHTML:vm.runInContext('escapeHTML',ctx),nourButton:ctx.nourButton});
-vm.runInContext(readFileSync('src/roadmap.js','utf8'),roadmap);
-for(const html of [ctx.homeShortcut(nourEntry),ctx.workspaceQuickLinks(),roadmap.notebookView()]){
- assert.ok(html.includes('href="'+nour.url+'"'));
- assert.match(html,/target="_blank" rel="noopener noreferrer"/);
+assert.equal(nourEntry.url,'#nour');
+assert.equal(ctx.homeLinks()[0].url,nour.url);
+for(const html of [ctx.homeShortcut(nourEntry),ctx.workspaceQuickLinks()]){
+ assert.match(html,/href="#nour"/);
+ assert.doesNotMatch(html,/target=|chatgpt[.]site|Open ↗/);
  assert.match(html,/Nour Quran/);
 }
-const anchor=nodes['#noteNour']={hidden:true,removeAttribute(key){delete this[key]}};
+assert.match(ctx.workspaceQuickLinks(),/Open reader/);
+assert.ok(prevented('#nour'));
+ctx.dictationSession=null;
+nodes['#calQuick input']={value:'Unfinished event'};
+assert.ok(prevented('#nour'));
+delete nodes['#calQuick input'];
+assert.ok(!prevented('#nour'));
+
+let opened=0,stopped=0;
+const roadmap=vm.createContext({notebook:{topics:[]},s:{},date:noop,button:noop,icon:noop,
+ escapeHTML:vm.runInContext('escapeHTML',ctx),nourButton:ctx.nourButton,
+ openNour(){opened++},dictationSession:{},toast(){stopped++}});
+vm.runInContext(readFileSync('src/roadmap.js','utf8'),roadmap);
+const button=roadmap.notebookView().match(/<button [^>]*id="noteNour"[^>]*>.*?<\/button>/)[0];
+assert.match(button,/data-act="note-nour" aria-haspopup="dialog"/);
+assert.doesNotMatch(button,/ hidden|target=|href=|chatgpt[.]site/);
+roadmap.notebookAction('note-nour');
+assert.equal(stopped,1);
+assert.equal(opened,0);
+roadmap.dictationSession=null;
+roadmap.notebookAction('note-nour');
+assert.equal(opened,1);
+
+// A direct visit waits for account settings and opens inside the existing notebook.
+let visible=false;
+const sidebar=nodes['#noteNour']={hidden:true};
+ctx.nourReady=()=>{if(ctx.view==='roadmap'&&location.hash==='#nour'&&ctx.nourLink())visible=true};
+ctx.dismissNour=()=>{visible=false};
+location.hash='#nour';
+ctx.render();
+assert.equal(ctx.view,'roadmap');
+assert.ok(visible);
 const page=nodes['#page'].innerHTML;
-ctx.view='roadmap';
 ctx.workspacePaint();
-assert.equal(anchor.hidden,false);
-assert.equal(anchor.href,nour.url);
+assert.equal(sidebar.hidden,false);
 for(const change of [{group:'Personal'},{url:reader+'?token=abc'},{url:reader+'login'},
  {url:'https://nour-quran-sn.example.chatgpt.site.invalid/'},{deleted:true}]){
  ctx.fixtureConfig[fixtureID]={...nour,...change};
  ctx.workspacePaint();
- assert.equal(anchor.hidden,true);
- assert.equal(anchor.href,undefined);
+ assert.equal(sidebar.hidden,true);
+ assert.ok(!visible);
 }
 ctx.fixtureConfig[fixtureID]={...nour,url:reader};
 ctx.workspacePaint();
-assert.equal(anchor.href,reader);
-assert.ok(!anchor.hidden);
+assert.ok(visible&&!sidebar.hidden);
+assert.equal(nodes['#page'].innerHTML,page);
+location.hash='#apps';
+ctx.render();
+assert.ok(!visible);
 ctx.cloudUser={id:'other'};
 ctx.workspacePaint();
-assert.equal(anchor.hidden,true);
-assert.equal(anchor.href,undefined);
-assert.doesNotMatch(roadmap.notebookView(),/chatgpt\.site/);
-assert.equal(nodes['#page'].innerHTML,page);
-console.log('Nour opens from Home, My apps and Notebook and follows private shortcut changes.');
+assert.equal(sidebar.hidden,true);
+assert.ok(!ctx.nourLink());
+assert.doesNotMatch(roadmap.notebookView(),/chatgpt[.]site/);
+console.log('Nour uses Notebook from every shortcut and follows account and shortcut changes.');
 
 // The account owns the one shortcut. Both notebook tools must coexist,
 // including when a different device adds or removes a link during editing.
@@ -626,6 +657,9 @@ ctx.tmBudgetReady=()=>{readyCalls++};
 roadmap.openTmBudget=()=>{journalOpen=true};
 roadmap.tmBudgetButton=ctx.tmBudgetButton;
 ctx.cloudUser={id:'reader-check'};
+location.hash='#roadmap';
+ctx.render();
+const journalPage=nodes['#page'].innerHTML;
 ctx.workspacePaint();
 assert.equal(journalButton.hidden,true);
 readyCalls=0;
@@ -634,7 +668,7 @@ ctx.workspacePaint();
 assert.equal(readyCalls,1);
 assert.equal(journalButton.hidden,false);
 assert.equal(journalButton.href,undefined);
-assert.equal(anchor.href,reader);
+assert.equal(sidebar.hidden,false);
 const journalEntry=ctx.homeEntries().find(l=>l.id===journalID);
 assert.equal(journalEntry.glyph,'wallet');
 assert.equal(journalEntry.url,'#tm-budget');
@@ -647,8 +681,12 @@ for(const html of [ctx.homeShortcut(journalEntry),ctx.workspaceQuickLinks(),ctx.
 assert.match(ctx.workspaceQuickLinks(),/Open budget/);
 assert.match(roadmap.notebookView(),/<button [^>]*id="noteTmBudget" data-hosted data-act="note-tm-budget" aria-haspopup="dialog">/);
 assert.doesNotMatch(roadmap.notebookView(),/tm-budget-demo|TM Budget in a new tab/);
-assert.ok(roadmap.notebookView().includes('href="'+reader+'"'));
+assert.ok(!roadmap.notebookView().includes(reader));
+assert.match(roadmap.notebookView(),/id="noteNour" data-hosted data-act="note-nour"/);
+ctx.dictationSession={};
 assert.ok(prevented('#tm-budget'));
+ctx.dictationSession=null;
+assert.ok(!prevented('#tm-budget'));
 roadmap.notebookAction('note-tm-budget');
 assert.equal(journalOpen,true);
 for(const change of [{group:'Tools'},{url:journalURL+'?code=x'},{url:journalURL+'anything'},
@@ -669,7 +707,7 @@ ctx.cloudUser={id:'another-account'};
 ctx.workspacePaint();
 assert.equal(journalButton.hidden,true);
 assert.doesNotMatch(roadmap.notebookView(),/chatgpt\.site/);
-assert.equal(nodes['#page'].innerHTML,page);
+assert.equal(nodes['#page'].innerHTML,journalPage);
 ctx.cloudUser={id:'reader-check'};
 ctx.workspaceAccount=noop;
 ctx.cloudText=()=>'Synced to cloud';
