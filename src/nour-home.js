@@ -20,3 +20,27 @@ function homeLinks(){
    btn('returnVerse:'+s+':'+v,esc(label||M[s-1].name),'home-chip')).join(''))+
   '</div>'
 }
+
+// Show the same search field on demand on a phone. A return from a result
+// restores the query and opens its field along with the results.
+function searchLabel(open){
+ return open?t('Close search','Fermer la recherche'):t('Search Quran','Rechercher dans le Coran')
+}
+function searchToggle(){
+ if(view!=='home')return '';
+ return `<button class="tool" data-act="homeSearch" aria-label="${searchLabel(!!term)}" aria-controls="query" aria-expanded="${!!term}">${icon(term?'x':'search',21)}</button>`
+}
+function homeSearch(open){
+ const input=$('query'),toggle=head.querySelector('[data-act="homeSearch"]');
+ if(!input||!toggle)return;
+ input.closest('.home').classList.toggle('searching',open);
+ toggle.setAttribute('aria-expanded',String(open));
+ toggle.setAttribute('aria-label',searchLabel(open));
+ toggle.innerHTML=icon(open?'x':'search',21);
+ if(open){
+  scrollTo(0,0);input.focus()
+ }else{
+  clearTimeout(searchTimer);
+  input.value=term='';maxResults=30;drawMatches()
+ }
+}
