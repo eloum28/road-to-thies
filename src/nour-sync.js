@@ -40,7 +40,7 @@ const NourSync=(()=>{
   for(const [k,min] of [['arabic',23],['latin',15],['glossSize',compact?11:13]]){
    if(Number.isInteger(p?.[k])&&p[k]>=min&&p[k]<=100)out[k]=p[k];
   }
-  if(Number.isInteger(p?.zoom)&&p.zoom>=75&&p.zoom<=200)out.zoom=p.zoom;
+  if(Number.isInteger(p?.zoom)&&p.zoom>=75&&p.zoom<=400)out.zoom=p.zoom;
   return out;
  }
  function preferences(p){

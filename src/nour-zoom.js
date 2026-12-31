@@ -1,6 +1,6 @@
 // Scale only the reading text. Keep each slider's base value intact.
 function adjustZoom(delta){
- pref.zoom=delta?Math.max(75,Math.min(200,pref.zoom+delta)):100;
+ pref.zoom=delta?Math.max(75,Math.min(400,pref.zoom+delta)):100;
  $('zoomValue').textContent=pref.zoom+'%';
  setStyle();
  put('prefs',pref)
@@ -70,7 +70,7 @@ function enableReadingZoom(){
   const span=distance(...event.touches);
   if(!gesture.moved&&Math.abs(span-gesture.span)<4)return;
   gesture.moved=true;
-  gesture.next=Math.max(75,Math.min(200,Math.round(gesture.base*span/gesture.span)));
+  gesture.next=Math.max(75,Math.min(400,Math.round(gesture.base*span/gesture.span)));
   if(!frame)frame=requestAnimationFrame(()=>apply(false))
  }
  function finish(){

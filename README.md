@@ -146,7 +146,7 @@ Tap the button showing your destination, for example **Go to 3:135**. The select
 
 Place two fingers on the passage. Spread them to enlarge the text or pinch them together to shrink it. Arabic, word meanings and translations resize together. The toolbar and player stay the same size. A one-finger swipe still scrolls the page.
 
-Nour remembers a separate zoom level from 75% to 200% for **Compact** and **Regular** on this device. Open **Reading settings → Text zoom** to use **−** or **+**. **Reset** returns to 100% with your chosen font sizes. For a downloaded copy, use **Offline → Download Nour-Quran.html** to get version 1.19.0 or later.
+Nour remembers a separate zoom level from 75% to 400% for **Compact** and **Regular** on this device. With very large font settings, Nour limits character sizes so individual letters fit the screen. Open **Reading settings → Text zoom** to use **−** or **+**. **Reset** returns to 100% with your chosen font sizes. For a downloaded copy, use **Offline → Download Nour-Quran.html** to get version 1.19.1 or later.
 
 ## Audio in Nour
 
