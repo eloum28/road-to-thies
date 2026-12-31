@@ -18,8 +18,8 @@ const {audioPassage,audioSequence,audioBounds,rangeTime,faqihMarks}=runInNewCont
 assert.deepEqual(plain(audioPassage([1,6],[3,2],false)),[[1,6,7],[2,1,286],[3,1,2]]);
 assert.deepEqual(plain(audioPassage([1,7],[2,2],true)),[[1,7,7],[2,1,1],[2,2,2]]);
 assert.equal(audioPassage([1,1],[114,6],true).length,6236);
-const unpacked=runInNewContext(portableAudioHost+';[nourVoices,nourAudioFiles]',{atob,TextDecoder,inflateNour:buf=>inflateRawSync(buf)});
-assert.deepEqual(plain(unpacked),[read('voices'),read('audio-files')]);
+const unpacked=runInNewContext(portableAudioHost+';[nourVoices,nourAudioFiles,nourRecordingIndex]',{atob,TextDecoder,inflateNour:buf=>inflateRawSync(buf)});
+assert.deepEqual(plain(unpacked),[read('voices'),read('audio-files'),index]);
 const two=audioPassage([1,2],[1,3],true);
 assert.deepEqual(Array.from(audioSequence(two,2,1,'dual'),({item,voice})=>item[1]+voice),
  ['2mishary','2walk','2mishary','2walk','3mishary','3walk','3mishary','3walk']);
@@ -63,23 +63,35 @@ console.log('Nour audio passed passage order, repeat loops, manual marks, packed
 // Run the media callbacks against a fake clock and a reader on a different
 // chapter. Only a chapter change should redraw the page, even across repeats.
 {
- const labels={},landed=[],draws=[];
- let visible=[3,10],dialog=false;
+ const labels={},landed=[],draws=[],loads=[],urls=new Set(),marked=new Set();
+ let visible=[3,10],dialog=false,media,created=0;
  const node=()=>({dataset:{},setAttribute(){},append(){},addEventListener(){},
   querySelector(key){return labels[key]??=node()}});
- const media={duration:20,currentTime:0,paused:true,load(){},removeAttribute(){},
-  get currentSrc(){return this.src},
-  play(){this.paused=false;this.onplaying({type:'playing'});return Promise.resolve()},
-  pause(){this.paused=true}};
+ const verses=Array.from({length:8},(_,i)=>({isConnected:true,classList:{
+  add:name=>{if(name==='audio-active')marked.add(i)},
+  remove:name=>{if(name==='audio-active')marked.delete(i)}
+ }}));
+ function makeMedia(){
+  const item={duration:20,currentTime:0,paused:true,load(){},removeAttribute(){},
+   get currentSrc(){return this.src},replaceWith(other){media=other},
+   play(){this.paused=false;this.onplaying({type:'playing'});return Promise.resolve()},
+   pause(){this.paused=true}};
+  media??=item;
+  return item
+ }
  const reader={
   COUNTS,view:'read',auto:0,activeWord:null,jumpAnchor:null,current:visible,M:COUNTS.map((_,i)=>({name:'S'+(i+1)})),
-  document:{createElement:type=>type==='audio'?media:node(),getElementsByTagName:()=>[{open:dialog}],addEventListener(){}},
+  document:{createElement:type=>type==='audio'?makeMedia():node(),getElementsByTagName:()=>[{open:dialog}],addEventListener(){}},
   readingControls:node(),reciterUI:null,voicePlayer:null,addEventListener(){},
-  URL:{createObjectURL:()=>'blob:sample',revokeObjectURL(){}},setTimeout:()=>1,clearTimeout(){},
-  $:()=>({querySelector:()=>null}),t:x=>x,icon:()=>'',releaseJump(){},
+  URL:{createObjectURL(){const u='blob:'+(++created);urls.add(u);return u},
+   revokeObjectURL(u){assert.ok(urls.delete(u))}},setTimeout:()=>1,clearTimeout(){},
+  $:id=>verses[+id.slice(1)]||{querySelector:()=>null},t:x=>x,icon:()=>'',releaseJump(){},
   remember(s,v){reader.current=[s,v]},draw(){draws.push(reader.current[0]);visible=reader.current},
   afterDraw(){},anchorAyah(v){assert.equal(visible[0],reader.current[0]);landed.push([visible[0],v])},
-  reciterCall:async()=>({blob:{}}),faqihMarks:()=>({2:3,3:7,4:9,5:10,6:13,7:18})
+  reciterCall:async(action,m)=>{
+   if(action==='verse'&&m.task==='load')loads.push([m.voice,m.s,m.v,m.online]);
+   return {blob:{}}
+  },faqihMarks:()=>({2:3,3:7,4:9,5:10,6:13,7:18})
  };
  const {makeRangePlayer,audioPoint}=runInNewContext(
   readFileSync('src/nour-range-player.js','utf8')+';({makeRangePlayer,audioPoint})',reader);
@@ -88,8 +100,10 @@ console.log('Nour audio passed passage order, repeat loops, manual marks, packed
  player.play({id:'husary',start:[1,7],end:[2,1],each:2,cycles:1,rate:1});
  await ready();
  assert.deepEqual(landed.at(-1),[1,7]);
+ assert.equal(loads.length,1,'Repeat the same recording without another request');
  media.onended();
  assert.deepEqual(landed.at(-1),[1,7]);
+ assert.equal(loads.length,2,'Start preloading before the second play ends');
  media.onended();await ready();
  assert.deepEqual(landed.at(-1),[2,1]);
  assert.deepEqual(draws,[1,2]);
@@ -99,6 +113,7 @@ console.log('Nour audio passed passage order, repeat loops, manual marks, packed
  assert.deepEqual(landed.at(-1),[1,1]);
  media.currentTime=7;media.ontimeupdate();
  assert.deepEqual(landed.at(-1),[1,3]);
+ assert.deepEqual([...marked],[3]);
  assert.equal(labels.strong.textContent,'S1 1:3');
  dialog=true;media.currentTime=9.5;media.ontimeupdate();
  assert.deepEqual(landed.at(-1),[1,3]);
@@ -106,7 +121,51 @@ console.log('Nour audio passed passage order, repeat loops, manual marks, packed
  assert.deepEqual(landed.at(-1),[1,4]);
  player.pause();media.currentTime=3.1;media.onseeked({type:'seeked'});
  assert.deepEqual(landed.at(-1),[1,2]);
+ assert.deepEqual([...marked],[2]);
  assert.deepEqual(draws,[1,2,1]);
+ player.stop();
+ assert.equal(marked.size,0);
+ assert.equal(urls.size,0);
+ const flush=()=>new Promise(setImmediate);
+ const options={id:'dual',remote:true,online:false,start:[3,4],end:[3,5],each:1,cycles:1,rate:1};
+ loads.length=0;
+ const call=reader.reciterCall;
+ const ordinary=reader.document.createElement;
+ reader.document.createElement=type=>type==='audio'?Object.assign(makeMedia(),{readyState:4}):ordinary(type);
+ player.play(options);await ready();await flush();
+ assert.deepEqual(loads,[['mishary',3,4,false],['walk',3,4,false]]);
+ assert.equal(urls.size,2);
+ const first=media;
+ media.onended();
+ assert.notEqual(media,first);
+ assert.ok(first.paused&&!media.paused,'Switch directly to the prepared clip');
+ assert.deepEqual([...marked],[4]);
+ await flush();media.onended();await flush();
+ assert.deepEqual([...marked],[5]);
+ assert.deepEqual(loads.slice(2),[['mishary',3,5,false],['walk',3,5,false]]);
+ media.onended();media.onended();
+ assert.equal(loads.length,4);
+ assert.equal(urls.size,0);
+ assert.equal(marked.size,0);
+ let pending;
+ reader.reciterCall=(action,m)=>m.voice==='walk'?new Promise(r=>{pending=r}):call(action,m);
+ player.play(options);await ready();
+ const total=created;
+ player.stop();pending({blob:{}});await flush();
+ assert.equal(created,total,'Stopped sessions must not stage late responses');
+ assert.equal(urls.size,0);
+ let retries=0;
+ reader.reciterCall=(action,m)=>m.voice==='walk'&&!retries++?Promise.reject(Error('network')):call(action,m);
+ player.play(options);await ready();await flush();
+ assert.equal(media.paused,false,'A failed preload leaves the current clip playing');
+ media.onended();await ready();
+ assert.equal(retries,2,'Retry once at the boundary without skipping the clip');
+ await flush();player.stop();assert.equal(urls.size,0);
+ assert.equal(marked.size,0);
+ reader.reciterCall=call;loads.length=0;
+ player.play({...options,full:true,id:'whole',start:[1,1],end:[2,286]});await ready();await flush();
+ assert.equal(loads.length,1,'Never preload an additional full-surah recording');
+ assert.equal(marked.size,0,'Untimed surahs must not show a guessed highlight');
  player.stop();
  assert.equal(audioPoint([1,1,7],6,{2:6.5},{2:4,3:7}).v,1);
  assert.equal(audioPoint([1,1,7],6,{2:4,5:10}).exact,false);

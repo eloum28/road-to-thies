@@ -5,9 +5,25 @@
 [data-layout=compact] .interlinear .paired .ar{line-height:1.7}
 [data-layout=compact] .paired .gloss{padding:0 3px;border:0;min-width:0;max-width:10em;line-height:1.32;text-wrap:pretty}
 [data-layout=compact] :is(.reader,#verseSample,[data-kind=prefs]) .translation{line-height:1.46;font-family:DM,sans-serif}
+[data-layout=compact] :is(.reader,#verseSample,[data-kind=prefs]) .translation[lang=en]{
+ font-family:Roboto,Arial,sans-serif;line-height:1.36
+}
+[data-layout=compact] .paired .gloss[lang=en]{
+ font-family:Roboto,Arial,sans-serif;line-height:1.22;padding-inline:1px
+}
+[data-layout=compact] .reader :is(.interlinear,.ar-line)+.translation[lang=en]{margin-top:6px}
 [data-layout=compact] .interlinear+.translation{margin-top:9px}
 [data-layout=compact] .verse-study{margin-top:5px}
 [data-layout=compact] .reader .ar-line{line-height:1.95;margin:2px 0 8px}
+/* Paint through the word meanings and translation without moving the text. */
+:root{--reciting:#e4f1e5}
+[data-tone=night]{--reciting:#1c3934}
+[data-tone=sepia]{--reciting:#e1e9cf}
+#verses .audio-active{background:var(--reciting)}
+#verses .ayah.audio-active{
+ border-radius:0;box-shadow:10px 0 var(--reciting),-10px 0 var(--reciting)
+}
+#verses .piece.audio-active{box-decoration-break:clone;-webkit-box-decoration-break:clone}
 /* Keep Settings in the reader when the main header is hidden. */
 [data-layout=compact] .reading #head{display:none}
 [data-layout=compact] .reading .readerbar{top:0;min-height:50px;padding-top:env(safe-area-inset-top)}

@@ -99,7 +99,21 @@ function followPassage(media,s,point,to,voice){
  jumpMotion=position;
  positionJump(el)
 }
+// The audio highlight follows the recording, independently of the reader's
+// saved position. A missing ayah boundary must not mark a guessed verse.
+let recitation;
+function markRecitation(media,s,point){
+ const el=point?.exact&&view==='read'&&current[0]===s?$('v'+point.v):null;
+ if(recitation?.media===media&&el===recitation.el)return;
+ recitation?.el.classList.remove('audio-active');
+ recitation=null;
+ if(el?.isConnected){
+  el.classList.add('audio-active');
+  recitation={media,el}
+ }
+}
 function endAudioFollow(media){
+ if(recitation?.media===media)markRecitation(media);
  if(jumpAnchor&&jumpMotion?.media===media)releaseJump()
 }
 function rangeTime(x){
@@ -109,7 +123,8 @@ function rangeTime(x){
 const verseCall=(task,s,v,flags)=>reciterCall('verse',{task,s,v,...flags});
 
 function makeRangePlayer(edit,onError){
- const dock=document.createElement('div'),audio=document.createElement('audio');
+ const dock=document.createElement('div');
+ let audio=document.createElement('audio');
  dock.id='rangeDock';dock.className='rc-dock';dock.hidden=true;
  audio.id='rangePlayer';audio.preload='auto';
  readingControls.append(dock);
@@ -133,18 +148,45 @@ function makeRangePlayer(edit,onError){
   const text=rangeTime(seek.valueAsNumber)+' / '+rangeTime(to-from);
   if(text!==clock.textContent){clock.textContent=text;seek.setAttribute('aria-valuetext',text)}
  }
+ function releaseClip(media,src){
+  media.pause();media.removeAttribute('src');media.load();
+  if(src)URL.revokeObjectURL(src)
+ }
  function unload(){
   clearTimeout(timer);
   endAudioFollow(audio);
   audio.onended=audio.onerror=audio.onloadedmetadata=audio.ontimeupdate=audio.onseeked=audio.onplaying=null;
-  audio.pause();audio.removeAttribute('src');audio.load();
-  if(url)URL.revokeObjectURL(url);
+  releaseClip(audio,url);
   url=''
+ }
+ const clipKey=({voice,item:[s,v]})=>voice+':'+s+':'+v;
+ const loadClip=(session,{voice,item:[s,v]})=>verseCall('load',s,v,{voice,online:session.online});
+ // Stay one clip ahead, using the same ordered generator for ranges, dual
+ // narration and repeats. Never request unselected audio or a whole surah.
+ function prepareNext(session){
+  if(!session.remote||session.full)return;
+  const step=session.sequence.next().value;
+  if(!step)return;
+  const slot=session.ahead={step};
+  if(clipKey(step)===session.key)return;
+  slot.pending=loadClip(session,step).then(data=>{
+   if(run!==session||session.ahead!==slot)return;
+   const media=document.createElement('audio');
+   slot.media=media;slot.data=data;
+   media.preload='auto';
+   media.src=slot.url=URL.createObjectURL(data.blob)
+  }).catch(()=>{
+   // A failed preload cannot interrupt what is playing. Retry at the boundary.
+   if(slot.media)releaseClip(slot.media,slot.url);
+   slot.media=null
+  })
  }
  function stop(){
   if(!run)return;
   save();serial++;
-  if(run.remote&&waiting)void verseCall('cancel').catch(()=>{});
+  const slot=run.ahead;
+  if(slot?.media)releaseClip(slot.media,slot.url);
+  if(run.remote&&(waiting||slot?.pending&&!slot.media))void verseCall('cancel').catch(()=>{});
   run=null;unload();dock.hidden=true
  }
  function pause(){
@@ -173,12 +215,12 @@ function makeRangePlayer(edit,onError){
  }
  async function next(){
   const n=++serial,session=run;
-  const {value:step,done}=session.sequence.next();
-  if(done){stop();return}
+  const slot=session.ahead,step=slot?.step||session.sequence.next().value;
+  if(!step){stop();return}
   session.step=step;
   const [s,v,end]=step.item,onlineVoice=session.remote;
   session.s=s;
-  const key=onlineVoice?step.voice+':'+s+':'+v:String(s);
+  const key=onlineVoice?clipKey(step):String(s);
   const same=session.key===key;
   waiting=true;scrub=false;clearTimeout(timer);audio.pause();
   title.textContent=M[s-1].name+(session.whole||session.full?'':' '+s+':'+v+(end===v?'':'–'+end));
@@ -203,6 +245,7 @@ function makeRangePlayer(edit,onError){
     title.title=title.textContent+' · '+session.name
    }
    if(force||followed!==verse)followed=followAyah(s,verse)?verse:0;
+   markRecitation(audio,s,point);
    if(followed&&!scrub)followPassage(audio,s,point,to,step.voice);
    return boundary
   }
@@ -235,26 +278,40 @@ function makeRangePlayer(edit,onError){
     if(!Number.isFinite(to)||!to)throw Error('sound');
     const at=session.resume&&session.whole&&step.pass===1?session.track.seconds:0;
     const position=at>0&&at<to?at:from;
-    audio.currentTime=position;
+    // Seeking a preloaded clip to zero again can discard decoded audio.
+    if(audio.currentTime!==position)audio.currentTime=position;
     audio.playbackRate=session.rate;seek.max=to-from;seek.value=0;
     audio.onended=finish;audio.ontimeupdate=audio.onseeked=audio.onplaying=tick;
     waiting=false;paint();
-    // Rendering a long new surah may take time on a phone. Prepare the
-    // target before starting the clip so the first words are visible.
+    // Start a queued clip before laying out the next ayah on a busy phone.
+    if(!paused&&slot?.media)resume();
     display(position,true);
-    if(!paused)resume()
+    if(!paused&&!slot?.media)resume();
+    prepareNext(session)
    }catch(e){fail(n,e.message)}
   }
-  if(same){ready();return}
+  if(same){session.ahead=null;ready();return}
   unload();
   try{
-   const data=await (onlineVoice?verseCall('load',s,v,{voice:step.voice,online:session.online}):reciterCall('load',{id:session.id,s}));
+   if(slot){
+    if(!slot.media)await slot.pending;
+    if(n!==serial)return;
+    session.ahead=null;
+    if(slot.media?.error){releaseClip(slot.media,slot.url);slot.media=null}
+   }
+   const data=slot?.media?slot.data:await (onlineVoice?loadClip(session,step):reciterCall('load',{id:session.id,s}));
    if(n!==serial)return;
    session.key=key;session.track=data;
-   url=URL.createObjectURL(data.blob);
+   if(slot?.media){
+    audio.replaceWith(slot.media);audio=slot.media;
+    audio.id='rangePlayer';url=slot.url
+   }else url=URL.createObjectURL(data.blob);
    audio.onerror=()=>{if(audio.error)fail(n,'sound')};
-   audio.onloadedmetadata=()=>{if(audio.currentSrc===url)ready()};
-   audio.src=url
+   audio.onloadedmetadata=()=>{
+    if(n===serial&&audio.currentSrc===url){audio.onloadedmetadata=null;ready()}
+   };
+   if(!slot?.media)audio.src=url;
+   else if(audio.readyState>=1){audio.onloadedmetadata=null;ready()}
   }catch(e){fail(n,e.message)}
  }
  function play(options){
