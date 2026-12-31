@@ -57,6 +57,44 @@ assert.doesNotMatch(home,/fetch\(|localStorage|sessionStorage|\.postMessage\(/);
  assert.match(homeLinks(),/Lectures récentes.*Accès rapide/s);
 }
 
+// A phone uses the first Last Read shortcut to resume. Its search toggle
+// must preserve the existing query on return, then clear it on close.
+{
+ const attributes={},classes=new Set();
+ let focused=0,draws=0,cancelled=0;
+ const toggle={setAttribute:(k,v)=>{attributes[k]=v}};
+ const homeNode={classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k)}};
+ const input={value:'',focus(){focused++},closest:s=>{assert.equal(s,'.home');return homeNode}};
+ const ctx=vm.createContext({view:'home',term:'',maxResults:70,searchTimer:9,
+  $:id=>id==='query'?input:null,head:{querySelector:()=>toggle},t:(a,b)=>a,icon:id=>id,
+  drawMatches(){draws++},scrollTo(x,y){assert.deepEqual([x,y],[0,0])},
+  clearTimeout(timer){assert.equal(timer,9);cancelled++}});
+ const {homeSearch,searchToggle}=vm.runInContext(home+'\n;({homeSearch,searchToggle})',ctx);
+ assert.match(searchToggle(),/aria-label="Search Quran".*aria-expanded="false"/);
+ homeSearch(true);
+ assert.equal(focused,1);
+ assert.ok(classes.has('searching'));
+ assert.equal(attributes['aria-expanded'],'true');
+ assert.equal(toggle.innerHTML,'x');
+ ctx.term=input.value='3:50';
+ assert.match(searchToggle(),/aria-label="Close search".*aria-expanded="true"/);
+ const tab=recipe.changes.find(([at])=>at==="if(a==='tab'){");
+ vm.runInContext('(()=>{const a="tab",b="pages";'+tab[2]+'})()',ctx);
+ assert.equal(ctx.tab,'pages');
+ assert.equal(ctx.term,'');
+ assert.equal(input.value,'');
+ assert.equal(ctx.maxResults,30);
+ assert.equal(draws,1);
+ assert.equal(cancelled,1);
+ assert.ok(!classes.has('searching'));
+ assert.equal(attributes['aria-expanded'],'false');
+ assert.equal(toggle.innerHTML,'search');
+ ctx.t=(a,b)=>b;
+ assert.match(searchToggle(),/Rechercher dans le Coran/);
+ ctx.view='read';
+ assert.equal(searchToggle(),'');
+}
+
 // Fabricated metadata with a shared page and overlapping search prefixes.
 const M=[
  {name:'Al-Example',ar:'ألف',en:'Example',fr:'Exemple',pages:[1,1,2]},

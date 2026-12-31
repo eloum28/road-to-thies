@@ -132,6 +132,8 @@ The app is a monthly estimate. Exact withdrawal eligibility, taxes, and the avai
 
 ## Jump to a verse in Nour
 
+On phones, the first highlighted **Last Read** shortcut resumes your latest ayah. The magnifying glass in the header opens search. Enter a name or a reference such as **3:50**. Tap **×** in the header to return to your shortcuts. For these changes in a downloaded file, use **Offline → Download Nour-Quran.html** to get version 1.16.1 or later.
+
 On the Quran home screen, swipe **Last Read** to see your ten most recent surahs, newest first. Tap a name and reference to return to the saved ayah. **History** shows the full list. **Quick Links** opens Al-Mulk, Al-Kahf, Ayatul Kursi (2:255) or Ya-Sin. Both rows work offline and appear in standalone downloads from version 1.14.0.
 
 Tap the surah name at the top of any chapter, Tafsir or word-by-word view. The three wheels start at the verse you are viewing. Swipe, use a mouse wheel, tap a row or type into the fields. You can search by surah name in Arabic, English or French, or by number. Each wheel supports arrow keys, Page Up, Page Down, Home and End.

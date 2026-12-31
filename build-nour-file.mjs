@@ -16,6 +16,7 @@ const fontLicense='Nour Madinah · Adapted from DigitalKhatt Madina v1.0.0\n'+re
 // Move the old search-only shortcuts above the tabs in every edition.
 const homeEdits={
  banner:["t('Last read','Dernière lecture')",null,"t('Now reading','Lecture en cours')"],
+ restoreSearch:['class="wrap home"',null,`class="wrap home\${term?' searching':''}"`],
  links:add('<div class="browse">','${homeLinks()}'),
  oldQuick:['<div id="quick"></div>',null,''],
  home:['function quick(){','function drawMatches(){',readFileSync('src/nour-home.js','utf8')+'\n'],
@@ -38,6 +39,7 @@ for(const [key,min] of Object.entries({arabic:23,latin:15,glossSize:13,tafSize:1
 pref.tafSize??=pref.commentary==='ar'?Math.max(24,Math.round(pref.arabic*.84)):pref.latin;
 pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
 `),
+ homeTool:add('${statusMarkup()}<span class="sep">','${searchToggle()}'),
  sizeStyle:add(" root.style.setProperty('--arabic'", " root.dataset.script=pref.script;\n root.style.setProperty('--tafSize',pref.tafSize+'px');\n"),
  ...homeEdits,
  excerpt:['${esc(words[0])}</span>',null,'${scriptExcerpt(words[0])}</span>'],
@@ -84,7 +86,8 @@ pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
  jump:['function jump(){','function credits(){',readFileSync('src/nour-jump.js','utf8')+'\n'],
  credits:add('<div class="block"><h3>${wbName()}</h3>', '${tafCredits()}${wordCredits()}'),
  license:['${esc(LICENSES)}',null,'${esc(LICENSES+"\\n\\n"+'+JSON.stringify(fontLicense)+')}'],
- action:add(" if(['home','recent','saved','read'].includes(a))", " if(a==='rangeAudio'){openRange();return}\n if(a==='reciter'){openReciter(view==='read'?current[0]:null);return}\n if(a==='recordings'){audioPanel(current[0]||1);return}\n if(a==='tafBook'||a==='tafDefault'){tafAction(a,b);return}\n if(a==='ask'||a==='askTafsir'){askChat(s,v,a==='askTafsir');return}\n"),
+ action:add(" if(['home','recent','saved','read'].includes(a))", " if(a==='homeSearch'){homeSearch(!$('query').closest('.home').classList.contains('searching'));return}\n if(a==='rangeAudio'){openRange();return}\n if(a==='reciter'){openReciter(view==='read'?current[0]:null);return}\n if(a==='recordings'){audioPanel(current[0]||1);return}\n if(a==='tafBook'||a==='tafDefault'){tafAction(a,b);return}\n if(a==='ask'||a==='askTafsir'){askChat(s,v,a==='askTafsir');return}\n"),
+ homeTab:["if(a==='tab'){","if(a==='more')","if(a==='tab'){tab=b;homeSearch(false);return}\n "],
  returnVerse:["if(a==='returnVerse'){navigate('read',s,v);return}",null,"if(a==='returnVerse'){jumpRead(s,v);return}"],
  scrollStep:["if(a==='faster'||a==='slower'){","if(a==='verse')","if(a==='faster'||a==='slower'){setScrollSpeed(pref.speed+(a==='faster'?6:-6));put('prefs',pref);return}\n "],
  removeTip:["addEventListener('resize',positionWord);","document.addEventListener('click',e=>{",''],
@@ -96,13 +99,22 @@ pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
  }
 });
 `],
- searchFocus:["document.addEventListener('focusin'","document.addEventListener('keydown'",'']
+ searchFocus:["document.addEventListener('focusin'","document.addEventListener('keydown'",`document.addEventListener('focusin',e=>{
+ // Keep search open when a tablet rotates to the phone layout.
+ if(e.target.id==='query'&&!e.target.closest('.searching'))homeSearch(true)
+});
+`],
+ homeEscape:add(" if(e.key==='Escape'&&!sheet.open){",` if(e.key==='Escape'&&!sheet.open&&view==='home'&&$('query')?.closest('.searching')){
+   e.preventDefault();homeSearch(false);head.querySelector('[data-act="homeSearch"]')?.focus();return
+ }
+`),
+ homeShortcut:["if(view!=='home')navigate('home');$('query').focus()",null,"if(view!=='home')navigate('home');homeSearch(true)"]
 };
 export const studyReader='const nourAskEdits='+JSON.stringify(Object.values(askEdits)).replaceAll('<','\\u003c')+';';
 
 export function buildNourFile(edition,config){
  const source='a553760487f7889b7d4ac336f0f54bbfeccbdfb0cfd3c9d8c26c5469901790cb';
- const version='1.16.0';
+ const version='1.16.1';
  const {url,publishableKey}=config;
  if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||!/^sb_publishable_[\w.-]+$/.test(publishableKey))throw Error('Invalid reader configuration');
  const sections=read('js.tpl').replace('__FILE_CONFIG__',()=>JSON.stringify({url,publishableKey})).split(/^\/\/ @file (\w+)\n/gm);
@@ -131,6 +143,7 @@ export function buildNourFile(edition,config){
  change('// Only preferences and reading state cross the channel.','const fr=()=>',parts.local+portableAudioHost+'const connectRecordings=nourAudioHub;\n');
  changes.push(askEdits.sizes);
  change('function statusMarkup()','function drawHead()',parts.controls);
+ changes.push(askEdits.homeTool);
  replace("${tool('prefs','settings',t('Settings','Réglages'))}","${tool('prefs','settings',t('Settings','Réglages'))}${view==='read'?'':screenControl()}");
  changes.push(askEdits.sizeStyle,...Object.values(homeEdits),askEdits.excerpt,askEdits.script,askEdits.marked,askEdits.code);
  // The full, verified word pack is already on the device in both readers.
@@ -150,13 +163,14 @@ export function buildNourFile(edition,config){
  change('function offline(keep=false){',"<div class=\"block\"><h3>${t('Reading backup'",parts.options);
  change('`,keep);', " $('upload').onchange",'\n'+parts.link);
  change('function saveLocal()', 'async function act(',parts.save);
- changes.push(askEdits.action);
+ changes.push(askEdits.action,askEdits.homeTab);
  replace("if(a==='back'){goBack();return}","if(a==='back'){if(focus)leaveScreen();goBack();return}");
  changes.push(askEdits.returnVerse);
  replace("if(a==='focus'){focus=!focus;draw();afterDraw();return}","if(a==='focus'){await toggleScreen();return}");
  insert(" if(a==='export')",parts.actions);
- changes.push(askEdits.scrollStep,askEdits.removeTip,askEdits.sizeInput,askEdits.searchFocus);
+ changes.push(askEdits.scrollStep,askEdits.removeTip,askEdits.sizeInput,askEdits.searchFocus,askEdits.homeEscape);
  replace("if(view==='read'){if(focus)act('focus');else goBack()}","if(focus){e.preventDefault();leaveScreen();return}\n   if(view==='read')goBack()");
+ changes.push(askEdits.homeShortcut);
  change("document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAuto()",'</script>',parts.boot);
  const payload={format:1,edition,source,version,changes,wordPackHash};
  const revision=createHash('sha256').update(JSON.stringify(payload)).digest('hex');
