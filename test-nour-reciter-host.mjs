@@ -161,6 +161,48 @@ assert.deepEqual(await library(),{defaultId:second,reciters:[
 ]});
 assert.equal((await send('load',1)).seconds,12.25);
 assert.equal((await send('load',1)).blob.size,another.size);
+
+// Markers are local to a reciter and surah. Editing one start must not
+// replace other starts or the playback position, even across sessions.
+{
+ const counts=[7,286,200];
+ const mark=(v,seconds,s=1)=>send('mark',s,{v,seconds});
+ await assert.rejects(mark(2,8),/invalid/); // No verse counts supplied yet.
+ client.close();
+ client=make(counts);
+ const before=reads;
+ await assert.rejects(mark(2,8,3),/missing/);
+ for(const v of [0,1,8,'2',2.5,undefined,null])await assert.rejects(mark(v,8),/invalid/);
+ for(const seconds of [0,-1,NaN,Infinity,'8',undefined])await assert.rejects(mark(2,seconds),/invalid/);
+ assert.deepEqual(await mark(7,30),{marks:{7:30}});
+ await mark(2,5.25);
+ await mark(4,13);
+ for(const [v,seconds] of [[3,4],[3,5.25],[4,5.25],[4,30],[6,31],[7,12]]){
+  await assert.rejects(mark(v,seconds),/invalid/);
+ }
+ const expected={2:5.25,4:15.5,7:30};
+ assert.deepEqual(await mark(4,15.5),{marks:expected});
+ quota=true;
+ await assert.rejects(mark(2,null),/space/);
+ quota=false;
+ await pos(1,14);
+ client.close();
+ client=make(counts);
+ const rows=(await list()).tracks;
+ assert.deepEqual(rows[0],{s:1,size:another.size,seconds:14,marks:expected});
+ assert.equal('marks' in rows[1],false);
+ assert.equal(reads,before);
+ assert.deepEqual((await send('load',1)).marks,expected);
+ assert.equal('marks' in await send('load',1,{id:first}),false);
+ await send('mark',1,{id:first,v:2,seconds:3});
+ assert.deepEqual((await send('load',1,{id:first})).marks,{2:3});
+ assert.deepEqual(await mark(4,null),{marks:{2:5.25,7:30}});
+ await mark(2,null);
+ assert.deepEqual(await mark(7,null),{marks:{}});
+ assert.equal('marks' in await send('load',1),false);
+ assert.deepEqual((await list()).tracks[0],{s:1,size:another.size,seconds:14});
+ console.log('Local ayah markers, ordering, isolation, rollback and removal passed.');
+}
 const third=(await create('Third')).id;
 await send('save',1,{id:third,blob:input});
 // A second tab may change the startup default while the original tab still

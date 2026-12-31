@@ -108,10 +108,13 @@ const asset='data:font/woff2;base64,'+font.toString('base64');
 for(const output of [recipe,main,html]){
  assert.ok(output.includes(asset));
  assert.ok(output.includes('DigitalKhatt Madina v1.0.0'));
- assert.ok(output.includes('function nourAudioHub(channel)'));
+ assert.match(output,/function nourAudioHub\(\w+\)/);
  assert.ok(output.includes('const player=recordedWord(s,v,i+1,dialog)'));
  assert.ok(output.includes('Offline word audio'));
- assert.ok(output.includes('function nourReciterStore()'));
+ assert.match(output,/function nourReciterStore\(\w+\)/);
+ assert.match(output,/function nourVerseStore\(\w+\)/);
+ for(const feature of ['makeRangePanel','faqihMarks','rangePanel','rangeDock','rangeOnline','rangeSeek','Repeat Ayah','Repeat selection','rangeAdvanced'])
+  assert.ok(output.includes(feature),feature);
  assert.ok(output.includes('media-src blob:;'));
  assert.ok(output.includes('reciterFiles')&&output.includes('reciterFolder'));
  assert.ok(output.includes('reciterLibrary')&&output.includes('reciterDefault')&&output.includes('reciterAdd'));

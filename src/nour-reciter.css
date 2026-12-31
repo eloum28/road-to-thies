@@ -9,7 +9,7 @@
  .readerbar .textbtn{margin-right:auto}
 }
 #reciterPanel{width:min(510px,96vw);max-height:92dvh;overflow:auto;overscroll-behavior:contain}
-#reciterPanel [hidden],#reciterDock[hidden],#reciterStatus:empty,#reciterEmpty:empty{display:none}
+#reciterPanel [hidden],.rc-dock[hidden],#reciterStatus:empty,#reciterEmpty:empty{display:none}
 #reciterTitle{display:flex;align-items:center;gap:10px;min-width:0;line-height:1.18}
 #reciterTitle svg{color:var(--g)}
 #reciterTitle svg,#reciterClose{flex:none}
@@ -67,25 +67,25 @@
 #auto .tool{color:var(--g)}
 #auto [data-act=stop]{background:var(--soft)}
 @media(min-width:721px){
- #readingControls:has(#auto) #reciterDock{width:min(462px,100% - 348px)}
+ #readingControls:has(#auto) .rc-dock{width:min(462px,100% - 348px)}
 }
-#reciterDock{
+.rc-dock{
  order:-1;width:min(462px,100%);padding:8px 10px 5px;display:flex;gap:12px;align-items:center;
  background:var(--paper);border-radius:18px;box-shadow:0 4px 24px #28214a24;border:1px solid var(--line)
 }
-#reciterDock .rc-control{display:grid;place-items:center;color:var(--paper);background:var(--g);border-radius:50%;flex:none;width:44px;height:44px}
+.rc-dock .rc-control{display:grid;place-items:center;color:var(--paper);background:var(--g);border-radius:50%;flex:none;width:44px;height:44px}
 #readingControls .rc-position{min-width:0;flex:1}
-#readingControls .rc-heading,#reciterDock .rc-track{display:flex;align-items:baseline;gap:8px;min-width:0}
-#reciterDock .rc-track{flex:1;text-align:left;line-height:1.4;min-height:23px}
-#reciterDock .rc-track>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#reciterDock .rc-track strong{flex:0 0 auto;max-width:100%}
-#pace,#reciterDock .rc-time{color:var(--g2);font-size:.83rem;font-weight:610;font-variant-numeric:tabular-nums;white-space:nowrap}
-#reciterSeek,#scrollSpeed{display:block;width:100%;min-width:0;height:32px;touch-action:none;cursor:pointer;accent-color:var(--g)}
-#reciterSeek:active,#scrollSpeed:active{cursor:grabbing}
-body:has(#reciterDock:not([hidden])) main{padding-bottom:calc(var(--controls-height,136px) + 22px + env(safe-area-inset-bottom))}
-body:has(#reciterDock:not([hidden])) #notice{bottom:calc(var(--controls-height,136px) + 20px + env(safe-area-inset-bottom))}
+#readingControls .rc-heading,.rc-dock .rc-track{display:flex;align-items:baseline;gap:8px;min-width:0}
+.rc-dock .rc-track{flex:1;text-align:left;line-height:1.4;min-height:23px}
+.rc-dock .rc-track>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-dock .rc-track strong{flex:0 0 auto;max-width:100%}
+#pace,.rc-dock .rc-time{color:var(--g2);font-size:.83rem;font-weight:610;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rc-dock input[type=range],#scrollSpeed{display:block;width:100%;min-width:0;height:32px;touch-action:none;cursor:pointer;accent-color:var(--g)}
+.rc-dock input[type=range]:active,#scrollSpeed:active{cursor:grabbing}
+body:has(.rc-dock:not([hidden])) main{padding-bottom:calc(var(--controls-height,136px) + 22px + env(safe-area-inset-bottom))}
+body:has(.rc-dock:not([hidden])) #notice{bottom:calc(var(--controls-height,136px) + 20px + env(safe-area-inset-bottom))}
 @media(max-width:720px){
- #reciterDock{order:1}
+ .rc-dock{order:1}
  #readingControls{gap:7px;bottom:calc(8px + env(safe-area-inset-bottom))}
  #readingControls #auto{width:min(462px,100%)}
 }
@@ -94,16 +94,16 @@ body:has(#reciterDock:not([hidden])) #notice{bottom:calc(var(--controls-height,1
  #reciterPanel .rc-body{padding:14px 16px 20px;gap:15px}
  #reciterPanel .rc-card{padding:13px}
  body:not(.reading) #readingControls{bottom:calc(74px + env(safe-area-inset-bottom))}
- body:not(.reading):has(#reciterDock:not([hidden])) #notice{bottom:calc(var(--controls-height,136px) + 84px + env(safe-area-inset-bottom))}
+ body:not(.reading):has(.rc-dock:not([hidden])) #notice{bottom:calc(var(--controls-height,136px) + 84px + env(safe-area-inset-bottom))}
 }
 @media(max-width:470px){
  #reciterTitle{font-size:1.3rem}
  #reciterShelf button{font-size:.86rem}
  #reciterPanel select{font-size:1rem}
- #reciterDock{gap:8px;padding-inline:8px 4px}
- #reciterDock .rc-track small{display:none}
- #reciterDock .rc-track strong{font-size:.91rem}
- #pace,#reciterDock .rc-time{font-size:.78rem}
+ .rc-dock{gap:8px;padding-inline:8px 4px}
+ .rc-dock .rc-track small{display:none}
+ .rc-dock .rc-track strong{font-size:.91rem}
+ #pace,.rc-dock .rc-time{font-size:.78rem}
  #auto .rc-heading strong{font-size:.86rem}
  #readingControls #auto{gap:2px;padding-inline:4px}
 }

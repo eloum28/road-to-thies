@@ -1,0 +1,189 @@
+// Endpoints are inclusive. A complete MP3 plays continuously unless a loop
+// needs separate ayahs. EveryAyah has one file per ayah.
+function audioPassage(start,end,split){
+ const items=[];
+ for(let s=start[0];s<=end[0];s++){
+  const first=s===start[0]?start[1]:1,last=s===end[0]?end[1]:COUNTS[s-1];
+  if(split)for(let v=first;v<=last;v++)items.push([s,v,v]);
+  else items.push([s,first,last])
+ }
+ return items
+}
+function* audioSequence(items,each,cycles){
+ if(!items.length)return;
+ for(let pass=1;pass<=cycles;pass++)
+  for(const item of items)
+   for(let play=1;play<=each;play++)yield {item,pass,play}
+}
+// Use the public timing map only for matching Al-Faqih editions. Boundaries
+// saved for the actual MP3 always take priority. Never estimate by verse count.
+function audioBounds(item,duration,marks,auto){
+ const [s,first,last]=item;
+ const at=v=>v===1?0:v>COUNTS[s-1]?duration:marks?.[v]??auto?.[v];
+ const from=at(first),to=at(last+1);
+ if(!(from>=0&&from<to&&to<=duration))throw Error('timing');
+ return [from,to]
+}
+function rangeTime(x){
+ const n=Math.floor(x||0),pad=x=>String(x).padStart(2,'0');
+ return (n>=3600?Math.floor(n/3600)+':'+pad(Math.floor(n/60)%60):Math.floor(n/60))+':'+pad(n%60)
+}
+const verseCall=(task,s,v,flags)=>reciterCall('verse',{task,s,v,...flags});
+
+function makeRangePlayer(edit,onError){
+ const dock=document.createElement('div'),audio=document.createElement('audio');
+ dock.id='rangeDock';dock.className='rc-dock';dock.hidden=true;
+ audio.id='rangePlayer';audio.preload='auto';
+ readingControls.append(dock);
+ let run,serial=0,url='',timer,scrub=false,waiting=false,paused=false;
+ let from=0,to=0,seek,clock,toggle,title,detail,lastWrite=0;
+ function save(reset=false){
+  if(!run?.whole||waiting||!to)return;
+  lastWrite=Date.now();
+  void reciterCall('position',{id:run.id,s:run.s,seconds:reset?0:audio.currentTime}).catch(()=>{})
+ }
+ function paint(){
+  if(!run)return;
+  const state=paused?'reciterPlay':'pause';
+  if(toggle.dataset.icon!==state){
+   toggle.dataset.icon=state;toggle.innerHTML=icon(state,19);
+   toggle.setAttribute('aria-label',paused?t('Play','Lecture'):'Pause')
+  }
+  seek.disabled=waiting;
+  if(waiting){clock.textContent='…';return}
+  if(!scrub)seek.value=audio.currentTime-from;
+  const text=rangeTime(seek.valueAsNumber)+' / '+rangeTime(to-from);
+  if(text!==clock.textContent){clock.textContent=text;seek.setAttribute('aria-valuetext',text)}
+ }
+ function unload(){
+  clearTimeout(timer);
+  audio.onended=audio.onerror=audio.onloadedmetadata=audio.ontimeupdate=audio.onseeked=audio.onplaying=null;
+  audio.pause();audio.removeAttribute('src');audio.load();
+  if(url)URL.revokeObjectURL(url);
+  url=''
+ }
+ function stop(){
+  if(!run)return;
+  save();serial++;
+  if(run.id==='husary'&&waiting)void verseCall('cancel').catch(()=>{});
+  run=null;unload();dock.hidden=true
+ }
+ function pause(){
+  if(!run)return;
+  paused=true;clearTimeout(timer);audio.pause();save();paint()
+ }
+ function resume(){
+  paused=false;paint();
+  if(waiting)return;
+  if(audio.currentTime>=to||audio.currentTime<from-.01)audio.currentTime=from;
+  const n=serial;
+  voicePlayer?.stop();activeWord?.stopVoice();
+  audio.play().catch(e=>{
+   if(n===serial&&e.name!=='AbortError'){pause();showNotice(t('Tap Play to listen.','Appuyez sur Lecture.'))}
+  })
+ }
+ function fail(n,reason){
+  if(n!==serial||!run)return;
+  const item=run.step.item;
+  stop();onError(reason,item)
+ }
+ function jump(){
+  if(!run||waiting)return;
+  scrub=false;audio.currentTime=Math.min(Math.max(from,to-.01),from+seek.valueAsNumber);
+  save();paint()
+ }
+ async function next(){
+  const n=++serial,session=run;
+  const {value:step,done}=session.sequence.next();
+  if(done){stop();return}
+  session.step=step;
+  const [s,v,end]=step.item,onlineVoice=session.id==='husary';
+  session.s=s;
+  const key=onlineVoice?s+':'+v:String(s);
+  const same=session.key===key;
+  waiting=true;scrub=false;clearTimeout(timer);audio.pause();
+  title.textContent=M[s-1].name+(session.whole?'':' '+s+':'+v+(end===v?'':'–'+end));
+  const count=session.each>1?step.play+'/'+session.each:session.cycles>1?step.pass+'/'+session.cycles:'';
+  detail.textContent=session.name;
+  title.title=title.textContent+' · '+session.name;
+  if(count)title.textContent+=' · '+count.replace('Infinity','∞');
+  paint();
+  function finish(){
+   if(n!==serial||paused||waiting)return;
+   save(true);waiting=true;
+   void next()
+  }
+  function tick(){
+   if(n!==serial||waiting)return;
+   clearTimeout(timer);paint();
+   if(paused||audio.seeking||audio.paused)return;
+   if(Date.now()-lastWrite>4000)save();
+   if(to===audio.duration)return; // use ended on whole tracks
+   const left=(to-audio.currentTime)*1000/session.rate;
+   if(left<=8)finish();
+   else timer=setTimeout(tick,Math.min(1000,Math.max(10,left)))
+  }
+  function ready(){
+   if(n!==serial)return;
+   try{
+    const auto=onlineVoice?null:faqihMarks(session.name,s,audio.duration);
+    // Verify every boundary on this track before starting per-ayah loops.
+    if(!same&&!onlineVoice&&session.each>1){
+     const last=s===session.end[0]?session.end[1]:COUNTS[s-1];
+     for(let k=v;k<=last;k++)audioBounds([s,k,k],audio.duration,session.track.marks,auto)
+    }
+    [from,to]=onlineVoice?[0,audio.duration]:audioBounds(step.item,audio.duration,session.track.marks,auto);
+    if(!Number.isFinite(to)||!to)throw Error('sound');
+    const at=session.resume&&session.whole&&step.pass===1?session.track.seconds:0;
+    audio.currentTime=at>0&&at<to?at:from;
+    audio.playbackRate=session.rate;seek.max=to-from;seek.value=0;
+    audio.onended=finish;audio.ontimeupdate=audio.onseeked=audio.onplaying=tick;
+    waiting=false;paint();
+    if(!paused)resume()
+   }catch(e){fail(n,e.message)}
+  }
+  if(same){ready();return}
+  unload();
+  try{
+   const data=await (onlineVoice?verseCall('load',s,v,{online:session.online}):reciterCall('load',{id:session.id,s}));
+   if(n!==serial)return;
+   session.key=key;session.track=data;
+   url=URL.createObjectURL(data.blob);
+   audio.onerror=()=>{if(audio.error)fail(n,'sound')};
+   audio.onloadedmetadata=()=>{if(audio.currentSrc===url)ready()};
+   audio.src=url
+  }catch(e){fail(n,e.message)}
+ }
+ function play(options){
+  stop();reciterUI?.stop();
+  voicePlayer?.stop();activeWord?.stopVoice();
+  const {start,end,id,each,cycles}=options;
+  const items=audioPassage(start,end,each>1||id==='husary');
+  const whole=id!=='husary'&&each===1&&items.length===1&&start[1]===1&&end[1]===COUNTS[start[0]-1];
+  run={...options,whole,sequence:audioSequence(items,each,cycles)};
+  dock.innerHTML=`<button class="rc-control"></button><div class="rc-position">
+    <div class="rc-heading"><button class="rc-track" aria-haspopup="dialog"><strong></strong><small></small></button>
+    <label class="rc-time" for="rangeSeek" dir="ltr"></label></div>
+    <input id="rangeSeek" type="range" step="any" min="0" max="1" value="0" aria-label="${t('Playback position','Position de lecture audio')}">
+   </div><button class="tool" aria-label="${t('Stop listening','Arrêter la lecture')}">${icon('x')}</button>`;
+  dock.append(audio);
+  toggle=dock.querySelector('.rc-control');clock=dock.querySelector('label');seek=dock.querySelector('input');
+  title=dock.querySelector('strong');detail=dock.querySelector('small');
+  toggle.onclick=()=>paused?resume():pause();
+  dock.querySelector('.tool').onclick=stop;
+  dock.querySelector('.rc-track').onclick=()=>edit(options);
+  seek.oninput=()=>{scrub=true;paint()};
+  seek.onchange=jump;seek.onblur=()=>{if(scrub)jump()};
+  seek.onpointercancel=()=>{scrub=false;paint()};
+  seek.onkeydown=e=>{
+   e.stopPropagation();
+   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
+    e.preventDefault();seek.value=seek.valueAsNumber+(['ArrowLeft','ArrowDown'].includes(e.key)?-5:5);jump()
+   }
+  };
+  paused=false;dock.hidden=false;void next()
+ }
+ addEventListener('pagehide',()=>save());
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+ return {stop,play,pause}
+}

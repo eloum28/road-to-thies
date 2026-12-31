@@ -14,7 +14,8 @@ function nourAudioHub(channel){
  const pad=n=>String(n).padStart(3,'0');
  const code=(s,v,w)=>[s,v,w].map(pad).join('_');
  let database,closed=false,playing,job,known=new Set(),canSave=true,seq=0;
- let recentDirectory,reciterStore;
+ let recentDirectory,reciterStore,verseStore;
+ const counts=chapters.map(ch=>ch.counts.length);
  const send=(message,files=[])=>{if(!closed)channel.postMessage(message,files)};
  const stopped=()=>{throw Error('stopped')};
  function guard(signal){if(closed||signal.aborted)stopped()}
@@ -171,11 +172,11 @@ function nourAudioHub(channel){
   if(m.op==='reciter'&&Number.isSafeInteger(m.ticket)){
    const reply={kind:'reciter',ticket:m.ticket};
    try{
-    reciterStore??=nourReciterStore();
-    const result=await reciterStore.handle(m);
+    const handler=m.action==='verse'?(verseStore??=nourVerseStore(counts)):(reciterStore??=nourReciterStore(counts));
+    const result=await handler.handle(m);
     send({...reply,result})
    }catch(e){
-    const error=['invalid','space','missing','duplicate'].includes(e?.message)?e.message:'storage';
+    const error=['invalid','space','missing','duplicate','network','offline','stopped'].includes(e?.message)?e.message:'storage';
     send({...reply,error})
    }
    return
@@ -205,6 +206,6 @@ function nourAudioHub(channel){
  }
  channel.onmessage=e=>{handle(e).catch(()=>report('storage'))};
  return ()=>{
-  closed=true;reciterStore?.close();stop();job?.ctl.abort();channel.close();database?.then(db=>db.close(),()=>{})
+  closed=true;verseStore?.close();reciterStore?.close();stop();job?.ctl.abort();channel.close();database?.then(db=>db.close(),()=>{})
  }
 }

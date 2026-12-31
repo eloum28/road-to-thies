@@ -140,9 +140,20 @@ Enter a full reference such as **3:50** or **٣:٥٠** in the Surah field. You c
 
 Tap the button showing your destination, for example **Go to 3:135**. The selected ayah appears just below the toolbar, which shows the same reference. This works even for the first and last ayahs. **Go to Tafsir** opens your preferred commentary without moving your reading position. Close to return or choose **Read verse** to continue from that ayah. These controls also work offline.
 
+## Audio in Nour
+
+Tap the headphones in any surah. **Start Range** and **End Range** initially cover the entire surah. Choose the first and last ayahs to include, even across surahs. Select a **Reciter** and tap **Play**. To change your selection, tap the title on the mini player.
+
+- **Repeat Ayah** controls how many times to hear each ayah before moving on. **Repeat selection** controls how many times to play the whole passage. With both set to two plays, ayahs 2–3 play in the order 2, 2, 3, 3, 2, 2, 3, 3. **None** plays once. **Forever** continues until you stop it.
+- **Advanced Settings** includes playback speed and access to the Reciter Library. Full-surah playback works with imported MP3s without any timing marks. **Resume** appears for whole surahs with a saved listening position.
+- For a partial MP3, use **Advanced Settings → Ayah timings**. Seek to the start of an ayah and save its time. Mark the first ayah of your selection and the one immediately after the last. Use a mark at each intervening ayah for individual repeats. The start and end of the file are automatic. Manual marks override the built-in timings on this device.
+- To use **Husary**, open **Advanced Settings** and choose **Download selection** while connected. After downloading, the selected ayahs can play offline. **Stream online** allows playing missing ayahs without saving them. Streaming and downloads request numbered MP3s from [EveryAyah](https://everyayah.com/data/Husary_128kbps/) and disclose the requested references to that service. Previously saved clips play locally first. The removal button clears saved Husary clips for the indicated surah only.
+
+The built-in timings use the [MP3Quran.net Muhammad Al-Faqih r1 catalogue](https://api.mp3quran.net/v4/recitations/muhammad-faqih/r1/surahs/1/ayah-timings) and public MP3 durations. The table includes 110 complete surahs. Surahs 37, 43, 53 and 54 require manual marks for partial playback. Boundaries use the midpoint of consecutive ayah gaps, rounded to 10 ms. The opening stays with the first ayah. Nour checks the reciter name and requires a duration difference under 250 ms. Recordings with matching lengths may still differ. Listen to the transition and adjust a mark if needed.
+
 ## Reciter Library in Nour
 
-Tap the headphones on a surah or open **Backups → Reciter Library**. For standalone reading, download Nour 1.13.0 or later. Use the same device and browser profile to keep access to locally saved recordings.
+Tap **Headphones → Advanced Settings → Reciter Library** or open **Backups → Reciter Library**. For the new Audio controls in a standalone file, download Nour 1.15.0 or later. Use the same device and browser profile to keep access to locally saved recordings.
 
 1. **Select a reciter.** Mohamad Fahiq is the initial default. On upgrade, any unnamed collection keeps its recordings and listening positions under this name. A collection already labeled for a different reciter stays separate. The upgrade leaves the original audio and track records in place.
 2. **Add reciter** creates a separate collection. Give it a name, then use **Choose MP3s** or **Choose folder**. Select one reciter at a time. Browsers with folder support scan subfolders. If the files are in cloud storage, download them first or keep the file picker online until import finishes.

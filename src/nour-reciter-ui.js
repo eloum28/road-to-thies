@@ -38,7 +38,7 @@ paths.headphones='M3 15v-3a9 9 0 0 1 18 0v3M3 14a2 2 0 0 1 2-2h2a1 1 0 0 1 1 1v6
 paths.reciterPlay='M6 4v16l14-8Z';
 const reciterTitle=()=>t('Reciter Library','Bibliothèque de récitateurs');
 function reciterButton(){
- return `<button class="tool reciter-launch" data-act="reciter" aria-haspopup="dialog" aria-label="${reciterTitle()}" title="${reciterTitle()}">${icon('headphones',21)}<span>${reciterTitle()}</span></button>`
+ return `<button class="tool reciter-launch" data-act="rangeAudio" aria-haspopup="dialog" aria-label="${t('Audio','Audio')}" title="${t('Audio','Audio')}">${icon('headphones',21)}<span>${t('Audio','Audio')}</span></button>`
 }
 let reciterUI,reciterTicket=0;
 const reciterPending=new Map();
@@ -70,15 +70,16 @@ function planReciter(files,stored){
  return {tracks:[...tracks].sort((a,b)=>a[0]-b[0]),duplicates,ignored,size}
 }
 function openReciter(s){
+ rangeUI?.stop();
  stopAuto();voicePlayer?.stop();activeWord?.stopVoice();
  reciterUI??=makeReciter();
  reciterUI.open(s)
 }
-function pauseReciter(){reciterUI?.pause()}
+function pauseReciter(){rangeUI?.pause();reciterUI?.pause()}
 function makeReciter(){
  const d=document.createElement('dialog'),dock=document.createElement('div');
  d.id='reciterPanel';d.setAttribute('aria-labelledby','reciterTitle');
- dock.id='reciterDock';dock.hidden=true;
+ dock.id='reciterDock';dock.className='rc-dock';dock.hidden=true;
  let selected=1,loaded=0,source='',loadId=0,displayName='',busy=false,stopRequested=false;
  let activeId='',defaultId='',reciters=[],changing=false,editing='';
  let saved=new Map(),pending,removing,playingSince=0,docked=false,ready=false;
@@ -487,5 +488,5 @@ function makeReciter(){
  d.onclose=()=>{if(!busy&&pending)endReview();showDock()};
  dock.addEventListener('touchmove',event=>event.stopPropagation(),{passive:true});
  document.body.append(d);readingControls.append(dock);
- return {open,pause:()=>player.pause()}
+ return {open,pause:()=>player.pause(),stop:release,current:()=>activeId}
 }
