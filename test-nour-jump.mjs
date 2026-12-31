@@ -5,12 +5,18 @@ import vm from 'node:vm';
 const read=file=>readFileSync(file,'utf8');
 const source=read('src/nour-jump.js');
 const recipe=JSON.parse(read('dist/nour/standalone.json'));
+const home=read('src/nour-home.js');
+const homeCSS=read('src/nour-home.css');
 const injection=recipe.changes.find(([at])=>at==='function jump(){');
 assert.equal(injection[1],'function credits(){');
 assert.equal(injection[2].trim(),source.trim());
 for(const file of ['dist/index.html','dist/nour/index.html']){
  const edits=JSON.parse(read(file).match(/^const nourAskEdits=(.+);$/m)[1]);
  assert.ok(edits.some(edit=>edit[2]===injection[2]));
+ for(const code of [home,homeCSS]){
+  assert.ok(edits.some(edit=>edit[2].includes(code)));
+  assert.ok(recipe.changes.some(edit=>edit[2].includes(code)));
+ }
  assert.ok(edits.some(edit=>edit[2].includes('class="textbtn" data-act="jump"')));
  for(const marker of ['if(v===1)scrollTo(0,0);',"if(a==='returnVerse'){navigate('read',s,v);return}",'manualScroll=true;freezeUntil=0']){
   const change=recipe.changes.find(edit=>edit[0]===marker);
@@ -19,6 +25,37 @@ for(const file of ['dist/index.html','dist/nour/index.html']){
  }
 }
 assert.doesNotMatch(source,/fetch\(|localStorage|sessionStorage|\.postMessage\(/);
+assert.doesNotMatch(home,/fetch\(|localStorage|sessionStorage|\.postMessage\(/);
+
+// Simulate the ordered History records supplied by the reader, then an
+// incoming sync while Home is open. Do not seed a first visit as a read.
+{
+ const records=[],strip={};
+ let french=false;
+ const ctx=vm.createContext({
+  M:Array.from({length:114},(_,i)=>({name:'Name '+(i+1)})),
+  records,recent:r=>r,t:(en,fr)=>french?fr:en,esc:String,icon:()=>'',
+  btn:(a,x)=>`<button data-act="${a}">${x}</button>`,
+  $:id=>{assert.equal(id,'homeRecent');return strip}
+ });
+ const {homeLinks,homeRecent}=vm.runInContext(home+'\n;({homeLinks,homeRecent})',ctx);
+ const targets=html=>Array.from(html.matchAll(/data-act="returnVerse:([\d:]+)"/g),m=>m[1]);
+ const shortcuts=['67:1','18:1','2:255','36:1'];
+ assert.deepEqual(targets(homeRecent()),[]);
+ assert.deepEqual(targets(homeLinks()),shortcuts);
+ assert.match(homeLinks(),/Last Read.*Quick Links.*returnVerse:2:255">Ayatul Kursi/s);
+ records.push([3,4,30],[1,4,20]);
+ assert.deepEqual(targets(homeLinks()),['3:4','1:4',...shortcuts]);
+ assert.match(homeRecent(),/Name 3 <span>3:4<\/span>/);
+ records[0]=[3,50,40];
+ const refresh=recipe.changes.find(([at])=>at==="$('hero').innerHTML=hero();");
+ vm.runInContext(refresh[2],ctx);
+ assert.deepEqual(targets(strip.innerHTML),['3:50','1:4']);
+ for(let i=4;i<15;i++)records.push([i,1,18-i]);
+ assert.equal(targets(homeRecent()).length,10);
+ french=true;
+ assert.match(homeLinks(),/Lectures récentes.*Accès rapide/s);
+}
 
 // Fabricated metadata with a shared page and overlapping search prefixes.
 const M=[
