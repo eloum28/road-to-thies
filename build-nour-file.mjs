@@ -14,9 +14,17 @@ export const audioHost='const nourRecordingIndex='+readFileSync('src/nour-audio-
 const madinah=readFileSync('src/nour-madinah.woff2');
 const scriptCSS=readFileSync('src/nour-script.css','utf8').replace('__MADINAH_FONT__',madinah.toString('base64'));
 const fontLicense='Nour Madinah · Adapted from DigitalKhatt Madina v1.0.0\n'+readFileSync('src/nour-madinah-OFL.txt','utf8');
+// Move the old search-only shortcuts above the tabs in every edition.
+const homeEdits={
+ banner:["t('Last read','Dernière lecture')",null,"t('Now reading','Lecture en cours')"],
+ links:add('<div class="browse">','${homeLinks()}'),
+ oldQuick:['<div id="quick"></div>',null,''],
+ home:['function quick(){','function drawMatches(){',readFileSync('src/nour-home.js','utf8')+'\n'],
+ matches:["$('tabs').innerHTML=tabs();quick();",null,"$('tabs').innerHTML=tabs();"]
+};
 export const askEdits={
  media:add("connect-src 'none'","media-src blob:; "),
- style:add('</style>','\n'+readFileSync('src/nour-ask.css','utf8')+'\n'+readFileSync('src/nour-tafsir.css','utf8')+'\n'+scriptCSS+'\n'+readFileSync('src/nour-jump.css','utf8')+'\n'+readFileSync('src/nour-word.css','utf8')+'\n'+readFileSync('src/nour-reciter.css','utf8')),
+ style:add('</style>','\n'+readFileSync('src/nour-ask.css','utf8')+'\n'+readFileSync('src/nour-tafsir.css','utf8')+'\n'+scriptCSS+'\n'+readFileSync('src/nour-home.css','utf8')+'\n'+readFileSync('src/nour-jump.css','utf8')+'\n'+readFileSync('src/nour-word.css','utf8')+'\n'+readFileSync('src/nour-reciter.css','utf8')),
  // The original frame validates preferences against its old, smaller limits.
  // Restore valid sizes from the incoming preferences in both reader formats.
  sizes:add('const fr=()=>pref.lang',`const savedSizes=typeof initial==='undefined'?pref:initial.prefs;
@@ -28,6 +36,7 @@ pref.tafSize??=pref.commentary==='ar'?Math.max(24,Math.round(pref.arabic*.84)):p
 pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
 `),
  sizeStyle:add(" root.style.setProperty('--arabic'", " root.dataset.script=pref.script;\n root.style.setProperty('--tafSize',pref.tafSize+'px');\n"),
+ ...homeEdits,
  excerpt:['${esc(words[0])}</span>',null,'${scriptExcerpt(words[0])}</span>'],
  script:add('function paintArabic(',readFileSync('src/nour-script.js','utf8')+'\n'),
  marked:['const token=paintArabic(text,a,b,ranges)',null,'const token=scriptWord(text.slice(a,b),paintArabic(text,a,b,ranges))'],
@@ -51,6 +60,7 @@ pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
   return
  }
 `],
+ refreshRecent:add("$('hero').innerHTML=hero();","$('homeRecent').innerHTML=homeRecent();"),
  surah:add('${studyTools()}',"${askButton(s,0,'surah')}"),
  jumpLabel:['${m.name}${icon(\'down\',18)}',null,'<span class="jump-name">${m.name}</span><span id="loc">${s}:${v}</span>${icon("down",18)}'],
  listen:add("${tool('mode',flow?",'${reciterButton()}'),
@@ -82,13 +92,14 @@ pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
    if(view==='read'&&n.id!=='tafSize')align()
  }
 });
-`]
+`],
+ searchFocus:["document.addEventListener('focusin'","document.addEventListener('keydown'",'']
 };
 export const studyReader='const nourAskEdits='+JSON.stringify(Object.values(askEdits)).replaceAll('<','\\u003c')+';';
 
 export function buildNourFile(edition,config){
  const source='a553760487f7889b7d4ac336f0f54bbfeccbdfb0cfd3c9d8c26c5469901790cb';
- const version='1.13.0';
+ const version='1.14.0';
  const {url,publishableKey}=config;
  if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||!/^sb_publishable_[\w.-]+$/.test(publishableKey))throw Error('Invalid reader configuration');
  const sections=read('js.tpl').replace('__FILE_CONFIG__',()=>JSON.stringify({url,publishableKey})).split(/^\/\/ @file (\w+)\n/gm);
@@ -115,9 +126,10 @@ export function buildNourFile(edition,config){
  changes.push(askEdits.sizes);
  change('function statusMarkup()','function drawHead()',parts.controls);
  replace("${tool('prefs','settings',t('Settings','Réglages'))}","${tool('prefs','settings',t('Settings','Réglages'))}${view==='read'?'':screenControl()}");
- changes.push(askEdits.sizeStyle,askEdits.excerpt,askEdits.script,askEdits.marked,askEdits.code);
+ changes.push(askEdits.sizeStyle,...Object.values(homeEdits),askEdits.excerpt,askEdits.script,askEdits.marked,askEdits.code);
  // The full, verified word pack is already on the device in both readers.
  changes.push(add('let activeWord=null;','__NOUR_MORPH_DATA__'),askEdits.analysis,askEdits.tafsir,askEdits.body,askEdits.passage,askEdits.studyJump,askEdits.tools,askEdits.select,askEdits.key);
+ changes.push(askEdits.refreshRecent);
  insert(" if($('where'))"," if(view==='read'&&location.hash!=='#'+s+':'+v){try{history.replaceState(history.state,'','#'+s+':'+v)}catch{}}\n");
  changes.push(askEdits.surah,askEdits.jumpLabel,askEdits.listen);
  change("${tool('focus',focus?",'</div>`;', '${screenControl()}');
@@ -137,7 +149,7 @@ export function buildNourFile(edition,config){
  changes.push(askEdits.returnVerse);
  replace("if(a==='focus'){focus=!focus;draw();afterDraw();return}","if(a==='focus'){await toggleScreen();return}");
  insert(" if(a==='export')",parts.actions);
- changes.push(askEdits.scrollStep,askEdits.removeTip,askEdits.sizeInput);
+ changes.push(askEdits.scrollStep,askEdits.removeTip,askEdits.sizeInput,askEdits.searchFocus);
  replace("if(view==='read'){if(focus)act('focus');else goBack()}","if(focus){e.preventDefault();leaveScreen();return}\n   if(view==='read')goBack()");
  change("document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAuto()",'</script>',parts.boot);
  const payload={format:1,edition,source,version,changes,wordPackHash};
