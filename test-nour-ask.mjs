@@ -24,6 +24,49 @@ const oldCopy={pref:{arabic:34,latin:21}};
 vm.runInNewContext(sizeInit,oldCopy);
 assert.equal(oldCopy.pref.tafSize,21);
 assert.equal(oldCopy.pref.script,'madinah');
+// Layout changes must survive both the file's local settings and the
+// embedded reader's narrower original validation, including large text.
+const layoutSource=read('src/nour-layout.js');
+for(const changes of [edits,release.changes]){
+ assert.ok(changes.some(edit=>edit[2].includes(layoutSource)));
+ assert.ok(changes.some(edit=>edit[2].includes("changeLayout(c)")));
+ assert.ok(changes.some(edit=>edit[2].includes("layoutChoices()+")));
+}
+function loadLayout(saved,host=false){
+ const ctx={pref:host?{mode:saved.mode,interlinear:saved.interlinear}:{...saved},matchMedia:()=>({matches:true})};
+ if(host)ctx.initial={prefs:saved};
+ vm.runInNewContext(sizeInit+layoutSource,ctx);
+ return ctx;
+}
+const original={...large,mode:'flow',interlinear:false};
+const reader=loadLayout(original);
+assert.equal(reader.pref.layout,'regular');
+reader.changeLayout('compact');
+assert.equal(reader.pref.mode,'verses');
+assert.equal(reader.pref.interlinear,true);
+assert.equal(reader.pref.glossSize,12);
+assert.equal(reader.pref.arabic,23);
+assert.equal(reader.pref.latin,16);
+assert.equal(reader.pref.tafSize,large.tafSize);
+reader.pref.arabic=26;
+reader.pref.glossSize=11;
+reader.changeLayout('compact');
+for(const host of [false,true]){
+ const restored=loadLayout(structuredClone(reader.pref),host);
+ assert.equal(restored.pref.layout,'compact');
+ assert.equal(restored.pref.glossSize,11);
+ restored.changeLayout('regular');
+ for(const [key,value] of Object.entries(original))assert.equal(restored.pref[key],value,key);
+ restored.changeLayout('compact');
+ assert.equal(restored.pref.glossSize,11);
+ assert.equal(restored.pref.arabic,26);
+}
+const invalid=loadLayout({layout:'compact',glossSize:10,otherLayout:{arabic:999,glossSize:11,interlinear:1}});
+assert.equal(invalid.pref.glossSize,12);
+invalid.changeLayout('regular');
+assert.equal(invalid.pref.arabic,31);
+assert.equal(invalid.pref.glossSize,15);
+assert.equal(invalid.pref.interlinear,false);
 const faces=read('src/nour-script.js');
 assert.ok(edits.some(edit=>edit[2].includes(faces)));
 const {scriptExcerpt,scriptWord,scriptChoices}=vm.runInNewContext(faces+'\n;({scriptExcerpt,scriptWord,scriptChoices})',{

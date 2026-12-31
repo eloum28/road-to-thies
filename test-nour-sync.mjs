@@ -35,6 +35,15 @@ function device(api,raw=null){
 const plain=value=>structuredClone(value);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
+const regular={arabic:46,latin:25,glossSize:18,mode:'flow',interlinear:false};
+const compact={arabic:23,latin:16,glossSize:11,mode:'verses',interlinear:true};
+for(const [layout,active,inactive] of [['compact',compact,regular],['regular',regular,compact]]){
+ const settings={layout,...active,otherLayout:inactive};
+ assert.deepEqual(plain(Sync.preferences({...settings,otherLayout:{...inactive,extra:1}})),settings);
+ assert.equal(Sync.preferences({...settings,otherLayout:{...inactive,glossSize:4}}).otherLayout,undefined);
+}
+assert.deepEqual(plain(Sync.preferences({layout:'bad',glossSize:11,otherLayout:compact})),{});
+
 const api=shared(),a=device(api),b=device(api);
 await a.store.sync();
 assert.equal(a.store.status,'Synced');

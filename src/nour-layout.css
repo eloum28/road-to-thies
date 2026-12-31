@@ -1,0 +1,29 @@
+/* Keep the ayah, its words and translation together without scaling the page. */
+[data-layout=compact] .reader .ayah{padding:4px 0 7px}
+[data-layout=compact] .interlinear{gap:4px 8px;padding:3px 0 0}
+[data-layout=compact] .paired{padding-bottom:4px;border-bottom:1px solid var(--edge);min-width:74px}
+[data-layout=compact] .interlinear .paired .ar{line-height:1.7}
+[data-layout=compact] .paired .gloss{padding:0 3px;border:0;min-width:0;max-width:10em;line-height:1.32;text-wrap:pretty}
+[data-layout=compact] :is(.reader,#verseSample,[data-kind=prefs]) .translation{line-height:1.46;font-family:DM,sans-serif}
+[data-layout=compact] .interlinear+.translation{margin-top:9px}
+[data-layout=compact] .verse-study{margin-top:5px}
+[data-layout=compact] .reader .ar-line{line-height:1.95;margin:2px 0 8px}
+/* Keep Settings in the reader when the main header is hidden. */
+[data-layout=compact] .reading #head{display:none}
+[data-layout=compact] .reading .readerbar{top:0;min-height:50px;padding-top:env(safe-area-inset-top)}
+@media(max-width:680px){
+ [data-layout=compact] .reading{--gutter:13px}
+ [data-layout=compact] .readerbar{gap:0}
+ [data-layout=compact] .readerbar .tool{min-width:clamp(34px,10vw,44px);padding:0;margin:0}
+ [data-layout=compact] .readerbar .full-control span{display:none}
+ [data-layout=compact] .readerbar .full-control[aria-pressed] svg{display:block}
+}
+
+@media(max-width:379px){
+ [data-layout=compact] .paired{min-width:54px}
+ [data-layout=compact] .interlinear{column-gap:7px}
+}
+@media(max-width:350px){
+ [data-layout=compact] .paired{min-width:46px}
+ [data-layout=compact] .paired .gloss{padding-inline:1px}
+}

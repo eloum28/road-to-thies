@@ -34,12 +34,23 @@ async function nourCompileFile(html,recipe,tafsir,prefs){
  // Only the selected book and validated typography can enter a fresh file.
  // Settings previously saved by the file take precedence on this device.
  const book=['maarif','kathir'].includes(tafsir)?tafsir:'mukhtasar';
- const typography={};
- for(const [key,min] of Object.entries({arabic:23,latin:15,glossSize:13,tafSize:15})){
-  const value=prefs?.[key];
-  if(Number.isInteger(value)&&value>=min&&value<=100)typography[key]=value;
+ function displaySizes(settings,compact){
+  const sizes={};
+  for(const [key,min] of Object.entries({arabic:23,latin:15,glossSize:compact?11:13,tafSize:15})){
+   const value=settings?.[key];
+   if(Number.isInteger(value)&&value>=min&&value<=100)sizes[key]=value;
+  }
+  return sizes;
  }
+ const compact=prefs?.layout==='compact';
+ const typography=displaySizes(prefs,compact);
  if(['madinah','amiri'].includes(prefs?.script))typography.script=prefs.script;
+ if(compact){
+  typography.layout='compact';
+  typography.interlinear=prefs.interlinear!==false;
+  if(prefs.mode==='flow')typography.mode='flow';
+  if(prefs.otherLayout)typography.otherLayout=displaySizes(prefs.otherLayout,false);
+ }
  // A mismatched tab must never produce a partial offline edition.
  let pack='';
  if(recipe.changes.some(edit=>edit[2]==='__NOUR_MORPH_DATA__')){

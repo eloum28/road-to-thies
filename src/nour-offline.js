@@ -197,7 +197,12 @@ function nourTools(host,session,active,html){
   // Do not overwrite local typography or the selected tafsir just because
   // Notebook reopened. Still forward explicit changes made in Notebook.
   const updates={...settings};
-  for(const key of ['tafsir','script','arabic','latin','glossSize','tafSize']){
+  // Send the two layouts together when their sizes or word display change.
+  const group=['layout','mode','interlinear','arabic','latin','glossSize','otherLayout'];
+  if(group.every(key=>JSON.stringify(updates[key])===JSON.stringify(lastPrefs?.[key]))){
+   for(const key of group)delete updates[key];
+  }
+  for(const key of ['tafsir','script','tafSize']){
    if(updates[key]===lastPrefs?.[key])delete updates[key];
   }
   lastPrefs=settings;

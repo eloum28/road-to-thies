@@ -24,11 +24,14 @@ const homeEdits={
 };
 // Keep older readers' 350,000 character download limit. The font and
 // home styles are available immediately. Decode feature styles before UI setup.
-const css=['ask','tafsir','jump','word','reciter','range','picker'].map(n=>readFileSync('src/nour-'+n+'.css','utf8')).join('\n');
-const mountStyles=`{const style=document.createElement('style');style.textContent=${packedText(css)};document.head.append(style)}\n`;
+const css=['ask','tafsir','jump','word','reciter','range','picker','layout'].map(n=>readFileSync('src/nour-'+n+'.css','utf8')).join('\n');
+const mount=styles=>`{const style=document.createElement('style');style.textContent=${packedText(styles)};document.head.append(style)}\n`;
+const studyCode=audioUI+'\n'+readFileSync('src/nour-morph.js','utf8')+'\n'+readFileSync('src/nour-word.js','utf8')+'\n';
+const homeCSS=readFileSync('src/nour-home.css','utf8');
 export const askEdits={
  media:add("connect-src 'none'","media-src blob:; "),
- style:add('</style>','\n'+scriptCSS+'\n'+readFileSync('src/nour-home.css','utf8')),
+ scriptStyle:add('</style>','\n'+scriptCSS),
+ homeStyle:add('</style>','\n'+homeCSS),
  // The original frame validates preferences against its old, smaller limits.
  // Restore valid sizes from the incoming preferences in both reader formats.
  sizes:add('const fr=()=>pref.lang',`const savedSizes=typeof initial==='undefined'?pref:initial.prefs;
@@ -40,14 +43,14 @@ pref.tafSize??=pref.commentary==='ar'?Math.max(24,Math.round(pref.arabic*.84)):p
 pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
 `),
  homeTool:add('${statusMarkup()}<span class="sep">','${searchToggle()}'),
- sizeStyle:add(" root.style.setProperty('--arabic'", " root.dataset.script=pref.script;\n root.style.setProperty('--tafSize',pref.tafSize+'px');\n"),
+ sizeStyle:add(" root.style.setProperty('--arabic'", " root.dataset.script=pref.script;root.dataset.layout=pref.layout;\n root.style.setProperty('--tafSize',pref.tafSize+'px');\n"),
  ...homeEdits,
  excerpt:['${esc(words[0])}</span>',null,'${scriptExcerpt(words[0])}</span>'],
- script:add('function paintArabic(',readFileSync('src/nour-script.js','utf8')+'\n'),
+ script:add('function paintArabic(',readFileSync('src/nour-layout.js','utf8')+'\n'+readFileSync('src/nour-script.js','utf8')+'\n'),
  marked:['const token=paintArabic(text,a,b,ranges)',null,'const token=scriptWord(text.slice(a,b),paintArabic(text,a,b,ranges))'],
  code:add('function studyTools()',readFileSync('src/nour-ask.js','utf8')+'\n'),
  pack:add('let activeWord=null;',wordPack),
- analysis:['let activeWord=null;','const khattab=',mountStyles+audioUI+'\n'+readFileSync('src/nour-morph.js','utf8')+'\n'+readFileSync('src/nour-word.js','utf8')+'\n'],
+ analysis:['let activeWord=null;','const khattab=',mount(css)+studyCode],
  tafsir:['function externalTafsir(s,v){','function adjacent(',readFileSync('src/nour-tafsir.js','utf8')+'\n'],
  body:[' const dt=chapterStudy(s),words=kind===',' const opts={en:'," const words=kind==='onewords',lang=words?wordLang():tafLang();\n"],
  passage:[' `<div class="ar taf-verse"',' const nav=[-1,1]'," tafReading(s,v,selector);\n"],
@@ -68,7 +71,7 @@ pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
  refreshRecent:add("$('hero').innerHTML=hero();","$('homeRecent').innerHTML=homeRecent();"),
  surah:add('${studyTools()}',"${askButton(s,0,'surah')}"),
  jumpLabel:['${m.name}${icon(\'down\',18)}',null,'<span class="jump-name">${m.name}</span><span id="loc">${s}:${v}</span>${icon("down",18)}'],
- listen:add("${tool('mode',flow?",'${reciterButton()}'),
+ listen:add("${tool('mode',flow?","${reciterButton()}${pref.layout==='compact'?tool('prefs','settings',t('Settings','Réglages')):''}"),
  ayah:add('<span data-holder="${n}">',"${askButton(s,n,'ayah')}"),
  manual:add('manualScroll=true;freezeUntil=0','releaseJump();'),
  landing:add('if(v===1)scrollTo(0,0);','if(el===jumpAnchor)positionJump(el);\n else '),
@@ -78,15 +81,16 @@ pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
  redraw:add('dismissWord();stopAuto();setStyle();drawHead();','releaseJump();\n '),
  sample:['  content=`<div class="preview"><p class="ar"', '   <div class="settings-switch">', '  content=verseSizeControls()+scriptChoices()+`\n'],
  arabic:["slider('arabic',t('Arabic size'", "chooser('mode',t('Reading mode'",''],
- words:["'Taille du mot à mot'),13,23)",null,"'Taille du mot à mot'),13,100)"],
+ words:["'Taille du mot à mot'),13,23)",null,"'Taille du mot à mot'),pref.layout==='compact'?11:13,100)"],
  translation:["slider('latin',t('Translation size'", "chooser('commentary',t('Tafsir language'", "translationSlider()+\n   "],
  language:["t('Tafsir language','Langue du tafsir')",null,"t('Al-Mukhtaṣar language','Langue d’Al-Mukhtaṣar')"],
+ layout:add('sections+content+', 'layoutChoices()+'),
  settings:add(" chooser('lang',t('App language'", " tafChoices(true)+slider('tafSize',t('Tafsir commentary size','Taille du commentaire'),15,100)+\n"),
  menu:add("${btn('pin:'+k,", "${askButton(s,v,'menu')}"),
  jump:['function jump(){','function credits(){',readFileSync('src/nour-jump.js','utf8')+'\n'],
  credits:add('<div class="block"><h3>${wbName()}</h3>', '${tafCredits()}${wordCredits()}'),
  license:['${esc(LICENSES)}',null,'${esc(LICENSES+"\\n\\n"+'+JSON.stringify(fontLicense)+')}'],
- action:add(" if(['home','recent','saved','read'].includes(a))", " if(a==='homeSearch'){homeSearch(!$('query').closest('.home').classList.contains('searching'));return}\n if(a==='rangeAudio'){openRange();return}\n if(a==='reciter'){openReciter(view==='read'?current[0]:null);return}\n if(a==='recordings'){audioPanel(current[0]||1);return}\n if(a==='tafBook'||a==='tafDefault'){tafAction(a,b);return}\n if(a==='ask'||a==='askTafsir'){askChat(s,v,a==='askTafsir');return}\n"),
+ action:add(" if(['home','recent','saved','read'].includes(a))", " if(a==='set'&&b==='layout')changeLayout(c);\n if(a==='homeSearch'){homeSearch(!$('query').closest('.home').classList.contains('searching'));return}\n if(a==='rangeAudio'){openRange();return}\n if(a==='reciter'){openReciter(view==='read'?current[0]:null);return}\n if(a==='recordings'){audioPanel(current[0]||1);return}\n if(a==='tafBook'||a==='tafDefault'){tafAction(a,b);return}\n if(a==='ask'||a==='askTafsir'){askChat(s,v,a==='askTafsir');return}\n"),
  homeTab:["if(a==='tab'){","if(a==='more')","if(a==='tab'){tab=b;homeSearch(false);return}\n "],
  returnVerse:["if(a==='returnVerse'){navigate('read',s,v);return}",null,"if(a==='returnVerse'){jumpRead(s,v);return}"],
  scrollStep:["if(a==='faster'||a==='slower'){","if(a==='verse')","if(a==='faster'||a==='slower'){setScrollSpeed(pref.speed+(a==='faster'?6:-6));put('prefs',pref);return}\n "],
@@ -114,7 +118,7 @@ export const studyReader='const nourAskEdits='+JSON.stringify(Object.values(askE
 
 export function buildNourFile(edition,config){
  const source='a553760487f7889b7d4ac336f0f54bbfeccbdfb0cfd3c9d8c26c5469901790cb';
- const version='1.16.1';
+ const version='1.17.0';
  const {url,publishableKey}=config;
  if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||!/^sb_publishable_[\w.-]+$/.test(publishableKey))throw Error('Invalid reader configuration');
  const sections=read('js.tpl').replace('__FILE_CONFIG__',()=>JSON.stringify({url,publishableKey})).split(/^\/\/ @file (\w+)\n/gm);
@@ -137,8 +141,7 @@ export function buildNourFile(edition,config){
   'https://ia601005.us.archive.org/1/items/il-nobile-corano-e-la-traduzione-dei-suoi-significati-in-SOLO-lingua-italiana-audio-mp3-cd/ https://ia600409.us.archive.org/34/items/terjemahan-quran-30-juz-indonesia/');
  const icon=readFileSync('src/nour-icon.svg').toString('base64');
  change('<link rel="icon" href="data:', '\n', '<link rel="icon" href="data:image/svg+xml;base64,'+icon+'">');
- changes.push(askEdits.style);
- insert('</style>','\n'+read('css'));
+ changes.push(askEdits.scriptStyle,askEdits.homeStyle);
  change('function receiveNour(event){','const $=id=>','');
  change('// Only preferences and reading state cross the channel.','const fr=()=>',parts.local+portableAudioHost+'const connectRecordings=nourAudioHub;\n');
  changes.push(askEdits.sizes);
@@ -147,7 +150,10 @@ export function buildNourFile(edition,config){
  replace("${tool('prefs','settings',t('Settings','Réglages'))}","${tool('prefs','settings',t('Settings','Réglages'))}${view==='read'?'':screenControl()}");
  changes.push(askEdits.sizeStyle,...Object.values(homeEdits),askEdits.excerpt,askEdits.script,askEdits.marked,askEdits.code);
  // The full, verified word pack is already on the device in both readers.
- changes.push(add('let activeWord=null;','__NOUR_MORPH_DATA__'),askEdits.analysis,askEdits.tafsir,askEdits.body,askEdits.passage,askEdits.studyJump,askEdits.tools,askEdits.select,askEdits.key);
+ changes.push(add('let activeWord=null;','__NOUR_MORPH_DATA__'),askEdits.analysis);
+ // Compress the file-only toolbar styles too, retaining the shared edits.
+ insert('const khattab=',mount(read('css')));
+ changes.push(askEdits.tafsir,askEdits.body,askEdits.passage,askEdits.studyJump,askEdits.tools,askEdits.select,askEdits.key);
  changes.push(askEdits.refreshRecent);
  insert(" if($('where'))"," if(view==='read'&&location.hash!=='#'+s+':'+v){try{history.replaceState(history.state,'','#'+s+':'+v)}catch{}}\n");
  changes.push(askEdits.surah,askEdits.jumpLabel,askEdits.listen);
@@ -155,7 +161,7 @@ export function buildNourFile(edition,config){
  changes.push(askEdits.ayah,askEdits.manual,askEdits.landing,askEdits.automatic,askEdits.scrollBar,askEdits.scrollTouch,askEdits.redraw);
  change('document.body.className=', '\n', "document.body.className=view==='read'?(focus?'reading focus':'reading'):(focus?'expanded':'');");
  change('// Route within this frame','function panel(',parts.route);
- changes.push(askEdits.sample,askEdits.arabic,askEdits.words,askEdits.translation,askEdits.language,askEdits.settings);
+ changes.push(askEdits.sample,askEdits.arabic,askEdits.words,askEdits.translation,askEdits.language,askEdits.layout,askEdits.settings);
  replace("t('Offline reading and backups','Lecture hors ligne et sauvegardes'),'linkbtn','cloud'","t('Notebook sync and backups','Synchronisation et sauvegardes'),'linkbtn','download'");
  changes.push(askEdits.menu,askEdits.jump,askEdits.credits);
  replace('Nour · 1.1 · ${BUILD.slice(0,8)}',"Nour · "+version+" · ${t('Offline edition','Édition hors ligne')} · __NOUR_REVISION__");
