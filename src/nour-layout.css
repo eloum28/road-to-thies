@@ -1,4 +1,23 @@
 /* Keep the ayah, its words and translation together without scaling the page. */
+@media(any-pointer:coarse){
+ #verses,.reader .basmala{touch-action:pan-x pan-y}
+}
+:is(#verses,.inside .preview) .ar,#verses.flow,.reader .basmala{
+ /* Allow room for a wide glyph and its marks at extreme slider sizes. */
+ font-size:min(40vw,calc(var(--arabic) * var(--reading-scale,1)))
+}
+:is(#verses,.inside .preview) .translation{font-size:calc(var(--latin) * var(--reading-scale,1))}
+:is(#verses,.inside .preview) .paired .gloss{font-size:calc(var(--glossSize) * var(--reading-scale,1))}
+.text-zoom{flex-wrap:wrap;gap:2px 10px}
+.text-zoom .row{gap:2px;margin-left:auto}
+.text-zoom output{min-width:4ch;text-align:center;font-variant-numeric:tabular-nums}
+.text-zoom button{min-height:42px;color:var(--g)}
+.text-zoom .textbtn{padding:4px 6px;font-size:.92rem}
+#readerbar[data-zoom]::after{
+ content:attr(data-zoom);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);
+ pointer-events:none;background:var(--ink);color:var(--paper);padding:3px 10px;border-radius:1em;
+ font:600 .85rem/1.5 DM,sans-serif;font-variant-numeric:tabular-nums
+}
 [data-layout=compact] .reader .ayah{padding:4px 0 7px}
 [data-layout=compact] .interlinear{gap:4px 8px;padding:3px 0 0}
 [data-layout=compact] .paired{padding-bottom:4px;border-bottom:1px solid var(--edge);min-width:74px}

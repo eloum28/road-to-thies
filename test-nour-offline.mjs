@@ -177,6 +177,14 @@ assert.match(layoutFile,/"layout":"compact"/);
 assert.match(layoutFile,/"glossSize":11/);
 assert.match(layoutFile,/"otherLayout":\{"arabic":35,"glossSize":15\}/);
 assert.doesNotMatch(layoutFile,/do-not-embed/);
+const zoomFile=await api.nourCompileFile(sample,delivered,null,
+ {layout:'regular',zoom:135,otherLayout:{zoom:85,glossSize:11,private:'do-not-embed'}});
+assert.match(zoomFile,/"zoom":135/);
+assert.match(zoomFile,/"otherLayout":\{"glossSize":11,"zoom":85\}/);
+assert.doesNotMatch(zoomFile,/do-not-embed/);
+for(const zoom of [74,201,99.5,'125']){
+ assert.doesNotMatch(await api.nourCompileFile(sample,delivered,null,{zoom,otherLayout:{zoom}}),/"zoom"/);
+}
 const malformed=await api.nourCompileFile(sample,delivered,null,{arabic:101,latin:14,glossSize:'</script>',tafSize:47.5,script:'</script>'});
 assert.doesNotMatch(malformed,/arabic|latin|glossSize|tafSize|<\/script>/);
 for(const key of ['maarif','kathir','mukhtasar',null,'<script>bad</script>']){
