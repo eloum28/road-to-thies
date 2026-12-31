@@ -255,6 +255,7 @@ function makeReciter(){
   const title=dock.querySelector('strong');
   if(title.textContent!==label)title.textContent=label;
   if(v!==followed&&followAyah(loaded,v))followed=v;
+  markRecitation(player,loaded,point);
   if(v===followed&&preview===null)followPassage(player,loaded,point,player.duration)
  }
  function options(){
@@ -368,7 +369,7 @@ function makeReciter(){
  }
  function start(){
   player.play().catch(error=>{
-   if(error.name==='AbortError')return;
+   if(error.name==='AbortError'||player.error)return;
    docked=true;showDock();
    const msg=t('Tap Play to listen.','Appuyez sur Lecture.');
    if(d.open)status(msg);else showNotice(msg)
@@ -388,7 +389,9 @@ function makeReciter(){
  };
  player.onerror=()=>{
   if(!source)return;
-  status(t('This recording could not play. Check the MP3 and import it again.','Lecture impossible. Vérifiez le MP3 et importez-le à nouveau.'))
+  docked=false;endAudioFollow(player);showDock();
+  const msg=t('This recording could not play. Check the MP3 and import it again.','Lecture impossible. Vérifiez le MP3 et importez-le à nouveau.');
+  if(d.open)status(msg);else showNotice(msg)
  };
  addEventListener('pagehide',()=>rememberTime());
  document.addEventListener('visibilitychange',()=>{if(document.hidden)rememberTime()});

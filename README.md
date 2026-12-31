@@ -146,9 +146,13 @@ Tap the button showing your destination, for example **Go to 3:135**. The select
 
 Tap the headphones in any surah. **Start Range** initially shows the ayah in the toolbar. **End Range** defaults to the last ayah of that surah. Choose the first and last ayahs to include, even across surahs. Select a **Reciter** and tap **Play**. To change your selection, tap the title on the mini player.
 
-Nour follows the reciter automatically. If a long ayah extends below the player, the text moves with the recording. Pausing stops the movement and seeking in either direction moves the text to the corresponding part of the ayah. Within a timed ayah the position is approximate, based on elapsed audio and the height of the text. Short passages stay still. For spoken English or French, Nour follows the matching verse translation when visible.
+Nour highlights the whole playing ayah in green when timing is available. The highlight stays while paused and clears when playback stops. **Compact** uses tighter English spacing while keeping your selected text sizes.
 
-Swipe to read ahead until the next ayah. Pause and resume to return to the recitation sooner. The separate **Auto-scroll** speed control takes priority while active. For an older standalone file, download Nour 1.17.1 or later.
+For separate ayah recordings, Nour prepares the next selected clip during playback. It uses saved audio first and requests missing clips only when **Stream online** is enabled. A slow connection can still cause gaps. The reciter's pauses remain intact.
+
+If a long ayah extends below the player, the text moves with the recording. Pausing stops the movement and seeking in either direction moves the text to the corresponding part of the ayah. Within a timed ayah the position is approximate, based on elapsed audio and the height of the text. Short passages stay still. For spoken English or French, Nour follows the matching verse translation when visible.
+
+Swipe to read ahead until the next ayah. Pause and resume to return to the recitation sooner. The separate **Auto-scroll** speed control takes priority while active. For an older standalone file, download Nour 1.18.0 or later.
 
 - For a full-surah MP3, the reader follows available timing marks. A missing mark leaves the reader at the last known ayah. Select **Play full surah** if a partial selection has no timing marks, or use Husary for individual ayahs.
 - **Repeat Ayah** controls how many times to hear each ayah before moving on. **Repeat selection** controls how many times to play the whole passage. With both set to two plays, ayahs 2–3 play in the order 2, 2, 3, 3, 2, 2, 3, 3. **None** plays once. **Forever** continues until you stop it.

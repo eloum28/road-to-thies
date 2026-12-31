@@ -39,10 +39,9 @@ const raw=Buffer.alloc(times.length*2);
 times.forEach((value,i)=>raw.writeUInt16LE(value,i*2));
 const data=deflateRawSync(raw,{level:9}).toString('base64');
 const timingCode=read('faqih.js').replace('__TIMING_BYTES__',String(raw.length)).replace('__TIMINGS__',data);
-// The recording index has a byte per verse for the number of words.
+// Validate the word counts before packing the catalogue.
 for(const row of index.surahs){
  if(row[2].some(n=>!Number.isInteger(n)||n<1||n>255))throw Error('Invalid word count');
- row[2]=Buffer.from(row[2]).toString('base64')
 }
 // The standalone reader already has an inflater for offline study data.
 export function packedText(text){
@@ -50,11 +49,11 @@ export function packedText(text){
  const encoded=deflateRawSync(bytes,{level:9}).toString('base64');
  return `new TextDecoder().decode(inflateNour(Uint8Array.from(atob('${encoded}'),c=>c.charCodeAt(0)),new Uint8Array(${bytes.length})))`
 }
-const catalog=JSON.stringify([voices,files]);
-const hostCode=';\nconst nourRecordingIndex='+JSON.stringify(index)+';\n'+
- 'for(const row of nourRecordingIndex.surahs)row[2]=Array.from(atob(row[2]),x=>x.charCodeAt(0));\n'+
+// Deflate the index with the other offline data. Raw counts compress better than base64.
+const catalog=JSON.stringify([voices,files,index]);
+const hostCode=';\n'+
  compact(['audio-source','reciter-host','verse-host','audio-host'].map(x=>read(x+'.js')).join('\n'));
-const prefix='const [nourVoices,nourAudioFiles]=';
+const prefix='const [nourVoices,nourAudioFiles,nourRecordingIndex]=';
 export const audioHost=prefix+catalog+hostCode;
 export const portableAudioHost=prefix+'JSON.parse('+packedText(catalog)+')'+hostCode;
 export const audioUI=compact([read('audio-ui.js'),read('reciter-ui.js'),timingCode,read('range-player.js'),read('picker.js'),read('range.js')].join('\n'));
