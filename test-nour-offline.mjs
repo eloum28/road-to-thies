@@ -171,6 +171,12 @@ assert.notEqual(attempts[0],attempts[1]);
 const sizes={arabic:100,latin:37,glossSize:26,tafSize:88,script:'amiri'};
 const fresh=await api.nourCompileFile(sample,delivered,'kathir',{...sizes,session:'do-not-embed'});
 assert.ok(fresh.includes(JSON.stringify(sizes))&&!fresh.includes('do-not-embed'));
+const layoutFile=await api.nourCompileFile(sample,delivered,null,
+ {layout:'compact',glossSize:11,otherLayout:{arabic:35,glossSize:15,private:'do-not-embed'}});
+assert.match(layoutFile,/"layout":"compact"/);
+assert.match(layoutFile,/"glossSize":11/);
+assert.match(layoutFile,/"otherLayout":\{"arabic":35,"glossSize":15\}/);
+assert.doesNotMatch(layoutFile,/do-not-embed/);
 const malformed=await api.nourCompileFile(sample,delivered,null,{arabic:101,latin:14,glossSize:'</script>',tafSize:47.5,script:'</script>'});
 assert.doesNotMatch(malformed,/arabic|latin|glossSize|tafSize|<\/script>/);
 for(const key of ['maarif','kathir','mukhtasar',null,'<script>bad</script>']){

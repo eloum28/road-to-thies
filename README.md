@@ -209,6 +209,12 @@ In verse view, open **Settings** and use **Translation size** just below **Arabi
 
 Choose **Offline → Update offline copy** in Notebook to upgrade an existing installation. Download a new standalone file to replace an older edition. A fresh file starts with the selected book, and remembers subsequent choices in its own local storage. Preferences stay local to your browser. Only bookmarks and reading positions sync. Keep the personal-use edition private.
 
+### Compact reading
+
+Open **Settings → Reading layout → Compact** and tap **Done**. Compact starts with word meanings under the Arabic, keeps the surah controls and settings in one row, and uses smaller text and tighter spacing. Adjust **Arabic size**, **Translation size** or **Word by word → Word meaning size** as needed.
+
+Use the gear on the surah toolbar and choose **Regular** to restore your original sizes, reading mode and word display. Each layout remembers those choices on this device. Script, Tajweed, translation language and tafsir stay the same across layouts.
+
 ### Arabic script
 
 In **Settings → Arabic → Arabic script**, compare the same word from 2:3 in **Madinah** (the default) and **Amiri**. Both fonts work offline. Changing the typeface keeps the verse text, Tajweed ranges and word meanings intact. Two combining signs in 11:41 and 12:11 require Amiri Quran, so the reader uses it for the two complete words. A new download inherits your choice and an existing local preference takes priority.

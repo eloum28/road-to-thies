@@ -33,14 +33,28 @@ const NourSync=(()=>{
   }
   return clean;
  }
+ function layoutFields(p,compact){
+  const out={};
+  if(p?.mode==='flow'||p?.mode==='verses')out.mode=p.mode;
+  if(typeof p?.interlinear==='boolean')out.interlinear=p.interlinear;
+  for(const [k,min] of [['arabic',23],['latin',15],['glossSize',compact?11:13]]){
+   if(Number.isInteger(p?.[k])&&p[k]>=min&&p[k]<=100)out[k]=p[k];
+  }
+  return out;
+ }
  function preferences(p){
   const out={};
-  const options={lang:['fr','en'],translation:['none','en','fr','both'],mode:['flow','verses'],
+  const options={lang:['fr','en'],translation:['none','en','fr','both'],layout:['regular','compact'],
    tone:['light','sepia','night'],gloss:['auto','fr','en'],commentary:['auto','fr','en','ar'],
    tafsir:['mukhtasar','maarif','kathir'],script:['madinah','amiri'],
-   tajweed:[true,false],interlinear:[true,false]};
+   tajweed:[true,false]};
   for(const [k,choices] of Object.entries(options))if(choices.includes(p?.[k]))out[k]=p[k];
-  for(const [k,min,max] of [['arabic',23,100],['latin',15,100],['glossSize',13,100],['tafSize',15,100],['speed',6,102]]){
+  Object.assign(out,layoutFields(p,out.layout==='compact'));
+  if(out.layout&&p.otherLayout){
+   const other=layoutFields(p.otherLayout,out.layout==='regular');
+   if(Object.keys(other).length===5)out.otherLayout=other;
+  }
+  for(const [k,min,max] of [['tafSize',15,100],['speed',6,102]]){
    const value=p?.[k];
    if(Number.isInteger(value)&&min<=value&&value<=max)out[k]=value;
   }
