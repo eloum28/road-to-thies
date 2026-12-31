@@ -197,7 +197,7 @@ function makeReciter(){
   };
   dock.querySelector('.rc-control').onclick=()=>player.paused?start():player.pause();
   dock.querySelector('.rc-track').onclick=()=>openReciter(loaded);
-  dock.querySelector('.tool').onclick=()=>{player.pause();docked=false;showDock()}
+  dock.querySelector('.tool').onclick=()=>{player.pause();docked=false;endAudioFollow(player);showDock()}
  }
  function status(text){el('Status').textContent=text}
  function failure(error){
@@ -249,11 +249,13 @@ function makeReciter(){
  }
  function followTrack(){
   if(!loaded||!ready||dock.hidden||player.seeking)return;
-  const {v,exact}=audioPoint([loaded,1,COUNTS[loaded-1]],player.currentTime,trackMarks,trackTimings);
+  const point=audioPoint([loaded,1,COUNTS[loaded-1]],player.currentTime,trackMarks,trackTimings);
+  const {v,exact}=point;
   const label=M[loaded-1].name+(exact?' '+loaded+':'+v:'');
   const title=dock.querySelector('strong');
   if(title.textContent!==label)title.textContent=label;
-  if(v!==followed&&followAyah(loaded,v))followed=v
+  if(v!==followed&&followAyah(loaded,v))followed=v;
+  if(v===followed&&preview===null)followPassage(player,loaded,point,player.duration)
  }
  function options(){
   const select=el('Surah');
@@ -337,6 +339,7 @@ function makeReciter(){
  }
  function release(){
   ++loadId;preview=null;followed=0;
+  endAudioFollow(player);
   player.pause();rememberTime();ready=false;loaded=0;docked=false;
   player.removeAttribute('src');player.load();
   if(source)URL.revokeObjectURL(source);
@@ -380,7 +383,7 @@ function makeReciter(){
   paintTime();followTrack()
  };
  player.onended=()=>{
-  rememberTime(true);docked=false;showDock();
+  rememberTime(true);docked=false;endAudioFollow(player);showDock();
   if(!busy&&!changing&&el('Next').checked&&saved.has(loaded+1))void choose(loaded+1,true)
  };
  player.onerror=()=>{

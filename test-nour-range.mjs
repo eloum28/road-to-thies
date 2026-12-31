@@ -73,7 +73,7 @@ console.log('Nour audio passed passage order, repeat loops, manual marks, packed
   pause(){this.paused=true}};
  const reader={
   COUNTS,view:'read',auto:0,activeWord:null,jumpAnchor:null,current:visible,M:COUNTS.map((_,i)=>({name:'S'+(i+1)})),
-  document:{createElement:type=>type==='audio'?media:node(),querySelector:()=>dialog,addEventListener(){}},
+  document:{createElement:type=>type==='audio'?media:node(),getElementsByTagName:()=>[{open:dialog}],addEventListener(){}},
   readingControls:node(),reciterUI:null,voicePlayer:null,addEventListener(){},
   URL:{createObjectURL:()=>'blob:sample',revokeObjectURL(){}},setTimeout:()=>1,clearTimeout(){},
   $:()=>({querySelector:()=>null}),t:x=>x,icon:()=>'',releaseJump(){},
@@ -112,4 +112,79 @@ console.log('Nour audio passed passage order, repeat loops, manual marks, packed
  assert.equal(audioPoint([1,1,7],6,{2:4,5:10}).exact,false);
  assert.equal(audioPoint([1,3,4],15,null,{4:12,5:15}).v,4);
  console.log('Nour reader followed the active audio across chapters, loops, dialogs and paused seeks.');
+}
+
+// Simulate a small phone with a sticky toolbar, fixed player and a long
+// translation. Scrolling must be driven by the ayah clock, not a timer or
+// the height of the entire article.
+{
+ let height=1140,dockTop=560,dialog=false,reduced=false,frame,atRest=0;
+ const listeners=new Map(),controls={append(){},getBoundingClientRect:()=>({top:dockTop})};
+ const rect=(top,height)=>({getBoundingClientRect:()=>({top:top-env.scrollY,height})});
+ const arabic={getBoundingClientRect:()=>({top:1040-env.scrollY,height})};
+ const verse={...rect(1000,2300),isConnected:true,classList:{add(){},remove(){}},
+  querySelector:q=>q.includes('translation')?rect(2200,860):arabic};
+ const verses={querySelector:()=>null,parentElement:{style:{}},nextElementSibling:{getBoundingClientRect:()=>({bottom:3580-env.scrollY})}};
+ const nodes={readerbar:{getBoundingClientRect:()=>({bottom:65})},v7:verse,verses};
+ const media={currentTime:0,duration:59,paused:false};
+ const env={paths:{},COUNTS,view:'read',current:[3,7],auto:0,manualScroll:false,activeWord:null,
+  innerHeight:640,scrollY:0,prevScroll:0,$:id=>nodes[id],sheet:{open:false},
+  document:{body:{append(){}},createElement:()=>controls,getElementsByTagName:()=>[{open:dialog}]},
+  matchMedia:()=>({matches:reduced}),addEventListener:(k,f)=>listeners.set(k,f),
+  removeEventListener:k=>listeners.delete(k),requestAnimationFrame:f=>{frame=f;return 1},
+  cancelAnimationFrame(){frame=null},scrollTo(x,y){env.scrollY=y},remember(){},
+  align(){api.positionJump(verse)}};
+ const api=runInNewContext(audioUI+'\n'+readFileSync('src/nour-jump.js','utf8')+
+  '\n;({followAyah,followPassage,endAudioFollow,audioPoint,positionJump,releaseJump})',env);
+ function play(time,voice='husary',from=0,to=59){
+  media.currentTime=time;
+  api.followPassage(media,3,api.audioPoint([3,7,7],time,null,null,from),to,voice);
+  return env.scrollY
+ }
+ api.followAyah(3,7);
+ atRest=env.scrollY;
+ assert.equal(atRest,920);
+ assert.equal(play(0),atRest);
+ const middle=play(29.5);
+ assert.ok(middle>atRest);
+ media.currentTime=30.5;frame();
+ assert.ok(env.scrollY>middle);
+ const late=play(49);
+ assert.ok(late>middle);
+ assert.ok(1040+height-env.scrollY<=dockTop-11,'Last Arabic row is above the player');
+ assert.equal(play(58.9),late,'Do not drift into the translation');
+ media.paused=true;
+ assert.equal(play(29.5),middle,'Backward seek while paused');
+ dockTop=460;
+ listeners.get('resize')();
+ assert.ok(env.scrollY>middle,'Keep the passage visible after rotation');
+ dockTop=560;
+ assert.equal(play(0),atRest,'Replay starts at the beginning');
+ assert.equal(play(129.5,'local',100,159),middle,'Use the selected ayah bounds');
+ const marks={7:100,8:159};
+ media.currentTime=129.5;
+ api.followPassage(media,3,api.audioPoint([3,1,200],129.5,marks),3600);
+ assert.equal(env.scrollY,middle,'Timed full-surah playback');
+ media.currentTime=150;
+ api.followPassage(media,3,api.audioPoint([3,1,200],150,{7:100,9:200}),3600);
+ assert.equal(env.scrollY,middle,'Do not guess across a missing boundary');
+ dialog=true;assert.equal(play(56),middle);dialog=false;
+ env.auto=1;assert.equal(play(56),middle);env.auto=0;
+ env.document.hidden=true;assert.equal(play(56),middle);env.document.hidden=false;
+ env.activeWord={};assert.equal(play(56),middle);env.activeWord=null;
+ assert.ok(play(40,'walk')>late,'Follow visible spoken English separately');
+ height=120;
+ assert.equal(play(58),atRest,'Short Arabic with long translation');
+ height=1140;reduced=true;media.paused=false;frame=null;
+ assert.ok(play(40)>atRest);assert.equal(frame,null);
+ reduced=false;play(30);
+ const pending=frame;
+ api.releaseJump();env.scrollY=67;media.currentTime=37;pending();
+ assert.equal(play(45),67,'A swipe releases the current ayah');
+ api.followAyah(3,7);
+ assert.equal(play(49),late);
+ api.endAudioFollow(media);
+ assert.equal(listeners.has('resize'),false);
+ assert.equal(play(0),late,'Unloading audio must not rewind the page');
+ console.log('Long ayah playback passed phone, seek, repeat, manual scroll, reflow and partial timing checks.');
 }

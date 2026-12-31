@@ -38,9 +38,10 @@ function jumpTarget(s,v,key,n,chosenAyah=0){
 
 // A deliberate verse jump should skip the introduction even for ayah 1.
 // Ordinary chapter opens still show the title and study controls.
-let jumpAnchor=null,jumpObserver=null;
+let jumpAnchor=null,jumpObserver=null,jumpMotion=null;
 function releaseJump(){
  if(!jumpAnchor)return;
+ jumpMotion=null;
  jumpObserver?.disconnect();
  removeEventListener('resize',reflowJump);
  jumpAnchor=null
@@ -53,7 +54,8 @@ function positionJump(el){
  const padding=Math.max(70,Math.ceil(innerHeight-top-(end.bottom-rect.top))+1);
  const y=scrollY+rect.top-top;
  verses.parentElement.style.paddingBottom=padding+'px';
- scrollTo(0,Math.max(0,y))
+ if(jumpMotion)jumpMotion(y,top,rect);
+ else scrollTo(0,Math.max(0,y))
 }
 function reflowJump(){
  if(!jumpAnchor)return;
