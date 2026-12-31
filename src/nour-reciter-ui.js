@@ -83,6 +83,7 @@ function makeReciter(){
  let selected=1,loaded=0,source='',loadId=0,displayName='',busy=false,stopRequested=false;
  let activeId='',defaultId='',reciters=[],changing=false,editing='';
  let saved=new Map(),pending,removing,playingSince=0,docked=false,ready=false;
+ let trackMarks,trackTimings,followed=0;
  const el=id=>d.querySelector('#reciter'+id);
  const player=document.createElement('audio');
  player.id='reciterPlayer';player.controls=true;player.preload='metadata';
@@ -242,9 +243,17 @@ function makeReciter(){
   const toggle=dock.querySelector('.rc-control');
   toggle.setAttribute('aria-label',player.paused?t('Play','Écouter'):t('Pause','Pause'));
   toggle.innerHTML=icon(player.paused?'reciterPlay':'pause',19);
-  dock.querySelector('strong').textContent=M[loaded-1].name;
+  followTrack();
   dock.querySelector('small').textContent=displayName||reciterTitle();
   paintTime()
+ }
+ function followTrack(){
+  if(!loaded||!ready||dock.hidden||player.seeking)return;
+  const {v,exact}=audioPoint([loaded,1,COUNTS[loaded-1]],player.currentTime,trackMarks,trackTimings);
+  const label=M[loaded-1].name+(exact?' '+loaded+':'+v:'');
+  const title=dock.querySelector('strong');
+  if(title.textContent!==label)title.textContent=label;
+  if(v!==followed&&followAyah(loaded,v))followed=v
  }
  function options(){
   const select=el('Surah');
@@ -323,7 +332,7 @@ function makeReciter(){
   void reciterCall('position',{id:activeId,s,seconds}).catch(failure)
  }
  function release(){
-  ++loadId;preview=null;
+  ++loadId;preview=null;followed=0;
   player.pause();rememberTime();ready=false;loaded=0;docked=false;
   player.removeAttribute('src');player.load();
   if(source)URL.revokeObjectURL(source);
@@ -336,12 +345,13 @@ function makeReciter(){
   if(!saved.has(s))return;
   const id=loadId;
   try{
-   const {blob,seconds}=await reciterCall('load',{id:activeId,s});
+   const {blob,seconds,marks}=await reciterCall('load',{id:activeId,s});
    if(id!==loadId)return;
    source=URL.createObjectURL(blob);loaded=s;
    player.setAttribute('aria-label',displayName+' · '+M[s-1].name);
    player.onloadedmetadata=()=>{
     if(loadId!==id||player.currentSrc!==source)return;
+    trackMarks=marks;trackTimings=faqihMarks(displayName,s,player.duration);
     if(!advance&&seconds>0&&seconds<player.duration)player.currentTime=seconds;
     ready=true;playingSince=Date.now();paintTime();
     if(advance||resume)start()
@@ -357,13 +367,13 @@ function makeReciter(){
    if(d.open)status(msg);else showNotice(msg)
   })
  }
- player.onplay=()=>{voicePlayer?.stop();activeWord?.stopVoice();docked=true;showDock()};
+ player.onplay=()=>{voicePlayer?.stop();activeWord?.stopVoice();docked=true;followed=0;showDock()};
  player.onpause=()=>{if(player.paused){rememberTime();showDock()}};
- player.onseeked=()=>{rememberTime();showDock()};
+ player.onseeked=()=>{rememberTime();followed=0;showDock()};
  player.ondurationchange=paintTime;
  player.ontimeupdate=()=>{
   if(!player.paused&&Date.now()-playingSince>4000)rememberTime();
-  paintTime()
+  paintTime();followTrack()
  };
  player.onended=()=>{
   rememberTime(true);docked=false;showDock();

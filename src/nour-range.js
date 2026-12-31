@@ -153,7 +153,12 @@ function makeRangePanel(){
    }
   }catch(e){if(id!==generation)return;problem=e.message}
   get('Advanced').disabled=get('Play').disabled=false;
-  if(problem)notice(message(problem),advanced(),settings);
+  if(problem==='timing')notice(message(problem),t('Play full surah','Lire toute la sourate'),()=>{
+   const s=config.start[0];
+   config.start=[s,1];config.end=[s,COUNTS[s-1]];config.each=1;
+   problem='';play()
+  });
+  else if(problem)notice(message(problem),advanced(),settings);
   else if(other()&&coverage()&&!config.online)notice(t('Open Advanced Settings to stream or save this selection offline.','Ouvrez les paramètres avancés pour écouter en ligne ou télécharger cette sélection.'),advanced(),settings);
   else if(!other()&&absent()){
    const s=absent();
@@ -290,8 +295,11 @@ function makeRangePanel(){
    if(id!==generation)return;
    list=lib.reciters;fallback=reciterUI?.current()||lib.defaultId
   }catch{if(id!==generation)return;fallback='husary'}
-  const old=edit||(previous?.start[0]===s?previous:null);
-  config=old?{...old}:{id:previous?.id||fallback,start:[s,1],end:[s,COUNTS[s-1]],cycles:1,each:1,rate:previous?.rate||1,online:false};
+  // The reader toolbar starts at the displayed ayah. Tapping the mini
+  // player title instead edits the active passage, including its repeats.
+  const v=current[0]===s?current[1]:1;
+  const old=edit||(previous?.start[0]===s&&previous.start[1]===v?previous:null);
+  config=old?{...old}:{id:previous?.id||fallback,start:[s,v],end:[s,COUNTS[s-1]],cycles:1,each:1,rate:previous?.rate||1,online:false};
   if(!other()&&!list.some(r=>r.id===config.id))config.id=fallback;
   main()
  }
