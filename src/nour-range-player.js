@@ -28,20 +28,26 @@ function audioBounds(item,duration,marks,auto){
 }
 // Recalculate from the media clock, including after a backward seek. A
 // missing boundary is never inferred from the average length of an ayah.
-function audioPoint([,first,last],time,marks,timings){
- let v=first,next=Infinity;
+function audioPoint([,first,last],time,marks,timings,from=0){
+ let v=first,start=from,next=Infinity;
  for(let k=first+1;k<=last;k++){
   const at=marks?.[k]??timings?.[k];
   if(!Number.isFinite(at))continue;
   if(at>time){next=at;break}
-  v=k
+  v=k;start=at
  }
- return {v,next,exact:v===last||Number.isFinite(marks?.[v+1]??timings?.[v+1])}
+ return {v,start,next,exact:v===last||Number.isFinite(marks?.[v+1]??timings?.[v+1])}
+}
+function canFollowAudio(){
+ if(view!=='read'||auto||activeWord||document.hidden)return false;
+ // Use the live tag collection instead of scanning a long surah every frame.
+ for(const panel of document.getElementsByTagName('dialog'))if(panel.open)return false;
+ return true
 }
 // Keep the reader's position, highlight and toolbar together. Preserve focus
 // mode and the Back stack, and let an open study panel finish uninterrupted.
 function followAyah(s,v){
- if(view!=='read'||auto||activeWord||document.hidden||document.querySelector('dialog[open]'))return false;
+ if(!canFollowAudio())return false;
  const changed=s!==current[0];
  if(!changed&&current[1]===v&&jumpAnchor?.isConnected)return true;
  releaseJump();
@@ -50,6 +56,51 @@ function followAyah(s,v){
  if(changed){draw();afterDraw()}
  anchorAyah(v);
  return true
+}
+// Ayah boundaries are known, word timings are not. Move the reading window
+// through the spoken text only. Keep the first and last rows in view for
+// longer, with the estimated reading position near the middle in between.
+function followPassage(media,s,point,to,voice){
+ const el=jumpAnchor;
+ if(!el?.isConnected||current[0]!==s||current[1]!==point.v||el!==$('v'+point.v)||!canFollowAudio())return;
+ const end=Math.min(point.next,to),start=point.start;
+ if(!point.exact||!Number.isFinite(end)||end<=start)return;
+ const lang=voice==='walk'?'en':voice==='french'?'fr':'';
+ const translation=lang&&el.querySelector('.translation[lang='+lang+']');
+ const text=translation||el.querySelector('.interlinear,.ar-line')||el;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ // Measure on media events and layout changes, never on animation frames.
+ // Releasing the jump (e.g. a swipe) also cancels the pending motion.
+ let frame;
+ function position(y,top,rect){
+  if(frame)cancelAnimationFrame(frame);
+  if(!canFollowAudio())return;
+  const area=text.getBoundingClientRect();
+  const room=Math.max(1,Math.min(innerHeight,readingControls.getBoundingClientRect().top)-top-12);
+  const lead=area.top-rect.top;
+  const limit=Math.max(0,lead+area.height-room);
+  const initial=translation?Math.min(limit,lead):0;
+  function move(){
+   const fraction=Math.max(0,Math.min(1,(media.currentTime-start)/(end-start)));
+   const line=lead+fraction*area.height;
+   const offset=Math.max(initial,Math.min(limit,reduced?
+    Math.floor(line/(room*.75))*room*.75:line-room*.46));
+   const target=Math.max(0,Math.round(y+offset));
+   if(Math.abs(target-scrollY)>=1){scrollTo(0,target);prevScroll=scrollY}
+   if(offset<limit&&offset>initial&&!media.paused&&!media.ended&&!reduced){
+    frame=requestAnimationFrame(()=>{
+     if(jumpMotion===position&&!media.paused&&!media.seeking&&canFollowAudio())move()
+    })
+   }
+  }
+  move()
+ }
+ position.media=media;
+ jumpMotion=position;
+ positionJump(el)
+}
+function endAudioFollow(media){
+ if(jumpAnchor&&jumpMotion?.media===media)releaseJump()
 }
 function rangeTime(x){
  const n=Math.floor(x||0),pad=x=>String(x).padStart(2,'0');
@@ -84,6 +135,7 @@ function makeRangePlayer(edit,onError){
  }
  function unload(){
   clearTimeout(timer);
+  endAudioFollow(audio);
   audio.onended=audio.onerror=audio.onloadedmetadata=audio.ontimeupdate=audio.onseeked=audio.onplaying=null;
   audio.pause();audio.removeAttribute('src');audio.load();
   if(url)URL.revokeObjectURL(url);
@@ -143,13 +195,15 @@ function makeRangePlayer(edit,onError){
    void next()
   }
   function display(time,force){
-   const {v:verse,next:boundary,exact}=audioPoint(step.item,time,session.track.marks,timings);
+   const point=audioPoint(step.item,time,session.track.marks,timings,from);
+   const {v:verse,next:boundary,exact}=point;
    if(displayed!==verse){
     displayed=verse;
     title.textContent=M[s-1].name+(exact?' '+s+':'+verse:'')+suffix;
     title.title=title.textContent+' · '+session.name
    }
    if(force||followed!==verse)followed=followAyah(s,verse)?verse:0;
+   if(followed&&!scrub)followPassage(audio,s,point,to,step.voice);
    return boundary
   }
   function tick(event){
