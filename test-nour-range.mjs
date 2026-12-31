@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {inflateRawSync} from 'node:zlib';
-import {audioHost,audioUI} from './build-nour-audio.mjs';
+import {audioHost,audioUI,portableAudioHost} from './build-nour-audio.mjs';
 
 const read=name=>JSON.parse(readFileSync('src/nour-'+name+'.json','utf8'));
 const plain=value=>JSON.parse(JSON.stringify(value));
@@ -18,7 +18,11 @@ const {audioPassage,audioSequence,audioBounds,rangeTime,faqihMarks}=runInNewCont
 assert.deepEqual(plain(audioPassage([1,6],[3,2],false)),[[1,6,7],[2,1,286],[3,1,2]]);
 assert.deepEqual(plain(audioPassage([1,7],[2,2],true)),[[1,7,7],[2,1,1],[2,2,2]]);
 assert.equal(audioPassage([1,1],[114,6],true).length,6236);
+const unpacked=runInNewContext(portableAudioHost+';[nourVoices,nourAudioFiles]',{atob,TextDecoder,inflateNour:buf=>inflateRawSync(buf)});
+assert.deepEqual(plain(unpacked),[read('voices'),read('audio-files')]);
 const two=audioPassage([1,2],[1,3],true);
+assert.deepEqual(Array.from(audioSequence(two,2,1,'dual'),({item,voice})=>item[1]+voice),
+ ['2mishary','2walk','2mishary','2walk','3mishary','3walk','3mishary','3walk']);
 const steps=Array.from(audioSequence(two,2,2),({item,play,pass})=>[item[1],play,pass]);
 assert.deepEqual(steps,[[2,1,1],[2,2,1],[3,1,1],[3,2,1],[2,1,2],[2,2,2],[3,1,2],[3,2,2]]);
 const forever=audioSequence(two,1,Infinity),hold=audioSequence(two,Infinity,1);

@@ -309,14 +309,18 @@ function makeReciter(){
     if(action==='create')target=result.id;
     editName('')
    }
-   if(action==='default')await reciterCall('default',{id:activeId});
+   if(action==='default'){
+    await reciterCall('default',{id:activeId});
+    await verseCall('prefer',0,0,{voice:null})
+   }
    const library=await reciterCall('library');
    target=target||library.defaultId;
    const {tracks,name}=await reciterCall('list',{id:target});
    const resume=action==='switch'&&!player.paused;
    if(activeId!==target)release();
    activeId=target;displayName=name;
-   reciters=library.reciters;defaultId=library.defaultId;
+   const remote=await verseCall('catalog').catch(()=>null);
+   reciters=library.reciters;defaultId=remote?.preferred||library.defaultId;
    saved=new Map(tracks.map(item=>[item.s,item]));
    renderLibrary();status('');
    await choose(selected,false,resume);
