@@ -142,6 +142,12 @@ Enter a full reference such as **3:50** or **٣:٥٠** in the Surah field. You c
 
 Tap the button showing your destination, for example **Go to 3:135**. The selected ayah appears just below the toolbar, which shows the same reference. This works even for the first and last ayahs. **Go to Tafsir** opens your preferred commentary without moving your reading position. Close to return or choose **Read verse** to continue from that ayah. These controls also work offline.
 
+## Text zoom in Nour
+
+Place two fingers on the passage. Spread them to enlarge the text or pinch them together to shrink it. Arabic, word meanings and translations resize together. The toolbar and player stay the same size. A one-finger swipe still scrolls the page.
+
+Nour remembers a separate zoom level from 75% to 200% for **Compact** and **Regular** on this device. Open **Reading settings → Text zoom** to use **−** or **+**. **Reset** returns to 100% with your chosen font sizes. For a downloaded copy, use **Offline → Download Nour-Quran.html** to get version 1.19.0 or later.
+
 ## Audio in Nour
 
 Tap the headphones in any surah. **Start Range** initially shows the ayah in the toolbar. **End Range** defaults to the last ayah of that surah. Choose the first and last ayahs to include, even across surahs. Select a **Reciter** and tap **Play**. To change your selection, tap the title on the mini player.

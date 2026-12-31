@@ -40,6 +40,7 @@ const NourSync=(()=>{
   for(const [k,min] of [['arabic',23],['latin',15],['glossSize',compact?11:13]]){
    if(Number.isInteger(p?.[k])&&p[k]>=min&&p[k]<=100)out[k]=p[k];
   }
+  if(Number.isInteger(p?.zoom)&&p.zoom>=75&&p.zoom<=200)out.zoom=p.zoom;
   return out;
  }
  function preferences(p){
@@ -52,7 +53,7 @@ const NourSync=(()=>{
   Object.assign(out,layoutFields(p,out.layout==='compact'));
   if(out.layout&&p.otherLayout){
    const other=layoutFields(p.otherLayout,out.layout==='regular');
-   if(Object.keys(other).length===5)out.otherLayout=other;
+   if(['mode','interlinear','arabic','latin','glossSize'].every(key=>key in other))out.otherLayout=other;
   }
   for(const [k,min,max] of [['tafSize',15,100],['speed',6,102]]){
    const value=p?.[k];

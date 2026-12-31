@@ -1,5 +1,6 @@
 // A release contains only the adaptations needed to run the verified reader
 // outside its host. No hosted account data, book, or prebuilt HTML is public.
+import {transformSync} from 'esbuild';
 import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {audioHost,audioUI,portableAudioHost,packedText} from './build-nour-audio.mjs';
@@ -26,7 +27,8 @@ const homeEdits={
 // home styles are available immediately. Decode feature styles before UI setup.
 const css=['ask','tafsir','jump','word','reciter','range','picker','layout'].map(n=>readFileSync('src/nour-'+n+'.css','utf8')).join('\n');
 const mount=styles=>`{const style=document.createElement('style');style.textContent=${packedText(styles)};document.head.append(style)}\n`;
-const studyCode=audioUI+'\n'+readFileSync('src/nour-morph.js','utf8')+'\n'+readFileSync('src/nour-word.js','utf8')+'\n';
+const zoomCode=transformSync(readFileSync('src/nour-zoom.js','utf8'),{minify:true,target:'es2022'}).code;
+const studyCode=zoomCode+audioUI+'\n'+readFileSync('src/nour-morph.js','utf8')+'\n'+readFileSync('src/nour-word.js','utf8')+'\n';
 const homeCSS=readFileSync('src/nour-home.css','utf8');
 export const askEdits={
  media:add("connect-src 'none'","media-src blob:; "),
@@ -43,7 +45,7 @@ pref.tafSize??=pref.commentary==='ar'?Math.max(24,Math.round(pref.arabic*.84)):p
 pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
 `),
  homeTool:add('${statusMarkup()}<span class="sep">','${searchToggle()}'),
- sizeStyle:add(" root.style.setProperty('--arabic'", " root.dataset.script=pref.script;root.dataset.layout=pref.layout;\n root.style.setProperty('--tafSize',pref.tafSize+'px');\n"),
+ sizeStyle:add(" root.style.setProperty('--arabic'", " root.dataset.script=pref.script;root.dataset.layout=pref.layout;\n root.style.setProperty('--reading-scale',pref.zoom/100);\n root.style.setProperty('--tafSize',pref.tafSize+'px');\n"),
  ...homeEdits,
  excerpt:['${esc(words[0])}</span>',null,'${scriptExcerpt(words[0])}</span>'],
  script:add('function paintArabic(',readFileSync('src/nour-layout.js','utf8')+'\n'+readFileSync('src/nour-script.js','utf8')+'\n'),
@@ -90,7 +92,7 @@ pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
  jump:['function jump(){','function credits(){',readFileSync('src/nour-jump.js','utf8')+'\n'],
  credits:add('<div class="block"><h3>${wbName()}</h3>', '${tafCredits()}${wordCredits()}'),
  license:['${esc(LICENSES)}',null,'${esc(LICENSES+"\\n\\n"+'+JSON.stringify(fontLicense)+')}'],
- action:add(" if(['home','recent','saved','read'].includes(a))", " if(a==='set'&&b==='layout')changeLayout(c);\n if(a==='homeSearch'){homeSearch(!$('query').closest('.home').classList.contains('searching'));return}\n if(a==='rangeAudio'){openRange();return}\n if(a==='reciter'){openReciter(view==='read'?current[0]:null);return}\n if(a==='recordings'){audioPanel(current[0]||1);return}\n if(a==='tafBook'||a==='tafDefault'){tafAction(a,b);return}\n if(a==='ask'||a==='askTafsir'){askChat(s,v,a==='askTafsir');return}\n"),
+ action:add(" if(['home','recent','saved','read'].includes(a))", " if(a==='zoom'){adjustZoom(s);return}\n if(a==='set'&&b==='layout')changeLayout(c);\n if(a==='homeSearch'){homeSearch(!$('query').closest('.home').classList.contains('searching'));return}\n if(a==='rangeAudio'){openRange();return}\n if(a==='reciter'){openReciter(view==='read'?current[0]:null);return}\n if(a==='recordings'){audioPanel(current[0]||1);return}\n if(a==='tafBook'||a==='tafDefault'){tafAction(a,b);return}\n if(a==='ask'||a==='askTafsir'){askChat(s,v,a==='askTafsir');return}\n"),
  homeTab:["if(a==='tab'){","if(a==='more')","if(a==='tab'){tab=b;homeSearch(false);return}\n "],
  returnVerse:["if(a==='returnVerse'){navigate('read',s,v);return}",null,"if(a==='returnVerse'){jumpRead(s,v);return}"],
  scrollStep:["if(a==='faster'||a==='slower'){","if(a==='verse')","if(a==='faster'||a==='slower'){setScrollSpeed(pref.speed+(a==='faster'?6:-6));put('prefs',pref);return}\n "],
@@ -118,7 +120,7 @@ export const studyReader='const nourAskEdits='+JSON.stringify(Object.values(askE
 
 export function buildNourFile(edition,config){
  const source='a553760487f7889b7d4ac336f0f54bbfeccbdfb0cfd3c9d8c26c5469901790cb';
- const version='1.18.0';
+ const version='1.19.0';
  const {url,publishableKey}=config;
  if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||!/^sb_publishable_[\w.-]+$/.test(publishableKey))throw Error('Invalid reader configuration');
  const sections=read('js.tpl').replace('__FILE_CONFIG__',()=>JSON.stringify({url,publishableKey})).split(/^\/\/ @file (\w+)\n/gm);

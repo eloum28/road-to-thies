@@ -40,6 +40,8 @@ async function nourCompileFile(html,recipe,tafsir,prefs){
    const value=settings?.[key];
    if(Number.isInteger(value)&&value>=min&&value<=100)sizes[key]=value;
   }
+  const zoom=settings?.zoom;
+  if(Number.isInteger(zoom)&&zoom>=75&&zoom<=200)sizes.zoom=zoom;
   return sizes;
  }
  const compact=prefs?.layout==='compact';
@@ -49,8 +51,8 @@ async function nourCompileFile(html,recipe,tafsir,prefs){
   typography.layout='compact';
   typography.interlinear=prefs.interlinear!==false;
   if(prefs.mode==='flow')typography.mode='flow';
-  if(prefs.otherLayout)typography.otherLayout=displaySizes(prefs.otherLayout,false);
  }
+ if(prefs?.otherLayout)typography.otherLayout=displaySizes(prefs.otherLayout,!compact);
  // A mismatched tab must never produce a partial offline edition.
  let pack='';
  if(recipe.changes.some(edit=>edit[2]==='__NOUR_MORPH_DATA__')){

@@ -153,3 +153,85 @@ const legacy={...fake,NOUR_TAFSIR:undefined};
 const firstEdition=vm.runInNewContext(tafsir+'\n;tafForPrompt(1,1)',legacy);
 assert.equal(firstEdition.name,'Al-Mukhtaṣar');
 console.log('Nour study actions, prompt references, language fallback and distribution checks passed.');
+
+// Independent scales survive the host's filtered preferences and the
+// standalone reader's local settings without changing any size sliders.
+for(const host of [false,true]){
+ const r=loadLayout({...original,zoom:135},host);
+ assert.equal(r.pref.zoom,135);
+ r.changeLayout('compact');
+ assert.equal(r.pref.zoom,100);
+ r.pref.zoom=75;
+ const next=loadLayout(structuredClone(r.pref),host);
+ assert.equal(next.pref.zoom,75);
+ next.changeLayout('regular');
+ assert.equal(next.pref.zoom,135);
+ assert.equal(next.pref.arabic,original.arabic);
+ assert.equal(loadLayout({...original,zoom:201},host).pref.zoom,100);
+}
+for(const changes of [edits,release.changes]){
+ assert.ok(changes.some(edit=>edit[2].includes('enableReadingZoom(')));
+ assert.ok(changes.some(edit=>edit[2].includes("if(a==='zoom')")));
+ assert.ok(changes.some(edit=>edit[2].includes("setProperty('--reading-scale'")));
+}
+
+// Exercise the same touch lifecycle with and without an active recitation.
+for(const playing of [true,false]){
+ let frame,top=250,saves=0,released=0;
+ const listeners={},styles={},indicator={dataset:{},removeAttribute(){delete this.dataset.zoom}};
+ const root={style:{setProperty(k,v){styles[k]=v}}};
+ const word={
+  isConnected:true,closest:()=>word,
+  getBoundingClientRect:()=>({top,height:50,bottom:top+50}),
+  style:{setProperty(k,v){styles.preview=v;top=350},removeProperty(){delete styles.preview}}
+ };
+ const ctx={
+  page:{addEventListener(k,fn,options){assert.equal(options.passive,false);listeners[k]=fn},querySelectorAll:()=>[word]},
+  view:'read',sheet:{open:false},innerHeight:640,document:{documentElement:root,elementFromPoint:()=>word},
+  pref:{zoom:100,arabic:23,latin:16,glossSize:12},jumpMotion:playing?()=>{}:null,
+  requestAnimationFrame(fn){frame=fn;return 1},cancelAnimationFrame(){frame=null},
+  releaseJump(){released++},scrollBy(x,y){top-=y;ctx.scrollY+=y},scrollY:0,prevScroll:0,
+  $:id=>id==='readerbar'?indicator:{},put(key){assert.equal(key,'prefs');saves++},setStyle(){}
+ };
+ vm.runInNewContext(read('src/nour-zoom.js'),ctx);
+ function touch(kind,xs,target=word){
+  const e={touches:xs.map(clientX=>({target,clientX,clientY:275})),cancelable:true,
+   preventDefault(){this.prevented=true},stopPropagation(){this.stopped=true}};
+  listeners['touch'+kind](e);
+  assert.equal(e.prevented,e.stopped);
+  return !!e.stopped
+ }
+ assert.equal(touch('start',[100]),false);
+ assert.equal(touch('move',[110]),false);
+ assert.equal(touch('start',[100,200],{closest:()=>null}),false);
+ assert.equal(touch('start',[100,200]),true);
+ assert.equal(touch('move',[100,202]),true);
+ assert.equal(frame,undefined);
+ touch('move',[100,250]);frame();
+ assert.equal(styles.preview,1.5);
+ assert.equal(top,playing?350:250);
+ assert.equal(indicator.dataset.zoom,'150%');
+ assert.equal(saves,0);
+ touch('move',[100,400]);
+ touch('end',[100]);
+ assert.equal(frame,null);
+ assert.equal(touch('move',[98]),true);
+ touch('end',[]);
+ assert.equal(touch('move',[99]),false);
+ assert.equal(styles.preview,undefined);
+ assert.equal(styles['--reading-scale'],2);
+ assert.equal(indicator.dataset.zoom,undefined);
+ assert.equal(saves,1);
+ assert.equal(ctx.pref.zoom,200);
+ assert.equal(!!released,!playing);
+ touch('start',[50,250]);
+ touch('move',[50,70]);
+ touch('cancel',[]);
+ assert.equal(ctx.pref.zoom,75);
+ assert.equal(saves,2);
+ ctx.adjustZoom(10);
+ assert.equal(ctx.pref.zoom,85);
+ ctx.adjustZoom(0);
+ assert.deepEqual(ctx.pref,{zoom:100,arabic:23,latin:16,glossSize:12});
+}
+console.log('Nour text zoom passed gesture, playback, anchoring, preference and reset checks.');
