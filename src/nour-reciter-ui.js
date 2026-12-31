@@ -36,7 +36,7 @@ function mountScrollSpeed(){
 }
 paths.headphones='M3 15v-3a9 9 0 0 1 18 0v3M3 14a2 2 0 0 1 2-2h2a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2ZM21 14a2 2 0 0 0-2-2h-2a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2a2 2 0 0 0 2-2Z';
 paths.reciterPlay='M6 4v16l14-8Z';
-const reciterTitle=()=>t('My reciter','Mon récitateur');
+const reciterTitle=()=>t('Reciter Library','Bibliothèque de récitateurs');
 function reciterButton(){
  return `<button class="tool reciter-launch" data-act="reciter" aria-haspopup="dialog" aria-label="${reciterTitle()}" title="${reciterTitle()}">${icon('headphones',21)}<span>${reciterTitle()}</span></button>`
 }
@@ -80,6 +80,7 @@ function makeReciter(){
  d.id='reciterPanel';d.setAttribute('aria-labelledby','reciterTitle');
  dock.id='reciterDock';dock.hidden=true;
  let selected=1,loaded=0,source='',loadId=0,displayName='',busy=false,stopRequested=false;
+ let activeId='',defaultId='',reciters=[],changing=false,editing='';
  let saved=new Map(),pending,removing,playingSince=0,docked=false,ready=false;
  const el=id=>d.querySelector('#reciter'+id);
  const player=document.createElement('audio');
@@ -91,9 +92,30 @@ function makeReciter(){
   const close=t('Close','Fermer');
   d.innerHTML=`<div class="title row split"><h2 id="reciterTitle">${icon('headphones',23)}${reciterTitle()}</h2>
    <button type="button" class="tool" id="reciterClose" aria-label="${close}">${icon('x')}</button></div>
-   <div class="rc-body"><section class="rc-card">
+   <div class="rc-body">
+   <section id="reciterShelf">
+    <div class="row split">
+     <label for="reciterLibrary">${t('Reciter','Récitateur')}</label>
+     <button type="button" id="reciterAdd">${icon('plus',16)}${t('Add reciter','Ajouter')}</button>
+    </div>
+    <div class="rc-select"><select id="reciterLibrary" disabled></select>${icon('down',18)}</div>
+    <div class="row split rc-actions">
+     <button id="reciterDefault" type="button"></button>
+     <button id="reciterRename" type="button">${t('Rename','Renommer')}</button>
+    </div>
+    <div id="reciterEditor" hidden>
+     <label for="reciterNewName">${t('Reciter name','Nom du récitateur')}</label>
+     <input id="reciterNewName" type="text" dir="auto" required maxlength="60" autocomplete="off">
+     <p id="reciterNameError" role="alert"></p>
+     <div class="rc-buttons">
+      <button id="reciterDismiss" type="button">${t('Cancel','Annuler')}</button>
+      <button id="reciterCreate" type="button" class="rc-main"></button>
+     </div>
+    </div>
+   </section>
+   <section class="rc-card">
     <div class="row split"><label for="reciterSurah">${sr()}</label><small id="reciterCount"></small></div>
-    <select id="reciterSurah"></select>
+    <div class="rc-select"><select id="reciterSurah"></select>${icon('down',18)}</div>
     <div id="reciterSound"></div><p id="reciterEmpty"></p>
     <div class="row split" id="reciterTools" hidden>
      <label><input type="checkbox" id="reciterNext">${t('Play next surah','Enchaîner les sourates')}</label>
@@ -107,8 +129,8 @@ function makeReciter(){
     <div class="rc-buttons"><button type="button" id="reciterStop">${t('Cancel','Annuler')}</button>
     <button type="button" id="reciterImport" class="rc-main">${t('Import','Importer')}</button></div></div>
    <section id="reciterPicker">
-    <h3>${t('Add your MP3s','Ajouter vos MP3')}</h3>
-    <p>${t('Select one or more files numbered 1 to 114. If a surah appears twice, only one copy is saved.','Sélectionnez les fichiers numérotés de 1 à 114. Une seule copie de chaque sourate sera enregistrée.')}</p>
+    <h3 id="reciterDestination"></h3>
+    <p>${t('Select numbered MP3s (001–114) for this reciter. Existing recordings are kept.','Choisissez les MP3 numérotés (001–114) de ce récitateur. Les enregistrements existants sont conservés.')}</p>
     <input type="file" id="reciterFiles" multiple accept=".mp3,audio/mpeg" hidden>
     <input type="file" id="reciterFolder" multiple webkitdirectory hidden>
     <div class="rc-buttons">
@@ -116,17 +138,26 @@ function makeReciter(){
      <button type="button" id="reciterDirectory">${t('Choose folder','Choisir un dossier')}</button>
     </div>
    </section>
-   <label class="rc-label">${t('Reciter name (optional)','Nom du récitateur (facultatif)')}<input type="text" id="reciterName" maxlength="60" placeholder="${reciterTitle()}" dir="auto" autocomplete="off"></label>
    <small>${t('Audio and listening positions stay in this browser on this device. Anyone using this browser profile can play them. Keep your original files.','Les enregistrements et les positions d’écoute restent dans ce navigateur sur cet appareil. Toute personne utilisant ce profil peut les écouter. Gardez les fichiers originaux.')}</small>
-   <button id="reciterClear" type="button" hidden>${t('Remove all my MP3s','Retirer tous mes MP3')}</button>
+   <button id="reciterClear" type="button" hidden>${t('Remove this reciter’s MP3s','Retirer les MP3 de ce récitateur')}</button>
    </div>`;
   el('Sound').append(player);
   el('Close').onclick=()=>d.close();
   el('Surah').onchange=()=>{hidePrompt();status('');void choose(+el('Surah').value)};
-  el('Name').onchange=async e=>{
-   const name=e.target.value.trim();
-   try{await reciterCall('name',{name});displayName=name;showDock()}catch(e){failure(e)}
+  el('Library').onchange=()=>void changeLibrary('switch',el('Library').value);
+  el('Add').onclick=()=>editName('create');
+  el('Rename').onclick=()=>editName('name');
+  el('Dismiss').onclick=()=>editName('');
+  // The Notebook frame does not allow form submission.
+  el('Create').onclick=()=>{
+   const name=el('NewName').value.trim();
+   if(!name){failure(Error('invalid'));el('NewName').focus();return}
+   if(editing)void changeLibrary(editing,name)
   };
+  el('NewName').onkeydown=e=>{
+   if(e.key==='Enter'&&!e.isComposing){e.preventDefault();el('Create').click()}
+  };
+  el('Default').onclick=()=>void changeLibrary('default');
   el('Choose').onclick=()=>el('Files').click();
   if(!('webkitdirectory' in el('Folder')))el('Directory').hidden=true;
   el('Directory').onclick=()=>el('Folder').click();
@@ -168,10 +199,14 @@ function makeReciter(){
  }
  function status(text){el('Status').textContent=text}
  function failure(error){
-  const text=error.message==='space'?t('Storage full. Free space and select the files again.','Espace insuffisant. Libérez de la place et resélectionnez les fichiers.'):
+  const text=error.message==='duplicate'?t('That name is already in your library. Choose another name.','Ce nom existe déjà. Choisissez-en un autre.'):
+   error.message==='invalid'?t('Enter a reciter name.','Saisissez un nom de récitateur.'):
+   error.message==='space'?t('Storage full. Free space and select the files again.','Espace insuffisant. Libérez de la place et resélectionnez les fichiers.'):
    error.message==='missing'?t('This track is missing. Import it again.','Ce fichier est introuvable. Importez-le à nouveau.'):
    t('Cannot access local audio. Try the installed Nour reader in a regular browser window.','Stockage inaccessible. Essayez le lecteur Nour installé dans une fenêtre de navigation normale.');
-  status(text);if(!d.open)showNotice(text)
+  if(editing&&d.open)el('NameError').textContent=text;
+  else status(text);
+  if(!d.open)showNotice(text)
  }
  function clock(sec){
   const n=Math.max(0,Math.floor(sec||0));
@@ -218,20 +253,73 @@ function makeReciter(){
   el('Clear').hidden=!saved.size||!!pending;
   el('Remove').hidden=!saved.has(selected)||!!pending;
   el('Tools').hidden=!saved.has(selected);
-  el('Empty').textContent=saved.has(selected)?'':t('No recording saved for this surah.','Aucun enregistrement pour cette sourate.')
+  el('Empty').textContent=!activeId||saved.has(selected)?'':t('No recording for this surah by ','Aucun enregistrement de cette sourate par ')+displayName+'.';
+  libraryControls()
  }
- async function refresh(){
-  const {tracks,name}=await reciterCall('list');
-  saved=new Map(tracks.map(item=>[item.s,item]));
-  displayName=name;
-  if(document.activeElement!==el('Name'))el('Name').value=name;
-  options()
+ function libraryControls(){
+  const locked=changing||!!editing||busy||!!pending||!activeId;
+  for(const key of ['Library','Add','Rename','Choose','Directory','Remove','Clear'])el(key).disabled=locked;
+  el('Surah').disabled=changing||!activeId;
+  el('Create').disabled=el('Dismiss').disabled=el('NewName').disabled=changing;
+  el('Default').disabled=locked||activeId===defaultId
+ }
+ function renderLibrary(){
+  const label=t('Default','Par défaut'),isDefault=activeId===defaultId;
+  el('Library').replaceChildren(...reciters.map(({name,id,count})=>{
+   const detail=id===defaultId?label:count+'/114';
+   return new Option(id===activeId?name:name+'  · '+detail,id)
+  }));
+  el('Library').value=activeId;
+  el('Default').textContent=isDefault?'✓ '+label:t('Set as default','Définir par défaut');
+  el('Default').classList.toggle('rc-current',isDefault);
+  el('Destination').textContent=t('Add MP3s for ','Ajouter des MP3 pour ')+displayName;
+  options();showDock()
+ }
+ function editName(mode){
+  hidePrompt();status('');editing=mode;
+  el('NameError').textContent='';
+  el('Editor').hidden=!mode;
+  el('NewName').value=mode==='name'?displayName:'';
+  el('Create').textContent=mode==='name'?t('Save','Enregistrer'):t('Add reciter','Ajouter');
+  libraryControls();
+  if(mode)el('NewName').focus()
+ }
+ // The selection is temporary. Each fresh reader starts with the saved default.
+ // Fetch the new track list before releasing the old source. Position writes
+ // from release() still belong to the old reciter, even for the same surah.
+ async function changeLibrary(action,value){
+  if(changing||busy||pending)return;
+  changing=true;hidePrompt();libraryControls();
+  status(action==='open'?t('Checking this device…','Vérification du stockage…'):'');
+  try{
+   let target=activeId;
+   if(action==='switch')target=value;
+   if(action==='create'||action==='name'){
+    const result=await reciterCall(action,{id:activeId,name:value});
+    if(action==='create')target=result.id;
+    editName('')
+   }
+   if(action==='default')await reciterCall('default',{id:activeId});
+   const library=await reciterCall('library');
+   target=target||library.defaultId;
+   const {tracks,name}=await reciterCall('list',{id:target});
+   const resume=action==='switch'&&!player.paused;
+   if(activeId!==target)release();
+   activeId=target;displayName=name;
+   reciters=library.reciters;defaultId=library.defaultId;
+   saved=new Map(tracks.map(item=>[item.s,item]));
+   renderLibrary();status('');
+   await choose(selected,false,resume);
+   if(action==='default')status(t('Default reciter on this device · ','Récitateur par défaut sur cet appareil · ')+displayName)
+  }catch(e){
+   el('Library').value=activeId;failure(e)
+  }finally{changing=false;libraryControls()}
  }
  function rememberTime(reset=false){
   if(!loaded||!ready||!Number.isFinite(player.currentTime))return;
   const s=loaded,seconds=(reset||player.ended)?0:player.currentTime;
   playingSince=Date.now();
-  void reciterCall('position',{s,seconds}).catch(failure)
+  void reciterCall('position',{id:activeId,s,seconds}).catch(failure)
  }
  function release(){
   ++loadId;preview=null;
@@ -240,22 +328,22 @@ function makeReciter(){
   if(source)URL.revokeObjectURL(source);
   source='';player.hidden=true;showDock()
  }
- async function choose(s,advance=false){
+ async function choose(s,advance=false,resume=false){
   selected=s;options();
   if(loaded===s&&saved.has(s))return;
   release();
   if(!saved.has(s))return;
   const id=loadId;
   try{
-   const {blob,seconds}=await reciterCall('load',{s});
+   const {blob,seconds}=await reciterCall('load',{id:activeId,s});
    if(id!==loadId)return;
    source=URL.createObjectURL(blob);loaded=s;
-   player.setAttribute('aria-label',M[s-1].name);
+   player.setAttribute('aria-label',displayName+' · '+M[s-1].name);
    player.onloadedmetadata=()=>{
     if(loadId!==id||player.currentSrc!==source)return;
     if(!advance&&seconds>0&&seconds<player.duration)player.currentTime=seconds;
     ready=true;playingSince=Date.now();paintTime();
-    if(advance)start()
+    if(advance||resume)start()
    };
    player.src=source;player.hidden=false;
   }catch(e){if(id===loadId)failure(e)}
@@ -278,7 +366,7 @@ function makeReciter(){
  };
  player.onended=()=>{
   rememberTime(true);docked=false;showDock();
-  if(!busy&&el('Next').checked&&saved.has(loaded+1))void choose(loaded+1,true)
+  if(!busy&&!changing&&el('Next').checked&&saved.has(loaded+1))void choose(loaded+1,true)
  };
  player.onerror=()=>{
   if(!source)return;
@@ -290,22 +378,25 @@ function makeReciter(){
  function ask(s){
   removing=s;
   el('Prompt').hidden=false;
-  el('Prompt').querySelector('p').textContent=s?t('Remove the local copy of ','Retirer la copie locale de ')+M[s-1].name+' ?':
-   t('Remove all imported surahs and listening positions from this browser? Your original files are safe.','Retirer toutes les sourates importées et les positions d’écoute de ce navigateur ? Vos fichiers originaux seront conservés.');
+  el('Prompt').querySelector('p').textContent=s?t('Remove the local copy of ','Retirer la copie locale de ')+M[s-1].name+' · '+displayName+' ?':
+   t('Remove all local MP3s and listening positions for ','Retirer les MP3 locaux et les positions d’écoute de ')+displayName+
+   t('? Other reciters and original files will be kept.',' ? Les autres récitateurs et les fichiers d’origine seront conservés.');
   el('Cancel').focus()
  }
  async function remove(){
   const s=removing;
-  if(s===null||busy)return;
-  hidePrompt();
+  if(removing==null||busy||changing||pending||!activeId)return;
+  hidePrompt();changing=true;libraryControls();
   if(!s||s===loaded)release();
   try{
-   await reciterCall('remove',{s});await refresh();
+   await reciterCall('remove',{id:activeId,s});
+   if(s)saved.delete(s);else saved.clear();
+   options();
    status(t('Removed from this browser.','Copie locale supprimée.'))
-  }catch(e){failure(e)}
+  }catch(e){failure(e)}finally{changing=false;libraryControls()}
  }
  function review(input){
-  if(busy||!input.files.length)return;
+  if(busy||changing||editing||!activeId||pending||!input.files.length)return;
   hidePrompt();status('');
   pending=planReciter(input.files,saved);input.value='';
   const {tracks,duplicates,ignored,size}=pending;
@@ -314,9 +405,9 @@ function makeReciter(){
   if(duplicates)summary+=' · '+t('Duplicates skipped','Doublons ignorés')+' '+duplicates;
   if(ignored)summary+=' · '+t('Unrecognized','Non reconnus')+' '+ignored;
   if(!tracks.length){
-   pending=null;status(summary+' '+t('Use numbered MP3s. Remove a saved surah before replacing it.','Utilisez des MP3 numérotés. Retirez une sourate avant de la remplacer.'));return
+   pending=null;status(summary+' '+t('For another voice, choose Add reciter first.','Pour une autre voix, choisissez d’abord Ajouter.'));return
   }
-  el('Summary').textContent=summary;
+  el('Summary').textContent=displayName+' · '+summary;
   const list=document.createElement('small');
   list.textContent=tracks.map(([s])=>s+'. '+M[s-1].name).join(' · ');
   el('Summary').append(list);
@@ -347,13 +438,13 @@ function makeReciter(){
  async function addFiles(){
   if(!pending||busy)return;
   busy=true;stopRequested=false;
-  const progress=el('Review').querySelector('progress'),items=pending.tracks;
+  const progress=el('Review').querySelector('progress'),items=pending.tracks,id=activeId;
   el('Import').disabled=true;el('Stop').textContent=t('Stop import','Arrêter');
   progress.hidden=false;progress.max=items.length;progress.value=0;
   const added=[],failed=[];
   let error;
   try{
-   const {tracks}=await reciterCall('list');
+   const {tracks}=await reciterCall('list',{id});
    const already=new Set(tracks.map(track=>track.s));
    for(const [s,file] of items){
     if(stopRequested)break;
@@ -362,7 +453,8 @@ function makeReciter(){
      const blob=file.slice(0,file.size,'audio/mpeg');
      if(!await readable(blob))failed.push(s);
      else if(!stopRequested){
-      await reciterCall('save',{s,blob});
+      try{await reciterCall('save',{id,s,blob})}
+      catch(e){if(e.message==='duplicate'){progress.value++;continue}throw e}
       added.push(s);
       saved.set(s,{s,size:blob.size,seconds:0})
      }
@@ -381,20 +473,15 @@ function makeReciter(){
  let language;
  function open(s){
   if(d.open)return;
-  if(!language||language!==pref.lang&&!busy&&!pending){
+  if(!language||language!==pref.lang&&!busy&&!pending&&!changing){
    const next=el('Next')?.checked;
    template();language=pref.lang;el('Next').checked=!!next;
   }
   d.showModal();d.scrollTop=0;showDock();
-  if(busy||pending)return;
-  hidePrompt();
+  if(busy||pending||changing)return;
+  editName('');
   selected=s||loaded||recent(records)[0]?.[0]||1;
-  options();el('Choose').disabled=el('Directory').disabled=true;
-  status(t('Checking this device…','Vérification du stockage…'));
-  void refresh().then(()=>{
-   status('');el('Choose').disabled=el('Directory').disabled=false;
-   return choose(selected)
-  }).catch(failure)
+  options();void changeLibrary('open')
  }
  d.onkeydown=e=>e.stopPropagation();
  d.onclose=()=>{if(!busy&&pending)endReview();showDock()};

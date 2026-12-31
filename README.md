@@ -138,19 +138,21 @@ Enter a full reference such as **3:50** or **٣:٥٠** in the Surah field. You c
 
 Tap the button showing your destination, for example **Go to 3:135**. The selected ayah appears just below the toolbar, which shows the same reference. This works even for the first and last ayahs. **Go to Tafsir** opens your preferred commentary without moving your reading position. Close to return or choose **Read verse** to continue from that ayah. These controls also work offline.
 
-## My reciter in Nour
+## Reciter Library in Nour
 
-Open any surah and tap the headphones in the reading toolbar, or use **Backups → My reciter**. For a standalone copy with both sliders, download Nour 1.12.2 or later and open the new file first.
+Tap the headphones on a surah or open **Backups → Reciter Library**. For standalone reading, download Nour 1.13.0 or later. Use the same device and browser profile to keep access to locally saved recordings.
 
-1. Choose **Choose MP3s** to select one or more recordings. On browsers that support it, **Choose folder** scans subfolders too. If the files are in a cloud drive, give the file picker internet access while selecting them or download them to the device first.
-2. Use one complete MP3 per surah with its number at the start of the filename, such as `001.mp3`. Review the surahs and total size. Choose **Import** and leave Nour open while the files are saved. Nour keeps the first match for each number and skips surahs already saved. To replace a recording, remove the local copy and import the new one. After an interruption, select the files again to add the missing surahs.
-3. Select a saved surah (✓) and press Play. Close the panel to read with the mini player. Tap the track title to reopen it. **Play next surah** continues into the next numbered recording if available. Listening resumes by time within the surah. This leaves bookmarks and last-read ayahs unchanged. Individual words still use their own recordings.
+1. **Select a reciter.** Mohamad Fahiq is the initial default. On upgrade, any unnamed collection keeps its recordings and listening positions under this name. A collection already labeled for a different reciter stays separate. The upgrade leaves the original audio and track records in place.
+2. **Add reciter** creates a separate collection. Give it a name, then use **Choose MP3s** or **Choose folder**. Select one reciter at a time. Browsers with folder support scan subfolders. If the files are in cloud storage, download them first or keep the file picker online until import finishes.
+3. **Import** one complete MP3 per surah, with the surah number first, such as `001 - Al-Fatihah.mp3`. Review the destination, surahs and size before importing. Keep Nour open. You can repeat the import to fill gaps. Existing numbers are skipped within this collection. Other reciters can have the same surah numbers.
+4. **Switch** using the reciter list. The surah stays selected and each voice resumes at its own saved time. If that voice has no recording for the surah, playback stops. **Set as default** chooses the reciter for future launches in this browser. Switching or renaming a reciter leaves all recordings intact.
+5. Select a saved surah (✓) and press Play. Close the panel to read with the mini player. Tap the track title to reopen it. **Play next surah** continues with the same reciter when the next numbered recording is available. Individual words use their separate recordings.
 
 Drag the mini player slider to preview a time, then release to jump there. With the slider focused, use the arrow keys to move five seconds at a time. The auto-scroll controls sit beside the player or above it on smaller screens. Pausing the recitation or moving the slider leaves auto-scroll running.
 
 Turn on **Auto-scroll** in the reading toolbar. Drag its slider to change the reading speed immediately, from 6 to 102 pixels per second. The arrow keys adjust the speed by one, and the − and + buttons adjust it by six. Nour remembers the speed on this device. Pausing auto-scroll leaves the audio playing.
 
-Nour stores MP3 copies, the optional reciter name and listening positions in this browser profile on this device. Anyone with access to that profile can listen. The app never uploads these files or includes them in sync, reading backups or the downloaded HTML. Notebook and the installed reader share the same storage in a browser profile. Import separately in a standalone file and on each other device. Keep the originals and test offline before travel. Browser cleanup and storage limits can remove local copies.
+Nour stores MP3 copies, reciter names, the default selection and listening positions in this browser profile on this device. Anyone with access to that profile can listen. The app never uploads these files or includes them in sync, reading backups or the downloaded HTML. Notebook and the installed reader share the same storage in a browser profile. Import separately in a standalone file and on each other device. Keep the originals and test offline before travel. Browser cleanup and storage limits can remove local copies.
 
 ## Word details in Nour
 

@@ -18,7 +18,7 @@ function audioSend(op,values={}){
 }
 function audioEntry(){
  return '<div class="block">'+btn('reciter',reciterTitle(),'linebtn','headphones')+
-  '<small>'+t('Import your own surah MP3s for offline listening.','Importez vos sourates en MP3 pour les écouter hors ligne.')+'</small></div>'+
+  '<small>'+t('Switch reciters, choose a default or import MP3s for offline listening.','Changez de récitateur, choisissez celui par défaut ou importez des MP3 hors ligne.')+'</small></div>'+
   '<div class="block">'+btn('recordings',t('Offline word audio','Audio hors ligne des mots'),'linebtn','download')+
   '<small>'+t('Save QuranHive recordings in this browser by surah or for all 114 surahs.','Enregistrez ici les mots récités de QuranHive par sourate ou pour les 114 sourates.')+'</small></div>'
 }

@@ -1,6 +1,6 @@
 // The HTTPS reader and the downloaded file each own their own audio store.
 // This port accepts word requests and local reciter operations. No URLs,
-// account details, reading state or voice preferences cross the audio port.
+// account details or reading state cross the audio port.
 function nourAudioHub(channel){
  const index=nourRecordingIndex,source=nourAudioSource(index);
  const group=160,chapters=index.surahs.map(([start,end,counts,from,to],i)=>{
@@ -175,7 +175,7 @@ function nourAudioHub(channel){
     const result=await reciterStore.handle(m);
     send({...reply,result})
    }catch(e){
-    const error=['invalid','space','missing'].includes(e?.message)?e.message:'storage';
+    const error=['invalid','space','missing','duplicate'].includes(e?.message)?e.message:'storage';
     send({...reply,error})
    }
    return
