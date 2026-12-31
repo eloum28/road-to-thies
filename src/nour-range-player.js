@@ -1,5 +1,6 @@
 // Endpoints are inclusive. A complete MP3 plays continuously unless a loop
-// needs separate ayahs. EveryAyah has one file per ayah.
+// needs separate ayahs. Whole-surah editions have no per-ayah timing.
+function voiceParts(id){return id==='dual'?['mishary','walk']:[id]}
 function audioPassage(start,end,split){
  const items=[];
  for(let s=start[0];s<=end[0];s++){
@@ -9,11 +10,12 @@ function audioPassage(start,end,split){
  }
  return items
 }
-function* audioSequence(items,each,cycles){
+function* audioSequence(items,each,cycles,id){
  if(!items.length)return;
  for(let pass=1;pass<=cycles;pass++)
   for(const item of items)
-   for(let play=1;play<=each;play++)yield {item,pass,play}
+   for(let play=1;play<=each;play++)
+    for(const voice of voiceParts(id))yield {item,pass,play,voice}
 }
 // Use the public timing map only for matching Al-Faqih editions. Boundaries
 // saved for the actual MP3 always take priority. Never estimate by verse count.
@@ -90,7 +92,7 @@ function makeRangePlayer(edit,onError){
  function stop(){
   if(!run)return;
   save();serial++;
-  if(run.id==='husary'&&waiting)void verseCall('cancel').catch(()=>{});
+  if(run.remote&&waiting)void verseCall('cancel').catch(()=>{});
   run=null;unload();dock.hidden=true
  }
  function pause(){
@@ -122,14 +124,14 @@ function makeRangePlayer(edit,onError){
   const {value:step,done}=session.sequence.next();
   if(done){stop();return}
   session.step=step;
-  const [s,v,end]=step.item,onlineVoice=session.id==='husary';
+  const [s,v,end]=step.item,onlineVoice=session.remote;
   session.s=s;
-  const key=onlineVoice?s+':'+v:String(s);
+  const key=onlineVoice?step.voice+':'+s+':'+v:String(s);
   const same=session.key===key;
   waiting=true;scrub=false;clearTimeout(timer);audio.pause();
-  title.textContent=M[s-1].name+(session.whole?'':' '+s+':'+v+(end===v?'':'–'+end));
+  title.textContent=M[s-1].name+(session.whole||session.full?'':' '+s+':'+v+(end===v?'':'–'+end));
   const count=session.each>1?step.play+'/'+session.each:session.cycles>1?step.pass+'/'+session.cycles:'';
-  detail.textContent=session.name;
+  detail.textContent=session.id==='dual'?(step.voice==='mishary'?'Mishary':'Ibrahim Walk'):session.name;
   title.title=title.textContent+' · '+session.name;
   const suffix=count?' · '+count.replace('Infinity','∞'):'';
   title.textContent+=suffix;
@@ -192,7 +194,7 @@ function makeRangePlayer(edit,onError){
   if(same){ready();return}
   unload();
   try{
-   const data=await (onlineVoice?verseCall('load',s,v,{online:session.online}):reciterCall('load',{id:session.id,s}));
+   const data=await (onlineVoice?verseCall('load',s,v,{voice:step.voice,online:session.online}):reciterCall('load',{id:session.id,s}));
    if(n!==serial)return;
    session.key=key;session.track=data;
    url=URL.createObjectURL(data.blob);
@@ -205,9 +207,10 @@ function makeRangePlayer(edit,onError){
   stop();reciterUI?.stop();
   voicePlayer?.stop();activeWord?.stopVoice();
   const {start,end,id,each,cycles}=options;
-  const items=audioPassage(start,end,each>1||id==='husary');
-  const whole=id!=='husary'&&each===1&&items.length===1&&start[1]===1&&end[1]===COUNTS[start[0]-1];
-  run={...options,whole,sequence:audioSequence(items,each,cycles)};
+  const remote=options.remote||id==='husary';
+  const items=audioPassage(start,end,!options.full&&(each>1||remote));
+  const whole=!remote&&each===1&&items.length===1&&start[1]===1&&end[1]===COUNTS[start[0]-1];
+  run={...options,remote,whole,sequence:audioSequence(items,each,cycles,id)};
   dock.innerHTML=`<button class="rc-control"></button><div class="rc-position">
     <div class="rc-heading"><button class="rc-track" aria-haspopup="dialog"><strong></strong><small></small></button>
     <label class="rc-time" for="rangeSeek" dir="ltr"></label></div>

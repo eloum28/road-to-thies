@@ -2,7 +2,7 @@
 // outside its host. No hosted account data, book, or prebuilt HTML is public.
 import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
-import {audioHost,audioUI} from './build-nour-audio.mjs';
+import {audioHost,audioUI,portableAudioHost,packedText} from './build-nour-audio.mjs';
 export {audioHost};
 import {wordPack,wordPackHash} from './build-nour-words.mjs';
 const read=name=>readFileSync('src/nour-portable.'+name,'utf8');
@@ -21,9 +21,13 @@ const homeEdits={
  home:['function quick(){','function drawMatches(){',readFileSync('src/nour-home.js','utf8')+'\n'],
  matches:["$('tabs').innerHTML=tabs();quick();",null,"$('tabs').innerHTML=tabs();"]
 };
+// Keep older readers' 350,000 character download limit. The font and
+// home styles are available immediately. Decode feature styles before UI setup.
+const css=['ask','tafsir','jump','word','reciter','range','picker'].map(n=>readFileSync('src/nour-'+n+'.css','utf8')).join('\n');
+const mountStyles=`{const style=document.createElement('style');style.textContent=${packedText(css)};document.head.append(style)}\n`;
 export const askEdits={
  media:add("connect-src 'none'","media-src blob:; "),
- style:add('</style>','\n'+readFileSync('src/nour-ask.css','utf8')+'\n'+readFileSync('src/nour-tafsir.css','utf8')+'\n'+scriptCSS+'\n'+readFileSync('src/nour-home.css','utf8')+'\n'+readFileSync('src/nour-jump.css','utf8')+'\n'+readFileSync('src/nour-word.css','utf8')+'\n'+readFileSync('src/nour-reciter.css','utf8')+'\n'+readFileSync('src/nour-range.css','utf8')),
+ style:add('</style>','\n'+scriptCSS+'\n'+readFileSync('src/nour-home.css','utf8')),
  // The original frame validates preferences against its old, smaller limits.
  // Restore valid sizes from the incoming preferences in both reader formats.
  sizes:add('const fr=()=>pref.lang',`const savedSizes=typeof initial==='undefined'?pref:initial.prefs;
@@ -41,7 +45,7 @@ pref.script=savedSizes?.script==='amiri'?'amiri':'madinah';
  marked:['const token=paintArabic(text,a,b,ranges)',null,'const token=scriptWord(text.slice(a,b),paintArabic(text,a,b,ranges))'],
  code:add('function studyTools()',readFileSync('src/nour-ask.js','utf8')+'\n'),
  pack:add('let activeWord=null;',wordPack),
- analysis:['let activeWord=null;','const khattab=',audioUI+'\n'+readFileSync('src/nour-morph.js','utf8')+'\n'+readFileSync('src/nour-word.js','utf8')+'\n'],
+ analysis:['let activeWord=null;','const khattab=',mountStyles+audioUI+'\n'+readFileSync('src/nour-morph.js','utf8')+'\n'+readFileSync('src/nour-word.js','utf8')+'\n'],
  tafsir:['function externalTafsir(s,v){','function adjacent(',readFileSync('src/nour-tafsir.js','utf8')+'\n'],
  body:[' const dt=chapterStudy(s),words=kind===',' const opts={en:'," const words=kind==='onewords',lang=words?wordLang():tafLang();\n"],
  passage:[' `<div class="ar taf-verse"',' const nav=[-1,1]'," tafReading(s,v,selector);\n"],
@@ -98,7 +102,7 @@ export const studyReader='const nourAskEdits='+JSON.stringify(Object.values(askE
 
 export function buildNourFile(edition,config){
  const source='a553760487f7889b7d4ac336f0f54bbfeccbdfb0cfd3c9d8c26c5469901790cb';
- const version='1.15.1';
+ const version='1.16.0';
  const {url,publishableKey}=config;
  if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||!/^sb_publishable_[\w.-]+$/.test(publishableKey))throw Error('Invalid reader configuration');
  const sections=read('js.tpl').replace('__FILE_CONFIG__',()=>JSON.stringify({url,publishableKey})).split(/^\/\/ @file (\w+)\n/gm);
@@ -115,13 +119,16 @@ export function buildNourFile(edition,config){
  const insert=(a,b)=>change(a,a,b);
  const endpoints=['sync','remove'].map(action=>url+'/rest/v1/rpc/nour_device_'+action);
  changes.push(askEdits.media);
- replace("connect-src 'none'",'connect-src '+endpoints.join(' ')+' https://huggingface.co/datasets/quranhive/quran_word_by_word_audio/ https://*.hf.co https://everyayah.com/data/Husary_128kbps/');
+ replace("connect-src 'none'",'connect-src '+endpoints.join(' ')+' https://huggingface.co/datasets/quranhive/quran_word_by_word_audio/ https://*.hf.co https://everyayah.com/data/ '+
+  'https://api.mp3quran.net/v4/recitations/ https://cdn.mp3quran.net/clips/ https://cdn.mp3quran.net/translation/ https://d.quranenc.com/data/audio/ https://cdn.mualim.app/ '+
+  'https://download.quranicaudio.com/quran/mahmood_khaleel_al-husaree_iza3a/ https://ia600803.us.archive.org/17/items/Mukhtasar_fi_Tafsir/ '+
+  'https://ia601005.us.archive.org/1/items/il-nobile-corano-e-la-traduzione-dei-suoi-significati-in-SOLO-lingua-italiana-audio-mp3-cd/ https://ia600409.us.archive.org/34/items/terjemahan-quran-30-juz-indonesia/');
  const icon=readFileSync('src/nour-icon.svg').toString('base64');
  change('<link rel="icon" href="data:', '\n', '<link rel="icon" href="data:image/svg+xml;base64,'+icon+'">');
  changes.push(askEdits.style);
  insert('</style>','\n'+read('css'));
  change('function receiveNour(event){','const $=id=>','');
- change('// Only preferences and reading state cross the channel.','const fr=()=>',parts.local+audioHost+'const connectRecordings=nourAudioHub;\n');
+ change('// Only preferences and reading state cross the channel.','const fr=()=>',parts.local+portableAudioHost+'const connectRecordings=nourAudioHub;\n');
  changes.push(askEdits.sizes);
  change('function statusMarkup()','function drawHead()',parts.controls);
  replace("${tool('prefs','settings',t('Settings','Réglages'))}","${tool('prefs','settings',t('Settings','Réglages'))}${view==='read'?'':screenControl()}");

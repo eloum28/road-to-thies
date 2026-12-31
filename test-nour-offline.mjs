@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash,webcrypto} from 'node:crypto';
 import vm from 'node:vm';
+import {inflateRawSync} from 'node:zlib';
 
 // Run the actual built worker in fresh JS contexts sharing only a simulated
 // disk cache. No account, PIN, reader history or remote service is required.
@@ -105,6 +106,9 @@ assert.ok(recipe.length<=350000,'Keep the audio-enabled download recipe inside t
 const font=readFileSync('src/nour-madinah.woff2');
 assert.equal(createHash('sha256').update(font).digest('hex'),'da4cfbf4a2ce52a9bd64e73ec34cd0a07ba7dca8177f9d912d0384e5ed3e2846');
 const asset='data:font/woff2;base64,'+font.toString('base64');
+const styles=spec.changes.find(([,,text])=>text.includes('style.textContent=new TextDecoder()'))[2];
+const packed=styles.match(/style\.textContent=.*?atob\('([a-zA-Z0-9+/=]+)'\)/);
+const css=inflateRawSync(Buffer.from(packed[1],'base64')).toString();
 for(const output of [recipe,main,html]){
  assert.ok(output.includes(asset));
  assert.ok(output.includes('DigitalKhatt Madina v1.0.0'));
@@ -113,7 +117,7 @@ for(const output of [recipe,main,html]){
  assert.ok(output.includes('Offline word audio'));
  assert.match(output,/function nourReciterStore\(\w+\)/);
  assert.match(output,/function nourVerseStore\(\w+\)/);
- for(const feature of ['makeRangePanel','faqihMarks','rangePanel','rangeDock','rangeOnline','rangeSeek','Repeat Ayah','Repeat selection','rangeAdvanced'])
+ for(const feature of ['makeRangePanel','faqihMarks','rangePanel','rangeDock','rangeOnline','rangeSeek','Repeat Ayah','Repeat selection'])
   assert.ok(output.includes(feature),feature);
  assert.ok(output.includes('media-src blob:;'));
  assert.ok(output.includes('reciterFiles')&&output.includes('reciterFolder'));
@@ -122,7 +126,9 @@ for(const output of [recipe,main,html]){
  assert.ok(output.includes('reciterButton()')&&output.includes('Play next surah'));
  assert.ok(output.includes('reciterSeek')&&output.includes('readingControls.insertAdjacentHTML'));
  assert.ok(output.includes('mountScrollSpeed();')&&output.includes('setScrollSpeed(pref.speed+'));
- assert.ok(output.includes('#readingControls, [data-act=auto]')&&output.includes('#readingControls #auto'));
+ assert.ok(output.includes(packed[1]));
+ assert.ok(output.includes('#readingControls, [data-act=auto]')&&css.includes('#readingControls #auto'));
+ assert.ok(css.includes('#rangeAdvanced')&&css.includes('#rangeChoices')&&output.includes('mountVoicePicker'));
  assert.ok(!output.includes('media-src https:'));
  assert.ok(output.includes('QuranHive Word-by-Word Audio Dataset'));
  assert.ok(!output.includes('data:audio/'));
