@@ -114,6 +114,8 @@ for(const output of [recipe,main,html]){
  assert.ok(output.includes('function nourReciterStore()'));
  assert.ok(output.includes('media-src blob:;'));
  assert.ok(output.includes('reciterFiles')&&output.includes('reciterFolder'));
+ assert.ok(output.includes('reciterLibrary')&&output.includes('reciterDefault')&&output.includes('reciterAdd'));
+ assert.ok(output.includes('libraryTracks')&&output.includes('libraryAudio'));
  assert.ok(output.includes('reciterButton()')&&output.includes('Play next surah'));
  assert.ok(output.includes('reciterSeek')&&output.includes('readingControls.insertAdjacentHTML'));
  assert.ok(output.includes('mountScrollSpeed();')&&output.includes('setScrollSpeed(pref.speed+'));

@@ -5,15 +5,23 @@ import vm from 'node:vm';
 // Transactional store double with a forced quota failure at commit time.
 const source=readFileSync('src/nour-reciter-host.js','utf8');
 let disk=new Map(),quota=false,denied=false,reads=0;
-const IDBKeyRange={lowerBound:n=>({from:n})};
+let versionOnDisk=0;
+const IDBKeyRange={bound:(from,to)=>({from,to})};
+const inRange=(k,r)=>typeof k===typeof r.from&&k>=r.from&&k<=r.to;
 const indexedDB={open(name,version){
  assert.equal(name,'nour-reciter-v1');
- assert.equal(version,1);
+ assert.equal(version,2);
  if(denied)throw Error('blocked by browser');
  const request={};
  queueMicrotask(()=>{
   request.result={
-   close(){},createObjectStore:id=>disk.set(id,new Map()),
+   close(){},
+   createObjectStore(id){
+    assert.ok(!disk.has(id));
+    const store=new Map();
+    disk.set(id,store);
+    return {put:(data,key)=>store.set(key,structuredClone(data))}
+   },
    transaction(names,mode){
     const snapshot=structuredClone(disk),queue=[];
     const tx={
@@ -22,19 +30,20 @@ const indexedDB={open(name,version){
       assert.ok(names.includes(id));
       const data=snapshot.get(id);
       function read(result){
-       if(id==='audio')reads++;
-       const r={result};
+       if(id==='audio'||id==='libraryAudio')reads++;
+       const r={result:structuredClone(result)};
        queue.push(()=>r.onsuccess());
        return r
       }
       return {
        get:key=>read(data.get(key)),
-       getAll:()=>read([...data].sort(([a],[b])=>a-b).map(([,value])=>value)),
+       count:range=>read([...data.keys()].filter(k=>inRange(k,range)).length),
+       getAll:range=>read([...data].filter(([k])=>inRange(k,range))
+        .sort(([a],[b])=>a<b?-1:1).map(([,value])=>value)),
        put(value,key){data.set(key,value)},
-       clear(){data.clear()},
        delete(key){
-        if(typeof key==='number')data.delete(key);
-        else for(const k of data.keys())if(k>=key.from)data.delete(k)
+        if(typeof key!=='object')data.delete(key);
+        else for(const k of data.keys())if(inRange(k,key))data.delete(k)
        }
       }
      }
@@ -49,14 +58,31 @@ const indexedDB={open(name,version){
     return tx
    }
   };
-  if(!disk.size)request.onupgradeneeded();
+  if(versionOnDisk<version){
+   const queue=[];
+   request.transaction={objectStore(id){
+    assert.equal(id,'tracks');
+    return {get(key){
+     assert.equal(key,0);
+     const r={result:disk.get(id).get(key)};
+     queue.push(()=>r.onsuccess());
+     return r
+    }}
+   }};
+   request.onupgradeneeded({oldVersion:versionOnDisk});
+   for(const step of queue)step();
+   versionOnDisk=version
+  }
   request.onsuccess()
  });
  return request
 }};
 const make=vm.runInNewContext(source+'\n;nourReciterStore',{indexedDB,IDBKeyRange,Blob});
 let client=make();
-const send=async(action,s,data={})=>structuredClone(await client.handle({op:'reciter',action,s,...data}));
+let id;
+const send=async(action,s,data={})=>structuredClone(await client.handle({op:'reciter',id,action,s,...data}));
+const library=()=>send('library');
+const create=name=>send('create',null,{name});
 const save=(s,blob)=>send('save',s,{blob});
 const pos=(s,seconds)=>send('position',s,{seconds});
 const list=()=>send('list');
@@ -66,9 +92,19 @@ bytes[0]=21;bytes[bytes.length-1]=67;
 const input=new File([bytes],'fixture.mp3',{type});
 const another=new Blob(['fixture'],{type});
 denied=true;
-await assert.rejects(list(),/^Error: storage$/);
+await assert.rejects(library(),/^Error: storage$/);
 denied=false;
-assert.deepEqual(await list(),{name:'',tracks:[]});
+const starter='Mohamad Fahiq';
+id=(await library()).defaultId;
+assert.deepEqual(await library(),{reciters:[{id,name:starter,count:0}],defaultId:id});
+assert.deepEqual(await list(),{name:starter,tracks:[]});
+for(const bad of [undefined,'',null,1,'r1:1','r001',{}]){
+ await assert.rejects(send('remove',0,{id:bad}),/invalid/);
+}
+for(const bad of ['','  ',null,{}])await assert.rejects(create(bad),/invalid/);
+await assert.rejects(create('  MOHAMAD   fahiq '),/duplicate/);
+await assert.rejects(send('default',null,{id:'r999'}),/missing/);
+await assert.rejects(send('remove',0,{id:'r999'}),/missing/);
 await assert.rejects(client.handle({op:'other',action:'list'}),/invalid/);
 await assert.rejects(send('wipe',1),/invalid/);
 for(const s of [0,-1,115,1.5,'1',null,undefined])await assert.rejects(save(s,another),/invalid/);
@@ -96,21 +132,92 @@ assert.equal(track.seconds,7.5);
 assert.equal(track.blob.type,type);
 assert.equal('name' in track.blob,false);
 assert.deepEqual(new Uint8Array(await track.blob.arrayBuffer()),bytes);
+await assert.rejects(save(1,another),/duplicate/);
 quota=true;
-await assert.rejects(save(1,another),/space/);
+await assert.rejects(save(2,another),/space/);
+await assert.rejects(create('space test'),/space/);
 quota=false;
+assert.equal((await library()).reciters.length,1);
 assert.equal((await send('load',1)).blob.size,input.size);
 assert.equal((await send('load',1)).seconds,7.5);
+assert.equal((await list()).tracks.length,2);
+const first=id;
+const second=(await create('Second')).id;
+assert.notEqual(second,first);
+assert.equal((await library()).defaultId,first);
+id=second;
 await save(1,another);
-assert.equal((await send('load',1)).seconds,0);
+await pos(1,12.25);
+await save(110,another);
+await save(2,another);
+assert.deepEqual((await list()).tracks.map(r=>r.s),[1,2,110]);
+await assert.rejects(send('name',null,{name}),/duplicate/);
+await send('name',null,{name:'Second renamed'});
+await send('default');
+client.close();
+client=make();
+assert.deepEqual(await library(),{defaultId:second,reciters:[
+ {id:first,name,count:2},{id:second,name:'Second renamed',count:3}
+]});
+assert.equal((await send('load',1)).seconds,12.25);
+assert.equal((await send('load',1)).blob.size,another.size);
+const third=(await create('Third')).id;
+await send('save',1,{id:third,blob:input});
+// A second tab may change the startup default while the original tab still
+// has a pending position update for an entirely different recording.
+const otherTab=make();
+await otherTab.handle({op:'reciter',action:'default',id:third});
+await pos(1,17.5);
+assert.equal((await library()).defaultId,third);
+assert.equal((await send('load',1,{id:third})).seconds,0);
+await assert.rejects(otherTab.handle({op:'reciter',action:'save',id:second,s:1,blob:input}),/duplicate/);
+otherTab.close();
+id=first;
+assert.equal((await send('load',1)).seconds,7.5);
 await send('remove',1);
 await assert.rejects(pos(1,5),/missing/);
 assert.deepEqual((await list()).tracks,[{s:114,size:another.size,seconds:0}]);
 await send('remove',0);
 assert.equal(disk.get('audio').size,0);
 assert.deepEqual(await list(),{name,tracks:[]});
+id=second;
+assert.equal((await send('load',1)).seconds,17.5);
+await send('remove',0);
+assert.equal((await list()).tracks.length,0);
+assert.equal((await send('load',1,{id:third})).blob.size,input.size);
+assert.deepEqual((await library()).reciters.map(r=>r.count),[0,0,1]);
 client.close();
-console.log('Personal reciter validation, independent MP3s, resume, quota rollback and removal passed.');
+console.log('Reciter library validation, independent MP3s, resume, quota rollback and scoped removal passed.');
+
+// A v1 upgrade should touch just the old display label. Keep every original
+// media handle and numeric track, even when the default is a new profile.
+for(const legacy of [undefined,'',starter,' MOHAMAD  Fahiq ','Another reader']){
+ const other=legacy==='Another reader';
+ const tracks=new Map([[3,{s:3,size:another.size,seconds:9.75}]]),audio=new Map([[3,another]]);
+ if(legacy!==undefined)tracks.set(0,legacy);
+ disk=new Map([['tracks',tracks],['audio',audio]]);
+ versionOnDisk=1;
+ reads=0;
+ client=make();
+ const info=await library();
+ assert.equal(info.reciters.length,other?2:1);
+ assert.equal(info.reciters.find(r=>r.id===info.defaultId).name,starter);
+ const prior=info.reciters.find(r=>r.count===1);
+ id=prior.id;
+ assert.equal(prior.name,other?legacy:starter);
+ assert.equal(id===info.defaultId,!other);
+ assert.equal((await list()).tracks[0].seconds,9.75);
+ assert.equal(reads,0);
+ assert.equal(disk.get('audio'),audio);
+ assert.equal(disk.get('tracks'),tracks);
+ assert.equal(audio.get(3),another);
+ const original=await send('load',3);
+ assert.equal(original.seconds,9.75);
+ assert.equal(await original.blob.text(),'fixture');
+ if(other)await assert.rejects(send('load',3,{id:info.defaultId}),/missing/);
+ client.close();
+}
+console.log('Legacy MP3s and positions retained in place with named and unnamed collections.');
 
 // Match filenames with mixed alphabets and numerals before reading any bytes.
 const ui=readFileSync('src/nour-reciter-ui.js','utf8');
