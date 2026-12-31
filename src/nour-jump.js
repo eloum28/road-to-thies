@@ -64,6 +64,9 @@ function reflowJump(){
 }
 function jumpRead(s,v){
  navigate('read',s,v);
+ anchorAyah(v)
+}
+function anchorAyah(v){
  const el=$('v'+v);
  if(!el?.isConnected)return;
  jumpAnchor=el;

@@ -55,3 +55,57 @@ assert.equal(verified,5848);
 assert.equal(faqihMarks('Muhammad Al-Faqih',1,37)[2],5.05);
 assert.equal(faqihMarks('محمد الفقيه',1,37)[3],8.83);
 console.log('Nour audio passed passage order, repeat loops, manual marks, packed word index and '+verified+' timing checks.');
+
+// Run the media callbacks against a fake clock and a reader on a different
+// chapter. Only a chapter change should redraw the page, even across repeats.
+{
+ const labels={},landed=[],draws=[];
+ let visible=[3,10],dialog=false;
+ const node=()=>({dataset:{},setAttribute(){},append(){},addEventListener(){},
+  querySelector(key){return labels[key]??=node()}});
+ const media={duration:20,currentTime:0,paused:true,load(){},removeAttribute(){},
+  get currentSrc(){return this.src},
+  play(){this.paused=false;this.onplaying({type:'playing'});return Promise.resolve()},
+  pause(){this.paused=true}};
+ const reader={
+  COUNTS,view:'read',auto:0,activeWord:null,jumpAnchor:null,current:visible,M:COUNTS.map((_,i)=>({name:'S'+(i+1)})),
+  document:{createElement:type=>type==='audio'?media:node(),querySelector:()=>dialog,addEventListener(){}},
+  readingControls:node(),reciterUI:null,voicePlayer:null,addEventListener(){},
+  URL:{createObjectURL:()=>'blob:sample',revokeObjectURL(){}},setTimeout:()=>1,clearTimeout(){},
+  $:()=>({querySelector:()=>null}),t:x=>x,icon:()=>'',releaseJump(){},
+  remember(s,v){reader.current=[s,v]},draw(){draws.push(reader.current[0]);visible=reader.current},
+  afterDraw(){},anchorAyah(v){assert.equal(visible[0],reader.current[0]);landed.push([visible[0],v])},
+  reciterCall:async()=>({blob:{}}),faqihMarks:()=>({2:3,3:7,4:9,5:10,6:13,7:18})
+ };
+ const {makeRangePlayer,audioPoint}=runInNewContext(
+  readFileSync('src/nour-range-player.js','utf8')+';({makeRangePlayer,audioPoint})',reader);
+ const player=makeRangePlayer(()=>{},reason=>assert.fail(reason));
+ async function ready(){await new Promise(setImmediate);media.onloadedmetadata()}
+ player.play({id:'husary',start:[1,7],end:[2,1],each:2,cycles:1,rate:1});
+ await ready();
+ assert.deepEqual(landed.at(-1),[1,7]);
+ media.onended();
+ assert.deepEqual(landed.at(-1),[1,7]);
+ media.onended();await ready();
+ assert.deepEqual(landed.at(-1),[2,1]);
+ assert.deepEqual(draws,[1,2]);
+ player.stop();
+ player.play({id:'local',start:[1,1],end:[1,7],each:1,cycles:1,rate:1});
+ await ready();
+ assert.deepEqual(landed.at(-1),[1,1]);
+ media.currentTime=7;media.ontimeupdate();
+ assert.deepEqual(landed.at(-1),[1,3]);
+ assert.equal(labels.strong.textContent,'S1 1:3');
+ dialog=true;media.currentTime=9.5;media.ontimeupdate();
+ assert.deepEqual(landed.at(-1),[1,3]);
+ dialog=false;media.ontimeupdate();
+ assert.deepEqual(landed.at(-1),[1,4]);
+ player.pause();media.currentTime=3.1;media.onseeked({type:'seeked'});
+ assert.deepEqual(landed.at(-1),[1,2]);
+ assert.deepEqual(draws,[1,2,1]);
+ player.stop();
+ assert.equal(audioPoint([1,1,7],6,{2:6.5},{2:4,3:7}).v,1);
+ assert.equal(audioPoint([1,1,7],6,{2:4,5:10}).exact,false);
+ assert.equal(audioPoint([1,3,4],15,null,{4:12,5:15}).v,4);
+ console.log('Nour reader followed the active audio across chapters, loops, dialogs and paused seeks.');
+}

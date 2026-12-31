@@ -142,8 +142,11 @@ Tap the button showing your destination, for example **Go to 3:135**. The select
 
 ## Audio in Nour
 
-Tap the headphones in any surah. **Start Range** and **End Range** initially cover the entire surah. Choose the first and last ayahs to include, even across surahs. Select a **Reciter** and tap **Play**. To change your selection, tap the title on the mini player.
+Tap the headphones in any surah. **Start Range** initially shows the ayah in the toolbar. **End Range** defaults to the last ayah of that surah. Choose the first and last ayahs to include, even across surahs. Select a **Reciter** and tap **Play**. To change your selection, tap the title on the mini player.
 
+The reader highlights the playing ayah and moves it under the toolbar when playback starts, repeats, changes surah or seeks. Manual scrolling lets you read ahead until the next ayah. Pause and resume to return to the playing verse. If you turn on the separate **Auto-scroll** speed control, that takes priority while active.
+
+- For a full-surah MP3, the reader follows available timing marks. A missing mark leaves the reader at the last known ayah. Select **Play full surah** if a partial selection has no timing marks, or use Husary for individual ayahs.
 - **Repeat Ayah** controls how many times to hear each ayah before moving on. **Repeat selection** controls how many times to play the whole passage. With both set to two plays, ayahs 2–3 play in the order 2, 2, 3, 3, 2, 2, 3, 3. **None** plays once. **Forever** continues until you stop it.
 - **Advanced Settings** includes playback speed and access to the Reciter Library. Full-surah playback works with imported MP3s without any timing marks. **Resume** appears for whole surahs with a saved listening position.
 - For a partial MP3, use **Advanced Settings → Ayah timings**. Seek to the start of an ayah and save its time. Mark the first ayah of your selection and the one immediately after the last. Use a mark at each intervening ayah for individual repeats. The start and end of the file are automatic. Manual marks override the built-in timings on this device.
@@ -153,7 +156,7 @@ The built-in timings use the [MP3Quran.net Muhammad Al-Faqih r1 catalogue](https
 
 ## Reciter Library in Nour
 
-Tap **Headphones → Advanced Settings → Reciter Library** or open **Backups → Reciter Library**. For the new Audio controls in a standalone file, download Nour 1.15.0 or later. Use the same device and browser profile to keep access to locally saved recordings.
+Tap **Headphones → Advanced Settings → Reciter Library** or open **Backups → Reciter Library**. For synchronized playback in a standalone file, download Nour 1.15.1 or later. Use the same device and browser profile to keep access to locally saved recordings.
 
 1. **Select a reciter.** Mohamad Fahiq is the initial default. On upgrade, any unnamed collection keeps its recordings and listening positions under this name. A collection already labeled for a different reciter stays separate. The upgrade leaves the original audio and track records in place.
 2. **Add reciter** creates a separate collection. Give it a name, then use **Choose MP3s** or **Choose folder**. Select one reciter at a time. Browsers with folder support scan subfolders. If the files are in cloud storage, download them first or keep the file picker online until import finishes.

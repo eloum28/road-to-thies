@@ -24,6 +24,31 @@ function audioBounds(item,duration,marks,auto){
  if(!(from>=0&&from<to&&to<=duration))throw Error('timing');
  return [from,to]
 }
+// Recalculate from the media clock, including after a backward seek. A
+// missing boundary is never inferred from the average length of an ayah.
+function audioPoint([,first,last],time,marks,timings){
+ let v=first,next=Infinity;
+ for(let k=first+1;k<=last;k++){
+  const at=marks?.[k]??timings?.[k];
+  if(!Number.isFinite(at))continue;
+  if(at>time){next=at;break}
+  v=k
+ }
+ return {v,next,exact:v===last||Number.isFinite(marks?.[v+1]??timings?.[v+1])}
+}
+// Keep the reader's position, highlight and toolbar together. Preserve focus
+// mode and the Back stack, and let an open study panel finish uninterrupted.
+function followAyah(s,v){
+ if(view!=='read'||auto||activeWord||document.hidden||document.querySelector('dialog[open]'))return false;
+ const changed=s!==current[0];
+ if(!changed&&current[1]===v&&jumpAnchor?.isConnected)return true;
+ releaseJump();
+ $('verses').querySelector('.jump-target')?.classList.remove('jump-target');
+ remember(s,v);
+ if(changed){draw();afterDraw()}
+ anchorAyah(v);
+ return true
+}
 function rangeTime(x){
  const n=Math.floor(x||0),pad=x=>String(x).padStart(2,'0');
  return (n>=3600?Math.floor(n/3600)+':'+pad(Math.floor(n/60)%60):Math.floor(n/60))+':'+pad(n%60)
@@ -106,27 +131,45 @@ function makeRangePlayer(edit,onError){
   const count=session.each>1?step.play+'/'+session.each:session.cycles>1?step.pass+'/'+session.cycles:'';
   detail.textContent=session.name;
   title.title=title.textContent+' · '+session.name;
-  if(count)title.textContent+=' · '+count.replace('Infinity','∞');
+  const suffix=count?' · '+count.replace('Infinity','∞'):'';
+  title.textContent+=suffix;
+  let followed=0,displayed=0,timings;
   paint();
   function finish(){
    if(n!==serial||paused||waiting)return;
    save(true);waiting=true;
    void next()
   }
-  function tick(){
+  function display(time,force){
+   const {v:verse,next:boundary,exact}=audioPoint(step.item,time,session.track.marks,timings);
+   if(displayed!==verse){
+    displayed=verse;
+    title.textContent=M[s-1].name+(exact?' '+s+':'+verse:'')+suffix;
+    title.title=title.textContent+' · '+session.name
+   }
+   if(force||followed!==verse)followed=followAyah(s,verse)?verse:0;
+   return boundary
+  }
+  function tick(event){
    if(n!==serial||waiting)return;
    clearTimeout(timer);paint();
-   if(paused||audio.seeking||audio.paused)return;
+   if(audio.seeking)return;
+   const seeked=event?.type==='seeked';
+   if(!seeked&&(paused||audio.paused))return;
+   const boundary=display(audio.currentTime,seeked||event?.type==='playing');
+   if(paused||audio.paused)return;
    if(Date.now()-lastWrite>4000)save();
-   if(to===audio.duration)return; // use ended on whole tracks
-   const left=(to-audio.currentTime)*1000/session.rate;
-   if(left<=8)finish();
-   else timer=setTimeout(tick,Math.min(1000,Math.max(10,left)))
+   // Wake at the next boundary. Always recheck media time in case of a
+   // pause or stall. Native ended handles the real end of the recording.
+   if(to===audio.duration&&boundary>=to)return;
+   const left=(Math.min(boundary,to)-audio.currentTime)*1000/session.rate;
+   if(boundary>=to&&left<=8)finish();
+   else timer=setTimeout(tick,Math.max(10,left))
   }
   function ready(){
    if(n!==serial)return;
    try{
-    const auto=onlineVoice?null:faqihMarks(session.name,s,audio.duration);
+    const auto=timings=onlineVoice?null:faqihMarks(session.name,s,audio.duration);
     // Verify every boundary on this track before starting per-ayah loops.
     if(!same&&!onlineVoice&&session.each>1){
      const last=s===session.end[0]?session.end[1]:COUNTS[s-1];
@@ -135,10 +178,14 @@ function makeRangePlayer(edit,onError){
     [from,to]=onlineVoice?[0,audio.duration]:audioBounds(step.item,audio.duration,session.track.marks,auto);
     if(!Number.isFinite(to)||!to)throw Error('sound');
     const at=session.resume&&session.whole&&step.pass===1?session.track.seconds:0;
-    audio.currentTime=at>0&&at<to?at:from;
+    const position=at>0&&at<to?at:from;
+    audio.currentTime=position;
     audio.playbackRate=session.rate;seek.max=to-from;seek.value=0;
     audio.onended=finish;audio.ontimeupdate=audio.onseeked=audio.onplaying=tick;
     waiting=false;paint();
+    // Rendering a long new surah may take time on a phone. Prepare the
+    // target before starting the clip so the first words are visible.
+    display(position,true);
     if(!paused)resume()
    }catch(e){fail(n,e.message)}
   }
@@ -184,6 +231,7 @@ function makeRangePlayer(edit,onError){
   paused=false;dock.hidden=false;void next()
  }
  addEventListener('pagehide',()=>save());
+ dock.addEventListener('touchmove',e=>e.stopPropagation(),{passive:true});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
  return {stop,play,pause}
 }
