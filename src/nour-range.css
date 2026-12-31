@@ -1,0 +1,45 @@
+#rangePanel{width:min(490px,96vw);max-height:92dvh;overflow:hidden}
+#rangePanel[open]{display:flex;flex-direction:column}
+#rangePanel [hidden]{display:none}
+#rangePanel header{padding:19px 14px 13px;text-align:center}
+#rangeTitle{font:680 1.24rem/1.4 DM,sans-serif;letter-spacing:-.025em}
+#rangePanel .ra-body{overflow:auto;overscroll-behavior:contain;padding:4px 19px 18px}
+#rangePanel button:disabled{opacity:.52;cursor:default}
+#rangePanel :focus-visible{outline-offset:-3px}
+.ra-row{min-height:clamp(51px,7.5dvh,62px);display:flex;align-items:center;width:100%;gap:12px;text-align:start;padding:6px;border-radius:12px;cursor:pointer}
+.ra-row span{font-weight:510;flex:none}
+.ra-row svg{color:var(--muted)}
+.ra-row svg:last-child{width:16px;color:var(--g);margin-left:-2px;pointer-events:none}
+.ra-row bdi,.ra-row select{color:var(--g2);font-weight:620;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;min-width:0;flex:1}
+.ra-row select{background:transparent;border:none;appearance:none;text-align-last:right;padding:0 21px 0 0;margin-right:-22px;min-height:42px;cursor:pointer}
+.ra-row option{color:var(--ink);background:var(--paper)}
+#rangeAdvanced svg:last-child{transform:rotate(-90deg)}
+@media(hover:hover){.ra-row:hover{background:var(--soft)}}
+#rangePanel footer{padding:12px 19px;display:flex;gap:12px;border-top:1px solid var(--edge)}
+#rangePanel footer button{min-height:48px;flex:1;border-radius:28px;font-weight:660}
+#rangePanel footer button:last-child{color:var(--paper);background:var(--g)}
+#rangeNote{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--ink);background:var(--soft);border-radius:13px;padding:11px 8px 11px 14px;font-size:.89rem;line-height:1.4;margin-top:8px}
+#rangeNote button{color:var(--g2);font-weight:660;display:flex;min-height:32px;align-items:center}
+#rangeNote>button{justify-content:center;min-width:34px}
+.ra-settings,.ra-fields{display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.ra-fields{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);padding:12px 1px 8px;gap:10px}
+.ra-fields label{display:grid;gap:8px;min-width:0}
+.ra-settings label,.ra-settings button{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.ra-settings button,.ra-fields select,.ra-settings select{min-height:46px;background:var(--soft);color:var(--g2);border-radius:12px;padding:8px 12px;min-width:0;font-weight:620;border:none}
+.ra-settings button{justify-content:center}
+.ra-settings input{accent-color:var(--g);width:22px;height:22px}
+.ra-settings audio{width:100%}
+.ra-settings select{max-width:60%}
+.ra-settings small:empty{display:none}
+@media(max-width:680px){
+ #rangePanel{width:100%;border-radius:24px 24px 0 0}
+ #rangePanel header{padding-top:8px}
+ #rangePanel header:before{content:'';display:block;width:30px;height:4px;border-radius:8px;background:var(--line);margin:0 auto 8px}
+ #rangePanel .ra-body{padding-inline:14px}
+ .ra-row{gap:10px}
+}
+@media(max-width:380px){
+ .ra-row{font-size:.92rem;gap:7px;padding-inline:2px}
+ .ra-row svg:first-child{width:18px}
+ .ra-row select{margin-right:-17px;padding-right:18px}
+}

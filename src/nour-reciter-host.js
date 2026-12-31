@@ -1,6 +1,6 @@
 // Personal MP3s belong to this browser. Keep them independent of the book,
 // sync records and versioned word recordings, including across app updates.
-function nourReciterStore(){
+function nourReciterStore(counts){
  let closed=false,connection;
  const starter='Mohamad Fahiq';
  const clean=name=>typeof name==='string'?Array.from(name.trim().replace(/\s+/g,' ')).slice(0,60).join('').trim():'';
@@ -69,12 +69,14 @@ function nourReciterStore(){
  async function handle(m){
   if(closed)throw Error('storage');
   if(m?.op!=='reciter')throw Error('invalid');
-  const {action,s,seconds,blob,id}=m,name=clean(m.name);
-  const trackAction=['save','load','position','remove'].includes(action);
+  const {action,s,v,seconds,blob,id}=m,name=clean(m.name);
+  const trackAction=['save','load','position','mark','remove'].includes(action);
   if(!trackAction&&!['library','create','default','name','list'].includes(action)||
      (!['library','create'].includes(action)&&(typeof id!=='string'||!/^r[1-9]\d*$/.test(id)))||
      (trackAction&&!valid(s)&&!(action==='remove'&&s===0))||
      (action==='save'&&!playable(blob))||(action==='position'&&!time(seconds))||
+     (action==='mark'&&(!Number.isInteger(v)||v<2||!Number.isInteger(counts?.[s-1])||v>counts[s-1]||
+                        (seconds!==null&&(!time(seconds)||seconds===0))))||
      (['name','create'].includes(action)&&!name))throw Error('invalid');
   try{
    const copy=action==='save'?await detach(blob):null;
@@ -140,10 +142,27 @@ function nourReciterStore(){
         return
        }
        if(!track)throw Error('missing');
-       if(action==='position')tracks.put({s,size:track.size,seconds},k);
+       // Ayah 1 starts at zero. Check all other starts against the latest
+       // track in this transaction, including changes made in other tabs.
+       if(action==='mark'){
+        const marks=track.marks||{};
+        if(seconds===null)delete marks[v];
+        else{
+         for(const [n,start] of Object.entries(marks)){
+          if(n<v&&start>=seconds||n>v&&start<=seconds)throw Error('invalid')
+         }
+         marks[v]=seconds
+        }
+        if(Object.keys(marks).length)track.marks=marks;
+        else delete track.marks;
+        tracks.put(track,k);
+        result={marks}
+       }
+       else if(action==='position')tracks.put({...track,seconds},k);
        else read(audio.get(k),clip=>{
         if(!playable(clip)||clip.size!==track.size)throw Error('missing');
-        result={s,blob:clip,seconds:time(track.seconds)?track.seconds:0}
+        result={s,blob:clip,seconds:time(track.seconds)?track.seconds:0};
+        if(track.marks)result.marks=track.marks
        })
       })
      }
@@ -151,7 +170,7 @@ function nourReciterStore(){
    })
   }catch(e){
    if(e?.name==='QuotaExceededError')throw Error('space');
-   throw Error(['missing','duplicate'].includes(e?.message)?e.message:'storage')
+   throw Error(['missing','duplicate','invalid'].includes(e?.message)?e.message:'storage')
   }
  }
  function close(){
