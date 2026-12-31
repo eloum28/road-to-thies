@@ -41,10 +41,10 @@ for(const [layout,active,inactive] of [['compact',compact,regular],['regular',re
  const settings={layout,...active,otherLayout:inactive};
  assert.deepEqual(plain(Sync.preferences({...settings,otherLayout:{...inactive,extra:1}})),settings);
  assert.equal(Sync.preferences({...settings,otherLayout:{...inactive,glossSize:4}}).otherLayout,undefined);
- const zoomed={...settings,zoom:75,otherLayout:{...inactive,zoom:200}};
+ const zoomed={...settings,zoom:75,otherLayout:{...inactive,zoom:400}};
  assert.deepEqual(plain(Sync.preferences(zoomed)),zoomed);
  assert.equal(Sync.preferences({...zoomed,otherLayout:{...zoomed.otherLayout,arabic:0}}).otherLayout,undefined);
- for(const zoom of [0,74,201,100.1,'125',null]){
+ for(const zoom of [0,74,401,100.1,'125',null]){
   assert.deepEqual(plain(Sync.preferences({...settings,zoom,otherLayout:{...inactive,zoom}})),settings);
  }
 }

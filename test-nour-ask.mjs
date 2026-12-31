@@ -157,17 +157,17 @@ console.log('Nour study actions, prompt references, language fallback and distri
 // Independent scales survive the host's filtered preferences and the
 // standalone reader's local settings without changing any size sliders.
 for(const host of [false,true]){
- const r=loadLayout({...original,zoom:135},host);
- assert.equal(r.pref.zoom,135);
+ const r=loadLayout({...original,zoom:400},host);
+ assert.equal(r.pref.zoom,400);
  r.changeLayout('compact');
  assert.equal(r.pref.zoom,100);
  r.pref.zoom=75;
  const next=loadLayout(structuredClone(r.pref),host);
  assert.equal(next.pref.zoom,75);
  next.changeLayout('regular');
- assert.equal(next.pref.zoom,135);
+ assert.equal(next.pref.zoom,400);
  assert.equal(next.pref.arabic,original.arabic);
- assert.equal(loadLayout({...original,zoom:201},host).pref.zoom,100);
+ assert.equal(loadLayout({...original,zoom:401},host).pref.zoom,100);
 }
 for(const changes of [edits,release.changes]){
  assert.ok(changes.some(edit=>edit[2].includes('enableReadingZoom(')));
@@ -212,23 +212,25 @@ for(const playing of [true,false]){
  assert.equal(top,playing?350:250);
  assert.equal(indicator.dataset.zoom,'150%');
  assert.equal(saves,0);
- touch('move',[100,400]);
+ touch('move',[100,550]);
  touch('end',[100]);
  assert.equal(frame,null);
  assert.equal(touch('move',[98]),true);
  touch('end',[]);
  assert.equal(touch('move',[99]),false);
  assert.equal(styles.preview,undefined);
- assert.equal(styles['--reading-scale'],2);
+ assert.equal(styles['--reading-scale'],4);
  assert.equal(indicator.dataset.zoom,undefined);
  assert.equal(saves,1);
- assert.equal(ctx.pref.zoom,200);
+ assert.equal(ctx.pref.zoom,400);
  assert.equal(!!released,!playing);
+ ctx.adjustZoom(10);
+ assert.equal(ctx.pref.zoom,400);
  touch('start',[50,250]);
  touch('move',[50,70]);
  touch('cancel',[]);
  assert.equal(ctx.pref.zoom,75);
- assert.equal(saves,2);
+ assert.equal(saves,3);
  ctx.adjustZoom(10);
  assert.equal(ctx.pref.zoom,85);
  ctx.adjustZoom(0);

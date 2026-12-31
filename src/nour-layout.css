@@ -2,12 +2,13 @@
 @media(any-pointer:coarse){
  #verses,.reader .basmala{touch-action:pan-x pan-y}
 }
+/* With large base sizes at 400%, even a single letter must fit the phone.
+   Leave extra room for Arabic joins and marks. */
 :is(#verses,.inside .preview) .ar,#verses.flow,.reader .basmala{
- /* Allow room for a wide glyph and its marks at extreme slider sizes. */
  font-size:min(40vw,calc(var(--arabic) * var(--reading-scale,1)))
 }
-:is(#verses,.inside .preview) .translation{font-size:calc(var(--latin) * var(--reading-scale,1))}
-:is(#verses,.inside .preview) .paired .gloss{font-size:calc(var(--glossSize) * var(--reading-scale,1))}
+:is(#verses,.inside .preview) .translation{font-size:min(60vw,calc(var(--latin) * var(--reading-scale,1)))}
+:is(#verses,.inside .preview) .paired .gloss{font-size:min(60vw,calc(var(--glossSize) * var(--reading-scale,1)))}
 .text-zoom{flex-wrap:wrap;gap:2px 10px}
 .text-zoom .row{gap:2px;margin-left:auto}
 .text-zoom output{min-width:4ch;text-align:center;font-variant-numeric:tabular-nums}

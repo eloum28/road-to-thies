@@ -41,7 +41,7 @@ async function nourCompileFile(html,recipe,tafsir,prefs){
    if(Number.isInteger(value)&&value>=min&&value<=100)sizes[key]=value;
   }
   const zoom=settings?.zoom;
-  if(Number.isInteger(zoom)&&zoom>=75&&zoom<=200)sizes.zoom=zoom;
+  if(Number.isInteger(zoom)&&zoom>=75&&zoom<=400)sizes.zoom=zoom;
   return sizes;
  }
  const compact=prefs?.layout==='compact';

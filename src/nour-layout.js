@@ -1,7 +1,7 @@
 // Each layout remembers its own sizes and word display. Keep language,
 // translations, script, Tajweed and commentary shared.
 function readingZoom(value){
- return Number.isInteger(value)&&value>=75&&value<=200?value:100
+ return Number.isInteger(value)&&value>=75&&value<=400?value:100
 }
 function readingLayout(from,compact){
  const size=(n,min,fallback)=>Number.isInteger(n)&&n>=min&&n<=100?n:fallback;
