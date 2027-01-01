@@ -148,6 +148,7 @@ function notebookView(){
  '<a id="noteSolar" data-hosted href="#solar"'+(typeof solarLinked==='function'&&solarLinked()?'':' hidden')+'>'+icon('solar',20)+'Solar planner'+icon('next',16)+'</a>'+
  '<button type="button" id="noteWhatIf" data-hosted data-act="note-what-if" aria-haspopup="dialog"'+(typeof whatIfLink==='function'&&whatIfLink()?'':' hidden')+'>'+icon('calculator',20)+'What-If Calculator'+icon('next',16)+'</button>'+
  (typeof tmBudgetButton==='function'?tmBudgetButton():'')+
+ (typeof royalButton==='function'?royalButton():'')+
  (typeof nourButton==='function'?nourButton():'')+
  '<form id="newTopicForm" hidden><label for="newTopic">New topic</label><input id="newTopic" name="topic" maxlength="120" placeholder="Topic name" required><div class="newTopicActions">'+button('note-cancel','Cancel','','link')+'<button class="primary" type="submit">Add</button></div></form>'+
  '<div id="noteTopics" aria-label="Notebook topics">'+notebook.topics.map(t=>{
@@ -262,6 +263,7 @@ function notebookAction(key,id){
  if(key==='note-delete'){askTopicDelete();return}
  if(key==='note-appearance'){openTopicAppearance();return}
  if(key==='note-what-if'){void openWhatIf();return}
+ if(key==='note-royal'){if(dictationSession){toast('Stop dictation first.');return}void openRoyal();return}
  if(key==='note-tm-budget'){void openTmBudget();return}
  if(key==='note-nour'){
   if(dictationSession){toast('Stop dictation before opening Nour Quran.');return}

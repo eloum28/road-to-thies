@@ -32,6 +32,7 @@ window.tmPin=(()=>{
   if(!on&&typeof moveSession!=='undefined'&&moveSession)moveSession.host.inert=false;
   if(on&&typeof whatIfSuspend==='function')whatIfSuspend();
   if(on&&typeof dismissTmBudget==='function')dismissTmBudget();
+  if(on&&typeof dismissRoyal==='function')dismissRoyal();
   if(on&&typeof nourSuspend==='function')nourSuspend();
  }
  curtain(true);

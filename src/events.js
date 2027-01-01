@@ -36,12 +36,13 @@ function updateStorageLabel(){
 function render(){
  if(typeof dismissWhatIf==='function')dismissWhatIf();
  if(typeof dismissTmBudget==='function')dismissTmBudget();
+ if(typeof dismissRoyal==='function')dismissRoyal();
  if(typeof dismissNour==='function')dismissNour();
  endDictation(true);
  calendarBeforeRender();
  view=(Object.hasOwn(tabs,location.hash.slice(1))||Object.hasOwn(workApps,location.hash.slice(1)))?location.hash.slice(1):'home';
  if(view!=='solar'&&typeof solarClose==='function')solarClose();
- if(window.tmPin&&(location.hash==='#what-if'||location.hash==='#tm-budget'||location.hash==='#nour'))view='roadmap';
+ if(window.tmPin&&(location.hash==='#royal'||location.hash==='#what-if'||location.hash==='#tm-budget'||location.hash==='#nour'))view='roadmap';
  if(view!=='move'&&typeof moveClose==='function')moveClose();
  document.body.classList.toggle('atMove',view==='move');
  document.body.classList.toggle('atHome',view==='home');
@@ -66,6 +67,7 @@ function render(){
  }
  if(typeof whatIfReady==='function')whatIfReady();
  if(typeof tmBudgetReady==='function')tmBudgetReady();
+ if(typeof royalReady==='function')royalReady();
  if(typeof nourReady==='function')nourReady();
  updateStorageLabel();
  drawChart();
