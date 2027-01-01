@@ -116,6 +116,7 @@ function workspacePaint(){
   nour.hidden=!nourLink();
   if(nour.hidden&&typeof dismissNour==='function')dismissNour();
  }
+ if(typeof royalReady==='function')royalReady();
  if(typeof nourReady==='function')nourReady();
  const budget=$('#noteTmBudget');
  if(budget){

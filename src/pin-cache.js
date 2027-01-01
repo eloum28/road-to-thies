@@ -1,7 +1,7 @@
 // Only the signed-in TM Home caches use the account's random key.
 // The key stays in memory. Guest and offline desktop storage are independent.
 const pinCache=(()=>{
- const scopes=['account','mybudget','workspace','home-links','solar','what-if','nour'];
+ const scopes=['account','mybudget','workspace','home-links','solar','what-if','nour','royal'];
  const prefix='tm-pin:1:';
  let active=null,generation=0,writes=Promise.resolve(),pending=0;
  const bytes=text=>new TextEncoder().encode(text);
